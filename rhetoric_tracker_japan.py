@@ -754,6 +754,14 @@ GDELT_QUERIES_JA = [
 
 def fetch_gdelt_query(query, language='eng', days=7, max_articles=50):
     """Fetch GDELT articles for a single query."""
+    try:
+        from gdelt_gateway import gdelt_fetch as _gw_gdelt
+    except ImportError:
+        _gw_gdelt = None
+    if _gw_gdelt:
+        raw = _gw_gdelt(query, language=language, timespan=f'{days}d',
+                        maxrecords=max_articles, label='asia/japan') or []
+        return [{'title': a['title'], 'description': a['title'], 'url': a['url'], 'publishedAt': a['published'], 'source': {'name': a['source']}, 'content': a['title'], 'language': language[:2], 'feed_type': 'gdelt'} for a in raw]
     base_url = 'https://api.gdeltproject.org/api/v2/doc/doc'
     timespan = f'{days*24}h'
     params = {
@@ -1171,7 +1179,7 @@ def scan_japan_rhetoric(force=False, days=7):
 
     # Brave fallback if upstream sparse
     brave_articles = []
-    if (len(gdelt_articles) + len(newsapi_articles)) < 10:
+    if (len(rss_articles) + len(gdelt_articles) + len(newsapi_articles)) < 10:
         print("[Japan Rhetoric] Upstream sparse — firing Brave fallback")
         brave_articles = fetch_all_brave(days=days)
 
