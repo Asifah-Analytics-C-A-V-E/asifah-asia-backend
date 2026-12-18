@@ -2312,6 +2312,14 @@ def _fetch_rss(url, source_name, weight=0.85, max_items=20, language='en'):
 
 def _fetch_gdelt(query, language='eng', days=3, max_records=25):
     """Fetch from GDELT 2.0 doc API."""
+    try:
+        from gdelt_gateway import gdelt_fetch as _gw_gdelt
+    except ImportError:
+        _gw_gdelt = None
+    if _gw_gdelt:
+        raw = _gw_gdelt(query, language=language, timespan=f'{days}d',
+                        maxrecords=max_records, label='asia/india') or []
+        return [{'title': a['title'], 'description': a['title'], 'url': a['url'], 'publishedAt': a['published'], 'source': {'name': a['source']}, 'content': a['title'], 'language': 'en' if language == 'eng' else language} for a in raw]
     articles = []
     try:
         params = {

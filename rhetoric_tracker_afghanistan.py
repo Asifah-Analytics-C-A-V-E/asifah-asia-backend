@@ -485,6 +485,14 @@ def fetch_all_rss():
 
 def fetch_gdelt_query(query, language='eng', days=7, max_articles=50):
     """Fetch a single GDELT query with circuit-breaker timeout."""
+    try:
+        from gdelt_gateway import gdelt_fetch as _gw_gdelt
+    except ImportError:
+        _gw_gdelt = None
+    if _gw_gdelt:
+        raw = _gw_gdelt(query, language=language, timespan=f'{days}d',
+                        maxrecords=max_articles, label='asia/afghanistan') or []
+        return [{'title': a['title'], 'description': '', 'url': a['url'], 'published': a['published'], 'source': a['source'], 'feed_id': 'gdelt', 'feed_type': 'gdelt', 'language': 'fa' if language == 'fas' else 'en', 'feed_weight': 0.85} for a in raw]
     params = {
         'query':       f'{query} sourcelang:{language}',
         'mode':        'artlist',
@@ -1071,7 +1079,7 @@ def scan_afghanistan_rhetoric(force=False, days=7):
     newsapi_articles = fetch_all_newsapi(days=days)
     brave_articles = fetch_all_brave(
         days=days,
-        gdelt_count=len(gdelt_articles),
+        gdelt_count=len(gdelt_articles) + len(rss_articles),  # RSS counts as primary
         newsapi_count=len(newsapi_articles),
     )
 

@@ -1156,6 +1156,14 @@ def _fetch_rss(url, source_name, weight=0.85, max_items=20):
 
 
 def _fetch_gdelt(query, language='eng', days=3, max_records=25):
+    try:
+        from gdelt_gateway import gdelt_fetch as _gw_gdelt
+    except ImportError:
+        _gw_gdelt = None
+    if _gw_gdelt:
+        raw = _gw_gdelt(query, language=language, timespan=f'{days}d',
+                        maxrecords=max_records, label='asia/taiwan') or []
+        return [{'title': a['title'], 'description': a['title'], 'url': a['url'], 'publishedAt': a['published'], 'source': {'name': a['source']}, 'content': a['title'], 'language': {'eng': 'en', 'zho': 'zh', 'jpn': 'ja'}.get(language, language)} for a in raw]
     articles = []
     try:
         params = {

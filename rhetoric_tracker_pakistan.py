@@ -941,6 +941,14 @@ def _fetch_gdelt(query, language='eng', days=3, max_records=25):
     Fetch from GDELT 2.0 doc API.
     Per project memory: timeout=(5,15), 429 short-circuit, 0.5s polite delay handled by caller.
     """
+    try:
+        from gdelt_gateway import gdelt_fetch as _gw_gdelt
+    except ImportError:
+        _gw_gdelt = None
+    if _gw_gdelt:
+        raw = _gw_gdelt(query, language=language, timespan=f'{days}d',
+                        maxrecords=max_records, label='asia/pakistan') or []
+        return [{'title': a['title'], 'description': a['title'], 'url': a['url'], 'publishedAt': a['published'], 'source': {'name': a['source']}, 'content': a['title'], 'language': {'eng': 'en', 'urd': 'ur', 'hin': 'hi', 'ara': 'ar', 'fas': 'fa'}.get(language, language)} for a in raw]
     articles = []
     try:
         params = {
