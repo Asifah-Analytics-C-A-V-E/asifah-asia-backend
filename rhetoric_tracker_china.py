@@ -101,6 +101,18 @@ from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 from flask import jsonify, request
 
+
+# v2.4.0 (Dec 19 2026): Hong Kong, Taiwan and overseas Chinese outlets write in
+# TRADITIONAL characters; the keyword lists are mostly simplified. Article text
+# and keywords are both folded to simplified before matching, so a Hong Kong
+# headline (解放軍 台灣 演習) matches the same rules as a mainland one.
+_T2S = str.maketrans('習軍灣統問題歷兩國戰機艦島對發東導彈練實際據衝擊備衛擾動區聯會開關進運選達邊隊陸陽險雙離難電嚴屬華為無與號圍堅報場壓學寧將層峽帶師應張強從復態擴擬數斷時權條檢氣營獨現環產當盡監確稱線組結經維緊總織繼續罰職處補裝製規視計訓記設訪評試話認說調談議護讓責貿資輪轉這過遠適釋鋼錢鐵長門間陣隨響頂項領頻風飛驗體點黨齊龍億價傳傷優內劃則劍勢務勝協嚇圖團執攔罷臺鎖鍵審尋屆帥懲槍毀爭轟偵測謀參義漁潛鄰鄉譴責識諸係閣関規銀鉤鍺鎵幣貨財獲樣驅襲擊撃', '习军湾统问题历两国战机舰岛对发东导弹练实际据冲击备卫扰动区联会开关进运选达边队陆阳险双离难电严属华为无与号围坚报场压学宁将层峡带师应张强从复态扩拟数断时权条检气营独现环产当尽监确称线组结经维紧总织继续罚职处补装制规视计训记设访评试话认说调谈议护让责贸资轮转这过远适释钢钱铁长门间阵随响顶项领频风飞验体点党齐龙亿价传伤优内划则剑势务胜协吓图团执拦罢台锁键审寻届帅惩枪毁争轰侦测谋参义渔潜邻乡谴责识诸系阁关规银钩锗镓币货财获样驱袭击击')
+
+
+def _zh(s):
+    """Lower-case and fold traditional Chinese characters to simplified."""
+    return (s or '').lower().translate(_T2S)
+
 # Signal interpreter (Red Lines + Historical + So What)
 try:
     from china_signal_interpreter import (
@@ -1322,6 +1334,7 @@ GDELT_QUERIES = {
     'eng_inbound':  'Taiwan ADIZ US Navy strait Japan defense OR JSDF OR AUKUS',
     'zho_outbound': '解放军 台湾 演习 OR 统一 OR 武力',
     'zho_inbound':  '台湾 国防 OR 美军 OR 日本防衛',
+    'zho_trad':     '解放軍 台灣 演習 OR 圍台 OR 武統',   # v2.4.0: traditional-character press (HK, Taiwan, overseas)
     'jpn_japan':    '台湾有事 OR 自衛隊 台湾 OR 中国軍',
 }
 
@@ -1699,9 +1712,9 @@ def _score_actor(actor_key, articles):
         title   = (article.get('title', '') or '').lower()
         desc    = (article.get('description', '') or '').lower()
         content = (article.get('content', '') or '').lower()
-        text    = f"{title} {desc} {content}"
+        text    = _zh(f"{title} {desc} {content}")
 
-        actor_kws = [kw.lower() for kw in actor['keywords']]
+        actor_kws = [_zh(kw) for kw in actor['keywords']]
         if not any(kw in text for kw in actor_kws[:20]):
             continue
 
@@ -1729,7 +1742,7 @@ def _score_actor(actor_key, articles):
         # Reporting language discount for inbound actors
         is_reporting = False
         if actor_key in REPORTING_ACTORS:
-            if any(rl in text for rl in REPORTING_LANGUAGE):
+            if any(_zh(rl) in text for rl in REPORTING_LANGUAGE):
                 is_reporting = True
                 src_weight *= 0.4
 
@@ -1739,7 +1752,7 @@ def _score_actor(actor_key, articles):
         for level in [5, 4, 3, 2, 1]:
             triggers = trigger_map.get(level, [])
             for trigger in triggers:
-                if trigger in text:
+                if _zh(trigger) in text:
                     article_level   = level
                     matched_trigger = trigger
                     if trigger not in matched_triggers:
@@ -1786,8 +1799,9 @@ def _score_actor(actor_key, articles):
             text = (
                 (article.get('title', '') or '') + ' ' +
                 (article.get('description', '') or '')
-            ).lower()
-            if tripwire in text:
+            )
+            text = _zh(text)
+            if _zh(tripwire) in text:
                 level = max(level, 4)
                 if tripwire not in matched_triggers:
                     matched_triggers.append(f"TRIPWIRE: {tripwire}")
@@ -1840,12 +1854,12 @@ def _score_china_iran_axis_subscores(articles):
     for article in articles:
         title = (article.get('title', '') or '').lower()
         desc  = (article.get('description', '') or '').lower()
-        text  = f"{title} {desc}"
+        text  = _zh(f"{title} {desc}")
 
         for dim, ladder in dimensions.items():
             for level in range(5, 0, -1):
                 for phrase in ladder.get(level, []):
-                    if phrase.lower() in text:
+                    if _zh(phrase) in text:
                         if level > scores[dim]:
                             scores[dim] = level
                         break
@@ -1893,13 +1907,13 @@ def _score_china_regime_signals(articles):
     for article in articles:
         title = (article.get('title', '') or '').lower()
         desc  = (article.get('description', '') or '').lower()
-        text  = f"{title} {desc}"
+        text  = _zh(f"{title} {desc}")
 
         for dim, ladder in dimensions.items():
             # Find highest level matched in this article for this dimension
             for level in range(5, 0, -1):
                 phrases = ladder.get(level, [])
-                if any(phrase.lower() in text for phrase in phrases):
+                if any(_zh(phrase) in text for phrase in phrases):
                     if level > scores[dim]:
                         scores[dim] = level
                     break
@@ -2350,6 +2364,11 @@ def run_china_rhetoric_scan():
     zh_queries = [
         ('解放军台湾演习 OR 武统 OR 联合利剑', 'GNews:PLA ZH', 'zh', 'TW'),
         ('台湾国防 OR 共机扰台 OR 中线', 'GNews:Taiwan Defense ZH', 'zh', 'TW'),
+        # v2.4.0 (Dec 19 2026): Hong Kong edition (traditional characters, the
+        # written form of Cantonese-region press) and the mainland edition.
+        ('解放軍 台灣 演習 OR 武統 OR 圍台', 'GNews:PLA HK', 'zh-HK', 'HK'),
+        ('駐港部隊 OR 國安法 OR 中美關係 解放軍', 'GNews:HK Security', 'zh-HK', 'HK'),
+        ('东部战区 台湾 演习 OR 国台办 OR 外交部 台湾', 'GNews:PLA Mainland', 'zh-CN', 'CN'),
     ]
     for query, label, lang, gl in zh_queries:
         try:
@@ -2642,7 +2661,7 @@ def run_china_rhetoric_scan():
         # intersects China's ~50% oil import dependency).
         'crosstheater_amplifiers': crosstheater_amplifiers,
 
-        'version':           '2.3.0-china',  # v2.3: co-occurrence matcher  # v2.2: commodity convergence injection
+        'version':           '2.4.0-china',  # v2.4: HK + mainland editions, traditional-character matching  # v2.3: co-occurrence matcher  # v2.2: commodity convergence injection
     }
 
     # v2.0: Build top_signals AFTER result dict is constructed (needs overall_level + so_what)
