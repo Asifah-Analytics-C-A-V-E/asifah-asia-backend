@@ -369,6 +369,10 @@ def _fetch_gdelt(query, language='eng', days=7, max_records=25):
 
 
 def _fetch_reddit():
+    # v-Dec19-2026: Reddit closed its public feeds (see reddit_status.py).
+    from reddit_status import reddit_off
+    if reddit_off('DPRK Rhetoric'):
+        return []
     out = []
     for sub in REDDIT_SUBREDDITS:
         try:

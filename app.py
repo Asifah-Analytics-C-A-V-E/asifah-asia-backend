@@ -1714,6 +1714,9 @@ _REDDIT_COOLDOWN_SECONDS = 30 * 60
 # v1.2.0 (Sep 21 2026) — per-target Reddit outcome, surfaced on /health.
 REDDIT_HEALTH = {'mechanism': 'search.rss', 'targets': {}, 'last_run': None,
                  'cooldown_until': None}
+# Dec 19, 2026 -- Reddit closed its public feeds; /health says so (reddit_status.py).
+from reddit_status import health_block as _reddit_health_block
+REDDIT_HEALTH.update(_reddit_health_block())
 
 
 def fetch_reddit_posts(target, keywords, days=7):
@@ -1731,6 +1734,10 @@ def fetch_reddit_posts(target, keywords, days=7):
     Kept from v1.1.0: the 30-minute platform-wide cooldown on 429.
     Added: every outcome is counted in REDDIT_HEALTH, never silent.
     """
+    # v-Dec19-2026: Reddit closed its public feeds (see reddit_status.py).
+    from reddit_status import reddit_off
+    if reddit_off('Asia threat scan'):
+        return []
     global _REDDIT_COOLDOWN_UNTIL
     from html import unescape as _unescape
 
