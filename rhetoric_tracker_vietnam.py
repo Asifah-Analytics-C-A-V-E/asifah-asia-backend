@@ -1088,6 +1088,10 @@ def _fetch_google_news_rss(query, label, lang='en', gl='US', max_items=15):
 def _fetch_reddit(subreddits, keywords, days=3, max_per_sub=8):
     """Reddit via search.rss (Atom), one request per subreddit (v1.2.0).
     search.json has failed platform-wide since Sep 2026; app.py moved Sep 21."""
+    # v-Dec19-2026: Reddit closed its public feeds (see reddit_status.py).
+    from reddit_status import reddit_off
+    if reddit_off('Vietnam Rhetoric'):
+        return []
     from html import unescape as _unescape
     articles = []
     since = datetime.now(timezone.utc) - timedelta(days=days)

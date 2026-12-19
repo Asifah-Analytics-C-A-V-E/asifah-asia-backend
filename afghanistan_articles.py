@@ -50,7 +50,8 @@ FEEDS = [
     ('Hasht-e Subh', 'https://8am.media/feed/', 'rss', 'fa'),
     ('BBC Pashto', 'https://feeds.bbci.co.uk/pashto/rss.xml', 'rss', 'ps'),
     ('BBC Persian Afghanistan', 'https://feeds.bbci.co.uk/persian/afghanistan/rss.xml', 'rss', 'fa'),
-    ('Reddit r/afghanistan', 'https://www.reddit.com/r/afghanistan/.rss', 'reddit', 'en'),
+    # Dec 19, 2026: Reddit ended RSS on Nov 13, 2026 -- r/afghanistan removed
+    # (it only returned 403s). See reddit_status.py.
 ]
 
 _refresh_thread = None

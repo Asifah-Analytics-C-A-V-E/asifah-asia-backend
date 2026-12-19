@@ -1263,6 +1263,10 @@ def _fetch_google_news_rss(query, label, lang='en', gl='US', max_items=15):
 
 
 def _fetch_reddit(subreddits, keywords, days=3, max_per_sub=8):
+    # v-Dec19-2026: Reddit closed its public feeds (see reddit_status.py).
+    from reddit_status import reddit_off
+    if reddit_off('Taiwan Rhetoric'):
+        return []
     articles = []
     since = datetime.now(timezone.utc) - timedelta(days=days)
     for sub in subreddits:
