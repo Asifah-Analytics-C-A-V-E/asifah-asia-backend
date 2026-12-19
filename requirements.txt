@@ -5,3 +5,5 @@ gunicorn==21.2.0
 telethon==1.34.0
 feedparser==6.0.11
 curl_cffi>=0.7.0
+# Dec 19 2026 -- Article Reader (full-article lede + dead-feed finder). Pulls lxml.
+trafilatura==2.0.0
