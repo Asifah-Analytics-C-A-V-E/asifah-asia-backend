@@ -122,7 +122,7 @@ try:
 except ImportError:
     TELEGRAM_AVAILABLE = False
 
-TRACKER_VERSION = '1.2.0-philippines'
+TRACKER_VERSION = '1.3.0-philippines'   # Dec 19 2026: Tagalog searches (Google News PH + GDELT) and Tagalog keywords
 
 # ============================================
 # CONFIG
@@ -223,7 +223,9 @@ ACTORS = {
         ['china coast guard', 'chinese coast guard', 'ccg', 'maritime militia', 'chinese vessels',
          'chinese ships', 'water cannon', 'rammed', 'chinese navy', 'pla navy', 'west philippine sea',
          'scarborough', 'second thomas', 'ayungin', 'sabina', 'pag-asa', 'thitu', 'sandy cay',
-         'huangyan', '中国海警'],
+         'huangyan', '中国海警',
+         # v1.3 (Dec 19 2026): Tagalog-language coverage (Abante, Bombo, GMA/ABS-CBN Tagalog)
+         'barko ng china', 'barko ng tsina', 'barkong pandigma ng china', 'binomba ng tubig', 'binangga ng'],
         ['filipino killed china', 'sierra madre seized', 'china seizes sierra madre',
          'china sinks philippine', 'philippine sailor killed'],
     ),
@@ -320,7 +322,7 @@ REPORTING_ACTORS    = set(INBOUND_ACTOR_KEYS)
 PH_GATE = ['philippine', 'philippines', 'filipino', 'manila', 'marcos', 'duterte', 'pilipinas',
            'west philippine sea', 'scarborough', 'bajo de masinloc', 'second thomas', 'ayungin',
            'sierra madre', 'sabina', 'escoda', 'pag-asa', 'thitu', 'reed bank', 'recto bank',
-           'malacanang', 'malacañang', '菲律宾', '菲律賓', 'tsina',
+           'malacanang', 'malacañang', '菲律宾', '菲律賓', 'tsina', 'pilipino', 'pinas',
            # v1.2 -- Mindanao stories often never say "Philippines"
            'mindanao', 'bangsamoro', 'barmm', 'marawi', 'sulu', 'maguindanao', 'basilan', 'cotabato',
            'lanao del sur', 'zamboanga']
@@ -433,12 +435,20 @@ GN_QUERIES = [
     ('China Philippines water cannon OR rammed OR laser', 'GNews:PH Kinetic (intl)', 'en', 'US'),
     ('Sara Duterte OR "Rodrigo Duterte" impeachment OR ICC', 'GNews:PH Domestic', 'en', 'PH'),
     ('Tsina barko West Philippine Sea', 'GNews:PH Filipino', 'fil', 'PH'),
+    # v1.3 (Dec 19 2026): Tagalog headlines are indexed in the Philippine (English)
+    # edition, so these search there in Tagalog terms.
+    ('"barko ng China" OR "barko ng Tsina" "West Philippine Sea"', 'GNews:PH Tagalog WPS', 'en', 'PH'),
+    ('binomba ng tubig OR binangga China Coast Guard', 'GNews:PH Tagalog Kinetic', 'en', 'PH'),
+    ('Marcos Tsina pahayag OR protesta OR DFA', 'GNews:PH Tagalog Politics', 'en', 'PH'),
     ('菲律宾 海警 仁爱礁 OR 黄岩岛', 'GNews:PH Chinese-language', 'zh-CN', 'CN'),
 ]
 
 GDELT_QUERIES = {
     'eng_inbound':  '"West Philippine Sea" OR ("China coast guard" Philippines)',
     'eng_outbound': 'Philippines (Scarborough OR "Second Thomas" OR Ayungin OR Sabina)',
+    # v1.3 (Dec 19 2026): Tagalog-language press (GDELT sourcelang:tagalog)
+    'tgl_wps':      '"West Philippine Sea" Tsina OR China',
+    'tgl_kinetic':  '"China Coast Guard" OR "barko ng China"',
 }
 
 TELEGRAM_KWS = ['philippine', 'philippines', 'manila', 'west philippine sea', 'scarborough',
@@ -636,11 +646,11 @@ def _fetch_google_news_rss(query, label, lang='en', gl='PH', max_items=20):
         return [], f'error:{type(e).__name__}'
 
 
-def _fetch_gdelt(query, label):
+def _fetch_gdelt(query, label, language='eng'):
     if not _GDELT_GATEWAY:
         return [], 'gateway_unavailable'
     try:
-        raw, probe = _gw_gdelt(query, language='eng', timespan='3d', maxrecords=50, label=label)
+        raw, probe = _gw_gdelt(query, language=language, timespan='3d', maxrecords=50, label=label)
         out = [{
             'title':       a.get('title', ''),
             'description': '',
@@ -648,7 +658,7 @@ def _fetch_gdelt(query, label):
             'publishedAt': a.get('published', ''),
             'source':      {'name': a.get('source') or 'GDELT'},
             'content':     a.get('title', ''),
-            'language':    'en',
+            'language':    'tl' if language == 'tgl' else 'en',
         } for a in (raw or [])]
         return out, ('ok' if (probe or {}).get('sensed') else f"not_sensed:{(probe or {}).get('reason')}")
     except Exception as e:
@@ -668,7 +678,8 @@ def _gather_articles():
         all_articles.extend(arts)
         time.sleep(0.3)
     for key, query in GDELT_QUERIES.items():
-        arts, status = _fetch_gdelt(query, f'philippines_{key}')
+        arts, status = _fetch_gdelt(query, f'philippines_{key}',
+                                    language=('tgl' if key.startswith('tgl_') else 'eng'))
         health[f'GDELT:{key}'] = {'count': len(arts), 'status': status}
         all_articles.extend(arts)
     if TELEGRAM_AVAILABLE:
