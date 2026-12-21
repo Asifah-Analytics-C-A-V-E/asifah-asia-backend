@@ -423,6 +423,10 @@ RSS_SOURCES = {
     'usni_news':             {'url': 'https://news.usni.org/feed',             'name': 'USNI News',              'weight': 1.0},
     'the_diplomat':          {'url': 'https://thediplomat.com/feed/',          'name': 'The Diplomat',           'weight': 0.9},
     'scmp':                  {'url': 'https://www.scmp.com/rss/91/feed',       'name': 'South China Morning Post', 'weight': 0.9},
+    # Dec 21 2026: Filipino-language press, read directly (Tagalog keywords already in the matcher)
+    'psn_bansa':             {'url': 'https://www.philstar.com/rss/pilipino-star-ngayon/bansa', 'name': 'Pilipino Star Ngayon', 'weight': 0.8, 'language': 'tl'},
+    'remate':                {'url': 'https://www.remate.ph/feed/',            'name': 'Remate',                 'weight': 0.7, 'language': 'tl'},
+    'bombo_radyo':           {'url': 'https://www.bomboradyo.com/feed/',       'name': 'Bombo Radyo',            'weight': 0.75, 'language': 'tl'},
 }
 
 # Google News search -- the reliable backbone. Philippine edition first.
@@ -585,7 +589,7 @@ def _parse_pub_date(pub_str):
     return None
 
 
-def _fetch_rss(url, source_name, weight=0.85, max_items=25):
+def _fetch_rss(url, source_name, weight=0.85, max_items=25, language='en'):
     articles = []
     try:
         resp = requests.get(url, timeout=12, headers=_UA)
@@ -608,7 +612,7 @@ def _fetch_rss(url, source_name, weight=0.85, max_items=25):
                 'source':      {'name': source_name},
                 'content':     t.text.strip(),
                 'source_weight_override': weight,
-                'language':    'en',
+                'language':    language,
             })
         return articles, 'ok'
     except ET.ParseError:
@@ -669,7 +673,8 @@ def _fetch_gdelt(query, label, language='eng'):
 def _gather_articles():
     all_articles, health = [], {}
     for key, cfg in RSS_SOURCES.items():
-        arts, status = _fetch_rss(cfg['url'], cfg['name'], weight=cfg.get('weight', 0.85))
+        arts, status = _fetch_rss(cfg['url'], cfg['name'], weight=cfg.get('weight', 0.85),
+                                  language=cfg.get('language', 'en'))
         health[cfg['name']] = {'count': len(arts), 'status': status}
         all_articles.extend(arts)
         time.sleep(0.2)

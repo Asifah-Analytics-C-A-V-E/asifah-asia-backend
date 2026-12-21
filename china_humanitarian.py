@@ -419,75 +419,98 @@ def _fetch_reliefweb_disasters():
 # ============================================
 
 def _fetch_hrw_rss():
-    """Fetch HRW RSS feed and filter for China/Xinjiang/Tibet/HK articles."""
+    """Fetch human-rights feeds and keep China/Xinjiang/Tibet/HK articles.
+
+    Dec 21 2026: hrw.org refuses the server (403), so HRW now comes through a
+    Google News lane, with Amnesty's China feed and China Digital Times beside it.
+    Also fixes a bug: `not title_el` is True for any element with no children,
+    so every item was being skipped even when the feed loaded.
+    """
     articles = []
     china_keywords = [
         'china', 'xinjiang', 'uyghur', 'tibet', 'hong kong',
-        'uighur', 'tibetan', 'prc', 'ccp',
+        'uighur', 'tibetan', 'prc', 'ccp', 'beijing',
     ]
-    try:
-        resp = requests.get(
-            'https://www.hrw.org/rss/news',
-            timeout=(5, 15),
-            headers={'User-Agent': 'Mozilla/5.0'}
-        )
-        if resp.status_code == 200:
-            root = ET.fromstring(resp.content)
+    feeds = [
+        ('https://news.google.com/rss/search?q=site:hrw.org+china+when:14d&hl=en-US&gl=US&ceid=US:en',
+         'Human Rights Watch'),
+        ('https://www.amnesty.org/en/location/asia-and-the-pacific/east-asia/china/feed/',
+         'Amnesty International'),
+        ('https://chinadigitaltimes.net/feed/', 'China Digital Times'),
+    ]
+    for url, name in feeds:
+        found = 0
+        try:
+            resp = requests.get(url, timeout=(5, 15), headers={'User-Agent': 'Mozilla/5.0'})
+            if resp.status_code != 200:
+                print(f"[China Humanitarian] {name} RSS HTTP {resp.status_code}")
+                continue
+            root = ET.fromstring(resp.content.lstrip(b'\xef\xbb\xbf').strip())
             for item in root.findall('.//item')[:50]:
                 title_el = item.find('title')
                 link_el  = item.find('link')
                 desc_el  = item.find('description')
                 pub_el   = item.find('pubDate')
-                if not title_el or not title_el.text:
+                if title_el is None or not title_el.text:
                     continue
                 title = title_el.text.lower()
                 desc  = (desc_el.text or '').lower() if desc_el is not None else ''
                 if any(kw in title or kw in desc for kw in china_keywords):
+                    found += 1
                     articles.append({
                         'title':       title_el.text,
                         'url':         link_el.text if link_el is not None else '',
                         'description': desc_el.text if desc_el is not None else '',
                         'publishedAt': pub_el.text if pub_el is not None else '',
-                        'source':      {'name': 'Human Rights Watch'},
+                        'source':      {'name': name},
                         'language':    'en',
                         'category':    'human_rights',
                     })
-            print(f"[China Humanitarian] HRW RSS: {len(articles)} China articles")
-        else:
-            print(f"[China Humanitarian] HRW RSS HTTP {resp.status_code}")
-    except Exception as e:
-        print(f"[China Humanitarian] HRW RSS error: {str(e)[:80]}")
+            print(f"[China Humanitarian] {name} RSS: {found} China articles")
+        except Exception as e:
+            print(f"[China Humanitarian] {name} RSS error: {str(e)[:80]}")
     return articles
 
 
 def _fetch_rfa_rss():
     """Fetch Radio Free Asia feeds for Uyghur and Tibet coverage."""
     articles = []
+    # Dec 21 2026: the three /english/news/*/rss2 section feeds are 404. RFA's
+    # English feed (China items only) plus its Uyghur- and Tibetan-language
+    # services, which cover nothing but Xinjiang and Tibet.
+    china_keywords = ('china', 'xinjiang', 'uyghur', 'uighur', 'tibet', 'hong kong', 'beijing', 'ccp')
     feeds = [
-        ('https://www.rfa.org/english/news/uyghur/rss2',  'RFA Uyghur'),
-        ('https://www.rfa.org/english/news/tibet/rss2',   'RFA Tibet'),
-        ('https://www.rfa.org/english/news/china/rss2',   'RFA China'),
+        ('https://www.rfa.org/english/RSS2.xml', 'RFA China',          'en', True),
+        ('https://www.rfa.org/uyghur/RSS2.xml',  'RFA Uyghur service', 'ug', False),
+        ('https://www.rfa.org/tibetan/RSS2.xml', 'RFA Tibetan service','bo', False),
     ]
-    for url, label in feeds:
+    for url, label, lang, filter_china in feeds:
         try:
             resp = requests.get(url, timeout=(5, 15),
                                 headers={'User-Agent': 'Mozilla/5.0'})
             if resp.status_code == 200:
-                root = ET.fromstring(resp.content)
+                root = ET.fromstring(resp.content.lstrip(b'\xef\xbb\xbf').strip())
                 count = 0
-                for item in root.findall('.//item')[:15]:
+                for item in root.findall('.//item')[:30]:
                     title_el = item.find('title')
                     link_el  = item.find('link')
                     desc_el  = item.find('description')
                     pub_el   = item.find('pubDate')
-                    if title_el and title_el.text:
+                    if count >= 15:
+                        break
+                    # Dec 21 2026: `title_el and ...` was always False for a leaf element
+                    if title_el is not None and title_el.text:
+                        if filter_china:
+                            text = (title_el.text + ' ' + ((desc_el.text or '') if desc_el is not None else '')).lower()
+                            if not any(k in text for k in china_keywords):
+                                continue
                         articles.append({
                             'title':       title_el.text.strip(),
                             'url':         link_el.text if link_el is not None else '',
                             'description': (desc_el.text or '')[:200] if desc_el is not None else '',
                             'publishedAt': pub_el.text if pub_el is not None else '',
                             'source':      {'name': label},
-                            'language':    'en',
+                            'language':    lang,
                             'category':    'human_rights',
                         })
                         count += 1
@@ -522,7 +545,7 @@ def _fetch_google_news_hr():
                     title_el = item.find('title')
                     link_el  = item.find('link')
                     pub_el   = item.find('pubDate')
-                    if title_el and title_el.text:
+                    if title_el is not None and title_el.text:  # Dec 21 2026: was always False for a leaf element
                         articles.append({
                             'title':       title_el.text.strip(),
                             'url':         link_el.text if link_el is not None else '',
