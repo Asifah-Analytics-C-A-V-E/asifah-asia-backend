@@ -634,8 +634,8 @@ def build_commodity_convergence_signals(scan_data):
             'color':      '#f59e0b',
             'short_text': f'{VIETNAM_FLAG} VIETNAM: Energy/oil convergence -- Hormuz x import reliance',
             'long_text':  (
-                f'VIETNAM energy convergence -- Iran/Hormuz posture (score {iran_score}, '
-                f'IRGC L{iran_irgc}) compounds Vietnam\'s net crude-import and refining reliance '
+                f'VIETNAM energy convergence -- Iran/Hormuz posture '
+                f'(IRGC L{iran_irgc}) compounds Vietnam\'s net crude-import and refining reliance '
                 f'(Dung Quat, Nghi Son). Crude and shipping shocks raise input costs for an '
                 f'export-driven economy and add friction to South China Sea oil and gas operations. '
                 f'Watch PetroVietnam output, refinery runs, fuel-import invoicing, and Vanguard '
@@ -799,7 +799,7 @@ def build_top_signals(scan_data):
             'icon':       '🔴',
             'color':      '#dc2626' if overall_level >= 5 else '#ef4444',
             'short_text': f'{VIETNAM_FLAG} VIETNAM L{overall_level} -- Composite SCS pressure',
-            'long_text':  f'VIETNAM at L{overall_level} composite pressure{(' (score %d/100)' % overall_score) if overall_score else ''}. Multi-vector activity across CCG/militia pressure, sovereignty posture, and coalition signaling.',
+            'long_text':  f'VIETNAM at L{overall_level} composite pressure. Multi-vector activity across CCG/militia pressure, sovereignty posture, and coalition signaling.',
         })
 
     # 3. COERCION-RESPONSE GAP (Vietnam-specific KEY signal)

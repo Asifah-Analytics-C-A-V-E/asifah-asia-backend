@@ -755,8 +755,8 @@ def build_commodity_convergence_signals(scan_data):
             'color':      '#f59e0b',
             'short_text': f'{CHINA_FLAG} CHINA: Hormuz oil convergence — Iran pressure × import dep',
             'long_text':  (
-                f'CHINA oil supply convergence — Iran posture (score {iran_score}, '
-                f'IRGC L{iran_irgc}) compounds China\'s ~50% crude import dependency '
+                f'CHINA oil supply convergence — Iran posture '
+                f'(IRGC L{iran_irgc}) compounds China\'s ~50% crude import dependency '
                 f'through Strait of Hormuz. Watch China MFA "stability" framing, '
                 f'BRI/CPEC investment cadence, RU/Central Asia substitution moves, '
                 f'yuan settlement deal news. Cross-regional pressure on energy security.'
@@ -865,7 +865,7 @@ def build_top_signals(scan_data):
             'icon':       '🔴',
             'color':      '#dc2626' if overall_level >= 5 else '#ef4444',
             'short_text': f'{CHINA_FLAG} CHINA L{overall_level} — Coercion posture',
-            'long_text':  f'CHINA at L{overall_level} — composite coercion posture{(' (score %d/100)' % overall_score) if overall_score else ''}. Multi-vector pressure across kinetic, economic, and political channels.',
+            'long_text':  f'CHINA at L{overall_level} — composite coercion posture. Multi-vector pressure across kinetic, economic, and political channels.',
         })
 
     # ============================================

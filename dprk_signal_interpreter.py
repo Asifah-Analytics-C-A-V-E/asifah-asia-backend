@@ -807,12 +807,12 @@ def _build_top_signals(lev, nuclear, tripwire, leadership, exped, borders,
 
     if lev['state'] in ('decaying', 'collapsed'):
         sigs.append({'priority': 1, 'category': 'leverage_integrity',
-                     'short_text': f"Leverage {lev['state'].upper()} ({lev['integrity']}/100) "
+                     'short_text': f"Leverage {lev['state'].upper()} "
                                    f"-- the relevance-signal band",
                      'long_text': lev['reading']})
     else:
         sigs.append({'priority': 3, 'category': 'leverage_integrity',
-                     'short_text': f"Leverage {lev['state']} ({lev['integrity']}/100)",
+                     'short_text': f"Leverage {lev['state']}",
                      'long_text': lev['reading']})
 
     if nuclear['dominant_class']:

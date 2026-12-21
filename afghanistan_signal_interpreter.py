@@ -539,7 +539,7 @@ def build_executive_summary(actor_summaries, vector_scores, vector_levels, tripw
     else:
         parts.append(
             f"Afghanistan's rhetoric environment is elevated, led by {VECTOR_NAMES.get(top_vector_id, top_vector_id)} "
-            f"at {top_vector_level} ({round(top_vector_score, 1)} weighted score)."
+            f"at {top_vector_level}."
         )
 
     # Sentence 2 — convergence note

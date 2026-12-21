@@ -622,8 +622,7 @@ def build_top_signals(scan_data):
             'icon':       '🔴' if theatre_level >= 4 else '🟠',
             'color':      lvl_color(theatre_level),
             'short_text': f'{PAKISTAN_FLAG} PAKISTAN L{theatre_level} — {_PAK_ESC_LABELS.get(theatre_level, "")}',
-            'long_text':  (f'{PAKISTAN_FLAG} PAKISTAN theatre composite L{theatre_level} '
-                           f'(score {theatre_score}/100).'),
+            'long_text':  (f'{PAKISTAN_FLAG} PAKISTAN theatre composite L{theatre_level}.'),
         })
 
     # ── 9. Regime fracture: civil-military OR economic L4+ ──

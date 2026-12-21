@@ -1732,8 +1732,7 @@ def _read_upstream_fingerprints():
         if hormuz_pressure:
             upstream_stressors.append('iran_hormuz_oil')
             context_notes.append(
-                f"Iran-Hormuz pressure active (theatre_score={iran_score}, "
-                f"IRGC L{iran_irgc}) — Modi-class jawboning + RBI FX defense "
+                f"Iran-Hormuz pressure active (IRGC L{iran_irgc}) — Modi-class jawboning + RBI FX defense "
                 f"more likely; PMO + economic_statecraft amplified."
             )
             amplifier_actor_deltas['pmo'] = amplifier_actor_deltas.get('pmo', 0) + 1
@@ -2080,8 +2079,8 @@ def _build_india_signal_text(theatre_level, theatre_label, theatre_score,
 
     # ── LONG TEXT (the full so-what) ──────────────────────────────────────
     long = (
-        f'{flag} INDIA at L{theatre_level} {theatre_label} (theatre score {theatre_score:.0f}/100, '
-        f'{lit_dashboards}/3 dashboards lit). '
+        f'{flag} INDIA at L{theatre_level} {theatre_label} '
+        f'({lit_dashboards}/3 dashboards lit). '
     )
     if upstream_stressors:
         long += f'Upstream pressure: {stressors_long}. '
