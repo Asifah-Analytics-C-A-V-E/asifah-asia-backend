@@ -417,7 +417,8 @@ RSS_SOURCES = {
     'rappler':               {'url': 'https://www.rappler.com/feed/',          'name': 'Rappler',                'weight': 0.85},
     'gma':                   {'url': 'https://data.gmanetwork.com/gno/rss/news/feed.xml', 'name': 'GMA News',   'weight': 0.85},
     'pna':                   {'url': 'https://www.pna.gov.ph/latest.rss',      'name': 'Philippine News Agency', 'weight': 0.8},
-    'benar_news':            {'url': 'https://www.benarnews.org/english/rss2.xml', 'name': 'BenarNews',          'weight': 0.85},
+    # Dec 21 2026: BenarNews paused operations in April 2025
+    'benar_news':            {'url': 'https://asiatimes.com/category/southeast-asia/feed/', 'name': 'Asia Times Southeast Asia', 'weight': 0.85},
     'csis_amti':             {'url': 'https://amti.csis.org/feed/',            'name': 'CSIS AMTI',              'weight': 0.95},
     'usni_news':             {'url': 'https://news.usni.org/feed',             'name': 'USNI News',              'weight': 1.0},
     'the_diplomat':          {'url': 'https://thediplomat.com/feed/',          'name': 'The Diplomat',           'weight': 0.9},

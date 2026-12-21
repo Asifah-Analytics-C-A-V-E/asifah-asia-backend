@@ -111,14 +111,15 @@ except ImportError:
 # ════════════════════════════════════════════════════════════
 
 RSS_FEEDS = [
-    ('https://kcnawatch.org/feed/',                    'KCNA Watch',   1.00),
+    # Dec 21 2026: KCNA Watch's /feed/ now serves its homepage, not a feed. Removed;
+    # NK News and Daily NK below cover the same state-media output.
     ('https://www.nknews.org/feed/',                   'NK News',      1.00),
     ('https://www.38north.org/feed/',                  '38 North',     1.00),
     ('https://www.dailynk.com/english/feed/',          'Daily NK',     0.95),
     ('https://news.google.com/rss/search?q=site:en.yna.co.kr+north+korea&hl=en&gl=US&ceid=US:en',              'Yonhap',       0.90),
     ('https://www.rfa.org/english/rss2.xml',           'RFA',          0.85),
-    ('https://www.koreaherald.com/rss/020000000000.xml', 'Korea Herald', 0.85),
-    ('https://www.reuters.com/arc/outboundfeeds/newsletter-asia/?outputType=xml', 'Reuters Asia', 0.85),
+    ('https://news.google.com/rss/search?q=site:koreaherald.com+north+korea&hl=en&gl=US&ceid=US:en', 'Korea Herald', 0.85),  # Dec 21 2026: NK section feed dead
+    # Dec 21 2026: Reuters Asia removed -- Reuters shut its public feeds.
 ]
 
 # kor = Korean (GDELT sourcelang). The Korean-language slice matters here in a

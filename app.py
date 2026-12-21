@@ -2451,7 +2451,7 @@ def _run_threat_scan(target, days=7):
         # The News International — solid on military/security
         try:
             rss_articles.extend(fetch_direct_rss(
-                'https://www.thenews.com.pk/rss/1/8',
+                'https://news.google.com/rss/search?q=site:thenews.com.pk&hl=en&gl=US&ceid=US:en',  # Dec 21 2026: feed frozen + 403
                 'The News International', weight=0.85))
         except Exception as e:
             print(f"The News RSS error: {e}")
