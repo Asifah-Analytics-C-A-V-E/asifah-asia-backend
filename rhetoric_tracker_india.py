@@ -470,19 +470,24 @@ RSS_FEEDS = [
      'source': 'NDTV', 'weight': 0.85, 'language': 'en'},
     {'url': 'https://timesofindia.indiatimes.com/rssfeeds/-2128936835.cms',
      'source': 'Times of India', 'weight': 0.75, 'language': 'en'},
-    {'url': 'https://thewire.in/rss',
+    # Dec 21 2026: The Wire sends a web page instead of a feed, and The Print
+    # refuses the server (403), so both go through Google News lanes.
+    {'url': 'https://news.google.com/rss/search?q=site:thewire.in+when:7d&hl=en-IN&gl=IN&ceid=IN:en',
      'source': 'The Wire', 'weight': 0.85, 'language': 'en'},
-    {'url': 'https://theprint.in/feed/',
+    {'url': 'https://news.google.com/rss/search?q=site:theprint.in+when:7d&hl=en-IN&gl=IN&ceid=IN:en',
      'source': 'The Print', 'weight': 0.85, 'language': 'en'},
-    {'url': 'https://scroll.in/feed.xml',
+    # Dec 21 2026: Scroll's own feed through Feedburner (scroll.in/feed.xml is 403)
+    {'url': 'https://feeds.feedburner.com/ScrollinArticles.rss',
      'source': 'Scroll', 'weight': 0.80, 'language': 'en'},
-    {'url': 'https://www.reuters.com/world/india/rss',
-     'source': 'Reuters India', 'weight': 0.98, 'language': 'en'},
+    # Dec 21 2026: Reuters dropped (owner's rule); Deccan Herald's feed is served from S3, no bot wall
+    {'url': 'https://prod-qt-images.s3.amazonaws.com/production/deccanherald/feed.xml',
+     'source': 'Deccan Herald', 'weight': 0.85, 'language': 'en'},
     {'url': 'https://www.indiatoday.in/rss/home',
      'source': 'India Today', 'weight': 0.80, 'language': 'en'},
-    {'url': 'https://idsa.in/rss/idsa-comments',
+    # Dec 21 2026: MP-IDSA's feed stopped in Feb 2024 and ORF's is 404; Google News lanes instead
+    {'url': 'https://news.google.com/rss/search?q=site:idsa.in+when:14d&hl=en-IN&gl=IN&ceid=IN:en',
      'source': 'IDSA', 'weight': 0.90, 'language': 'en'},
-    {'url': 'https://www.orfonline.org/feed/',
+    {'url': 'https://news.google.com/rss/search?q=site:orfonline.org+when:7d&hl=en-IN&gl=IN&ceid=IN:en',
      'source': 'ORF', 'weight': 0.92, 'language': 'en'},
     {'url': 'https://carnegieindia.org/rss/all',
      'source': 'Carnegie India', 'weight': 0.92, 'language': 'en'},

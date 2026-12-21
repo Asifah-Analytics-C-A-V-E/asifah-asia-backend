@@ -659,13 +659,15 @@ RSS_FEEDS = {
     },
     'kyodo_news': {
         'name': 'Kyodo News',
-        'url': 'https://english.kyodonews.net/rss/news.xml',
+        # Dec 21 2026: the old feed is 404; Google News lane on Kyodo's English site
+        'url': 'https://news.google.com/rss/search?q=site:english.kyodonews.net+when:3d&hl=en-US&gl=US&ceid=US:en',
         'weight': 0.95,
     },
     'nhk_world': {
-        'name': 'NHK World',
-        'url': 'https://www3.nhk.or.jp/nhkworld/en/news/all_news.xml',
-        'weight': 0.9,
+        # Dec 21 2026: NHK World has no English text feed any more (404); Nippon.com instead
+        'name': 'Nippon.com',
+        'url': 'https://www.nippon.com/en/rss-all/',
+        'weight': 0.85,
     },
     'nikkei_asia': {
         'name': 'Nikkei Asia',

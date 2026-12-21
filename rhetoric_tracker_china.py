@@ -1257,6 +1257,14 @@ RSS_SOURCES = {
         'name': 'South China Morning Post',
         'weight': 0.9,
     },
+    # Dec 21 2026: Hong Kong in its own language. RTHK's Chinese local news
+    # (traditional characters, folded to simplified before keyword matching).
+    'rthk_zh': {
+        'url': 'https://rthk9.rthk.hk/rthk/news/rss/c_expressnews_clocal.xml',
+        'name': 'RTHK (Chinese)',
+        'weight': 0.85,
+        'language': 'zh',
+    },
     'nikkei_asia': {
         'url': 'https://asia.nikkei.com/rss/feed/nar',
         'name': 'Nikkei Asia',
@@ -1433,7 +1441,7 @@ def _parse_pub_date(pub_str):
     return None
 
 
-def _fetch_rss(url, source_name, weight=0.85, max_items=20):
+def _fetch_rss(url, source_name, weight=0.85, max_items=20, language='en'):
     articles = []
     try:
         resp = requests.get(url, timeout=12, headers={'User-Agent': 'Mozilla/5.0'})
@@ -1468,7 +1476,7 @@ def _fetch_rss(url, source_name, weight=0.85, max_items=20):
                 'source':      {'name': source_name},
                 'content':     title_el.text.strip(),
                 'source_weight_override': weight,
-                'language':    'en',
+                'language':    language,
             })
         print(f"[China RSS] {source_name}: {len(articles)} articles")
     except ET.ParseError as e:
@@ -2350,7 +2358,8 @@ def run_china_rhetoric_scan():
                 feed_config['url'],
                 feed_config['name'],
                 weight=feed_config.get('weight', 0.85),
-                max_items=20
+                max_items=20,
+                language=feed_config.get('language', 'en'),
             )
             all_articles.extend(articles)
             time.sleep(0.3)
