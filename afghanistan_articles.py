@@ -1,5 +1,5 @@
 """
-afghanistan_articles.py -- Asifah Analytics Asia Backend -- v1.0.0 Jul 2026
+afghanistan_articles.py -- Asifah Analytics Asia Backend -- v1.0.1 Dec 21 2026 (lock fix: Upstash path form SET key 1 EX n NX; the query-string form never acquired) | v1.0.0 Jul 2026
 
 AFGHANISTAN ARTICLE FEED (pre-tracker). Serves the stability page's articles
 section at /api/asia/threat/afghanistan with the platform article contract:
@@ -32,7 +32,7 @@ UPSTASH_URL   = os.environ.get('UPSTASH_REDIS_REST_URL') or os.environ.get('UPST
 UPSTASH_TOKEN = os.environ.get('UPSTASH_REDIS_REST_TOKEN') or os.environ.get('UPSTASH_REDIS_TOKEN', '')
 
 CACHE_KEY          = 'articles:afghanistan:latest'
-LOCK_KEY           = 'lock:afghanistan_articles'
+LOCK_KEY           = 'lock:afghanistan_articles:v2'
 REFRESH_HOURS      = 6
 CACHE_TTL          = 8 * 3600
 LOCK_TTL           = 15 * 60
@@ -91,10 +91,13 @@ def _acquire_lock():
     if not UPSTASH_URL or not UPSTASH_TOKEN:
         return True
     try:
-        r = requests.get(f'{UPSTASH_URL}/set/{LOCK_KEY}/1',
-                         headers={'Authorization': f'Bearer {UPSTASH_TOKEN}'},
-                         params={'NX': 'true', 'EX': LOCK_TTL}, timeout=5)
-        return r.json().get('result') == 'OK'
+        r = requests.get(f'{UPSTASH_URL}/set/{LOCK_KEY}/1/EX/{int(LOCK_TTL)}/NX',
+                         headers={'Authorization': f'Bearer {UPSTASH_TOKEN}'}, timeout=5)
+        body = r.json()
+        if body.get('error'):
+            print(f"[AFG Articles] lock error, running anyway: {str(body.get('error'))[:120]}")
+            return True
+        return body.get('result') == 'OK'
     except Exception:
         return True
 

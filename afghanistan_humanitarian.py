@@ -1,7 +1,7 @@
 """
 afghanistan_humanitarian.py
 Asifah Analytics -- WHA Backend Module
-v1.0.0 -- July 2026
+v1.0.1 -- Dec 21 2026 (lock fix: Upstash path form SET key 1 EX n NX; the query-string form never acquired, so the 12h sweep only ran on ?force=true) | v1.0.0 -- July 2026
 
 VENEZUELA HUMANITARIAN / DISASTER SENSOR (stability-page altitude).
 
@@ -60,7 +60,7 @@ UPSTASH_URL   = os.environ.get('UPSTASH_REDIS_REST_URL') or os.environ.get('UPST
 UPSTASH_TOKEN = os.environ.get('UPSTASH_REDIS_REST_TOKEN') or os.environ.get('UPSTASH_REDIS_TOKEN', '')
 
 CACHE_KEY          = 'humanitarian:afghanistan:latest'
-LOCK_KEY           = 'lock:afghanistan_humanitarian'
+LOCK_KEY           = 'lock:afghanistan_humanitarian:v2'
 REFRESH_HOURS      = 12
 CACHE_TTL          = 14 * 3600     # 14h -- outlasts the 12h refresh interval
 LOCK_TTL           = 20 * 60       # 20 min -- covers a slow scan
@@ -162,10 +162,13 @@ def _acquire_lock():
     if not UPSTASH_URL or not UPSTASH_TOKEN:
         return True   # no Redis -> single-process fallback, just run
     try:
-        resp = requests.get(f'{UPSTASH_URL}/set/{LOCK_KEY}/1',
-                            headers={'Authorization': f'Bearer {UPSTASH_TOKEN}'},
-                            params={'NX': 'true', 'EX': LOCK_TTL}, timeout=5)
-        return resp.json().get('result') == 'OK'
+        resp = requests.get(f'{UPSTASH_URL}/set/{LOCK_KEY}/1/EX/{int(LOCK_TTL)}/NX',
+                            headers={'Authorization': f'Bearer {UPSTASH_TOKEN}'}, timeout=5)
+        body = resp.json()
+        if body.get('error'):
+            print(f"[AFG Humanitarian] lock error, running anyway: {str(body.get('error'))[:120]}")
+            return True
+        return body.get('result') == 'OK'
     except Exception:
         return True
 
