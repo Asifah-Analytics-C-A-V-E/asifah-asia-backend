@@ -62,7 +62,9 @@ SCAN_INTERVAL_HOURS = 12
 _humanitarian_lock    = threading.Lock()
 _humanitarian_running = False
 
-RELIEFWEB_API = 'https://api.reliefweb.int/v1/reports'
+# Dec 2026: ReliefWeb v1 is off. Calls go through reliefweb_v2 (API v2,
+# appname from the RELIEFWEB_APPNAME env var, quiet skip while it's unset).
+import reliefweb_v2
 
 # ============================================
 # STATIC REFERENCE DATA
@@ -343,9 +345,10 @@ def _redis_set(key, value, ttl=None):
 def _fetch_reliefweb_disasters():
     """Fetch recent natural disaster / displacement reports for China from ReliefWeb API."""
     disasters = []
+    if not reliefweb_v2.enabled():
+        return disasters
     try:
         params = {
-            'appname':                 'asifah-analytics',
             'filter[operator]':        'AND',
             'filter[conditions][0][field]':  'country.iso3',
             'filter[conditions][0][value]':  'CHN',
@@ -359,10 +362,10 @@ def _fetch_reliefweb_disasters():
             'fields[include][2]':      'source',
             'fields[include][3]':      'theme',
             'fields[include][4]':      'url',
-            'fields[include][5]':      'body-html',
+            # 'body-html' dropped Dec 2026: never shown, and it was most of the bytes
         }
-        resp = requests.get(RELIEFWEB_API, params=params, timeout=(5, 15))
-        if resp.status_code == 200:
+        resp = reliefweb_v2.post(params=params, timeout=(5, 15), tag='China Humanitarian')
+        if resp is not None and resp.status_code == 200:
             data = resp.json()
             for item in data.get('data', []):
                 fields = item.get('fields', {})
@@ -374,16 +377,15 @@ def _fetch_reliefweb_disasters():
                     'themes':  [t.get('name', '') for t in fields.get('theme', [])],
                 })
             print(f"[China Humanitarian] ReliefWeb disasters: {len(disasters)} reports")
-        else:
+        elif resp is not None:
             print(f"[China Humanitarian] ReliefWeb HTTP {resp.status_code}")
     except Exception as e:
         print(f"[China Humanitarian] ReliefWeb error: {str(e)[:80]}")
 
     # Also try a broader China query if disaster-specific returns nothing
-    if not disasters:
+    if not disasters and reliefweb_v2.enabled():
         try:
             params2 = {
-                'appname':           'asifah-analytics',
                 'filter[field]':     'country.iso3',
                 'filter[value]':     'CHN',
                 'sort[0][field]':    'date.created',
@@ -394,8 +396,8 @@ def _fetch_reliefweb_disasters():
                 'fields[include][2]':'source',
                 'fields[include][3]':'url',
             }
-            resp2 = requests.get(RELIEFWEB_API, params=params2, timeout=(5, 15))
-            if resp2.status_code == 200:
+            resp2 = reliefweb_v2.post(params=params2, timeout=(5, 15), tag='China Humanitarian')
+            if resp2 is not None and resp2.status_code == 200:
                 for item in resp2.json().get('data', []):
                     fields = item.get('fields', {})
                     disasters.append({
