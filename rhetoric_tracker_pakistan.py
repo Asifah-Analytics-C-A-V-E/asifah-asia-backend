@@ -779,7 +779,8 @@ RED_LINES = [
 RHETORIC_RSS_FEEDS = [
     # Pakistani press (English)
     ("https://news.google.com/rss/search?q=site:dawn.com&hl=en&gl=US&ceid=US:en", 1.0),
-    ("https://www.thenews.com.pk/rss/1/1", 0.95),
+    # Dec 21 2026: The News' RSS is frozen (newest Nov 2025) and blocks the server (403)
+    ("https://news.google.com/rss/search?q=site:thenews.com.pk&hl=en&gl=US&ceid=US:en", 0.95),
     ("https://tribune.com.pk/feed/home", 0.9),
     ("https://news.google.com/rss/search?q=site:geo.tv&hl=en&gl=US&ceid=US:en", 0.9),
     # Indian press (for India-Pakistan view)
@@ -789,7 +790,7 @@ RHETORIC_RSS_FEEDS = [
     ("https://www.al-monitor.com/rss", 0.85),
     # Western analytical
     ("https://www.ft.com/world?format=rss", 1.0),
-    ("https://feeds.reuters.com/Reuters/worldNews", 1.0),
+    # Dec 21 2026: Reuters World removed -- Reuters shut its public RSS feeds.
     # Targeted Google News queries
     ("https://news.google.com/rss/search?q=Pakistan+Army+ISPR+COAS+2026&hl=en&gl=US&ceid=US:en", 1.0),
     ("https://news.google.com/rss/search?q=Kashmir+LoC+India+Pakistan+2026&hl=en&gl=US&ceid=US:en", 1.0),

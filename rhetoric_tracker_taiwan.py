@@ -706,13 +706,13 @@ ECONOMIC_PRESSURE_TRIGGERS = {
 RSS_SOURCES = {
     # Taiwan primary -- outbound signals
     'focus_taiwan': {
-        'url': 'https://focustaiwan.tw/rss/cross-strait.xml',
+        'url': 'https://feeds.feedburner.com/rsscna/engnews',  # Dec 21 2026: CNA's official all-sections English feed
         'name': 'Focus Taiwan Cross-Strait',
         'weight': 0.95,
         'note': 'Best English Taiwan cross-strait coverage',
     },
     'focus_taiwan_politics': {
-        'url': 'https://focustaiwan.tw/rss/politics.xml',
+        'url': 'https://news.google.com/rss/search?q=site:focustaiwan.tw+politics&hl=en&gl=US&ceid=US:en',  # Dec 21 2026: section feed 404
         'name': 'Focus Taiwan Politics',
         'weight': 0.95,
         'note': 'ROC government and defense announcements',
@@ -723,25 +723,25 @@ RSS_SOURCES = {
         'weight': 0.85,
     },
     'taiwan_news': {
-        'url': 'https://www.taiwannews.com.tw/rss/news.rss',
+        'url': 'https://news.google.com/rss/search?q=site:taiwannews.com.tw&hl=en&gl=US&ceid=US:en',  # Dec 21 2026: site blocks the server (403)
         'name': 'Taiwan News',
         'weight': 0.75,
         'note': 'Fast on breaking cross-strait incidents',
     },
     'taiwan_mnd': {
-        'url': 'https://focustaiwan.tw/rss/politics.xml',
+        'url': 'https://news.google.com/rss/search?q=site:focustaiwan.tw+military&hl=en&gl=US&ceid=US:en',  # Dec 21 2026: section feed 404
         'name': 'Taiwan MND (via Focus Taiwan)',
         'weight': 0.95,
         'note': 'Taiwan MND RSS inaccessible -- Focus Taiwan politics covers MND releases',
     },
     'prc_mnd': {
-        'url': 'https://www.globaltimes.cn/rss/opinion.xml',
+        'url': 'https://news.google.com/rss/search?q=site:globaltimes.cn+PLA&hl=en&gl=US&ceid=US:en',  # Dec 21 2026: Global Times feeds 404
         'name': 'PRC MND (via Global Times)',
         'weight': 0.9,
         'note': 'PRC MND RSS dead -- Global Times as primary CCP signal',
     },
     'global_times_opinion': {
-        'url': 'https://www.globaltimes.cn/rss/opinion.xml',
+        'url': 'https://news.google.com/rss/search?q=site:globaltimes.cn+opinion&hl=en&gl=US&ceid=US:en',  # Dec 21 2026: Global Times feeds 404
         'name': 'Global Times Opinion',
         'weight': 0.85,
     },
@@ -824,12 +824,7 @@ RSS_SOURCES = {
         'weight': 1.0,
         'note': 'Premier investigative — breaks intelligence/finance stories like TEE-01B satellite',
     },
-    'reuters_world': {
-        'url': 'https://feeds.reuters.com/Reuters/worldNews',
-        'name': 'Reuters World',
-        'weight': 1.0,
-        'note': 'Newswire baseline — picks up most major breaking stories',
-    },
+    # Dec 21 2026: Reuters World removed -- Reuters shut its public RSS feeds.
     'middle_east_eye': {
         'url': 'https://www.middleeasteye.net/rss.xml',
         'name': 'Middle East Eye',
@@ -1130,10 +1125,18 @@ def _fetch_rss(url, source_name, weight=0.85, max_items=20):
             return []
         content = resp.content.lstrip(b'\xef\xbb\xbf').strip()
         root = ET.fromstring(content)
+        if not root.findall('.//item'):
+            # Dec 21 2026: RSS 1.0 (RDF) feeds such as Taipei Times put items in a
+            # namespace, so './/item' found 0. Drop namespaces; dc:date -> 'date'.
+            for _el in root.iter():
+                if isinstance(_el.tag, str) and '}' in _el.tag:
+                    _el.tag = _el.tag.split('}', 1)[1]
         for item in root.findall('.//item')[:max_items]:
             title_el = item.find('title')
             link_el  = item.find('link')
             pub_el   = item.find('pubDate')
+            if pub_el is None:
+                pub_el = item.find('date')
             desc_el  = item.find('description')
             if title_el is None or not title_el.text:
                 continue

@@ -656,13 +656,14 @@ RSS_SOURCES = {
         'weight': 0.85,
         'note': 'Fast on SCS incidents',
     },
+    # Dec 21 2026: VietnamNet English feed 404 and no feed listed; VietnamPlus politics instead
     'vietnamnet': {
-        'url': 'https://vietnamnet.vn/en/rss/politics.rss',
-        'name': 'VietnamNet',
+        'url': 'https://en.vietnamplus.vn/rss/politics-291.rss',
+        'name': 'VietnamPlus',
         'weight': 0.8,
     },
     'vietnam_news': {
-        'url': 'https://vietnamnews.vn/rss/politics-laws.rss',
+        'url': 'https://vietnam.vnanet.vn/english/rss/in-the-news-43.rss',  # Dec 21 2026: old feed dead; VNA's own English feed
         'name': 'Vietnam News (VNA)',
         'weight': 0.85,
         'note': 'State news agency -- official Hanoi line',
@@ -706,17 +707,13 @@ RSS_SOURCES = {
         'weight': 0.85,
         'note': 'RFA Vietnamese service breaks SCS incidents',
     },
-    'reuters_world': {
-        'url': 'https://feeds.reuters.com/Reuters/worldNews',
-        'name': 'Reuters World',
-        'weight': 1.0,
-        'note': 'Newswire baseline for major breaking stories',
-    },
+    # Dec 21 2026: Reuters World removed -- Reuters shut its public RSS feeds.
+    # Dec 21 2026: BenarNews paused operations in April 2025; Asia Times Southeast Asia instead
     'benar_news': {
-        'url': 'https://www.benarnews.org/english/rss2.xml',
-        'name': 'BenarNews',
+        'url': 'https://asiatimes.com/category/southeast-asia/feed/',
+        'name': 'Asia Times Southeast Asia',
         'weight': 0.85,
-        'note': 'Southeast Asia maritime / SCS dedicated coverage',
+        'note': 'Southeast Asia maritime / SCS coverage',
     },
 }
 

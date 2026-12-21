@@ -1189,20 +1189,23 @@ JAPAN_REGIONAL_TRIGGERS = {
 # ============================================
 RSS_SOURCES = {
     'prc_mnd': {
-        'url': 'https://www.globaltimes.cn/rss/opinion.xml',
+        # Dec 21 2026: Global Times dropped its section feeds (404); Google News lane
+        'url': 'https://news.google.com/rss/search?q=site:globaltimes.cn+PLA&hl=en&gl=US&ceid=US:en',
         'name': 'PRC MND (Official)',
         'weight': 1.0,
         'note': 'PRC MND RSS dead -- using Global Times as primary CCP signal',
     },
     'global_times': {
-        'url': 'https://www.globaltimes.cn/rss/opinion.xml',
+        'url': 'https://news.google.com/rss/search?q=site:globaltimes.cn&hl=en&gl=US&ceid=US:en',
         'name': 'Global Times',
         'weight': 0.85,
         'note': 'CCP signaling instrument',
     },
+    # Dec 21 2026: Xinhua English has no working RSS (404/522). China News
+    # Service English is the verified state-media substitute.
     'xinhua_en': {
-        'url': 'https://english.news.cn/rss/world.xml',
-        'name': 'Xinhua English',
+        'url': 'http://www.ecns.cn/rss/rss.xml',
+        'name': 'China News Service (ECNS)',
         'weight': 0.75,
     },
     'china_military': {
@@ -1212,13 +1215,14 @@ RSS_SOURCES = {
         'note': 'PLA official RSS dead -- SCMP China military coverage as replacement',
     },
     'taiwan_mnd': {
-        'url': 'https://focustaiwan.tw/rss/politics.xml',
+        # Dec 21 2026: Focus Taiwan section feeds are 404; Google News lane on its defense coverage
+        'url': 'https://news.google.com/rss/search?q=site:focustaiwan.tw+military&hl=en&gl=US&ceid=US:en',
         'name': 'Taiwan MND (via Focus Taiwan Politics)',
         'weight': 0.95,
         'note': 'Taiwan MND RSS inaccessible -- Focus Taiwan politics covers MND releases',
     },
     'focus_taiwan': {
-        'url': 'https://focustaiwan.tw/rss/cross-strait.xml',
+        'url': 'https://feeds.feedburner.com/rsscna/engnews',  # Dec 21 2026: CNA's official all-sections English feed
         'name': 'Focus Taiwan Cross-Strait',
         'weight': 0.95,
     },
@@ -1228,7 +1232,7 @@ RSS_SOURCES = {
         'weight': 0.85,
     },
     'taiwan_news': {
-        'url': 'https://www.taiwannews.com.tw/rss/news.rss',
+        'url': 'https://news.google.com/rss/search?q=site:taiwannews.com.tw&hl=en&gl=US&ceid=US:en',  # Dec 21 2026: site blocks the server (403) and lists no feed
         'name': 'Taiwan News',
         'weight': 0.75,
     },
@@ -1306,12 +1310,7 @@ RSS_SOURCES = {
         'weight': 1.0,
         'note': 'Premier investigative — breaks intelligence/finance stories like TEE-01B satellite',
     },
-    'reuters_world': {
-        'url': 'https://feeds.reuters.com/Reuters/worldNews',
-        'name': 'Reuters World',
-        'weight': 1.0,
-        'note': 'Newswire baseline — picks up most major breaking stories',
-    },
+    # Dec 21 2026: Reuters World removed -- Reuters shut its public RSS feeds.
     'middle_east_eye': {
         'url': 'https://www.middleeasteye.net/rss.xml',
         'name': 'Middle East Eye',
@@ -1445,10 +1444,19 @@ def _fetch_rss(url, source_name, weight=0.85, max_items=20):
         content = resp.content.lstrip(b'\xef\xbb\xbf').strip()
         root = ET.fromstring(content)
         items = root.findall('.//item')
+        if not items:
+            # Dec 21 2026: RSS 1.0 (RDF) feeds such as Taipei Times put items in a
+            # namespace, so './/item' found 0. Drop namespaces; dc:date -> 'date'.
+            for _el in root.iter():
+                if isinstance(_el.tag, str) and '}' in _el.tag:
+                    _el.tag = _el.tag.split('}', 1)[1]
+            items = root.findall('.//item')
         for item in items[:max_items]:
             title_el = item.find('title')
             link_el  = item.find('link')
             pub_el   = item.find('pubDate')
+            if pub_el is None:
+                pub_el = item.find('date')
             desc_el  = item.find('description')
             if title_el is None or not title_el.text:
                 continue
