@@ -433,8 +433,8 @@ def build_commodity_convergence_signals(scan_data):
             'color':      '#f59e0b',
             'short_text': f'{JAPAN_FLAG} JAPAN: Hormuz oil convergence — ~99% oil import dep',
             'long_text':  (
-                f'JAPAN oil supply convergence — Iran posture (score {iran_score}, '
-                f'IRGC L{iran_irgc}) compounds Japan\'s ~99% crude oil import dependency '
+                f'JAPAN oil supply convergence — Iran posture '
+                f'(IRGC L{iran_irgc}) compounds Japan\'s ~99% crude oil import dependency '
                 f'(~90% from Middle East). ~240-day strategic petroleum reserve provides '
                 f'cushion but Hormuz disruption stresses energy security framing of '
                 f'US-Japan alliance. Watch ENEOS/Idemitsu reserve announcements, METI '
@@ -600,7 +600,7 @@ def build_top_signals(scan_data):
             'icon':       '🔴',
             'color':      '#dc2626' if overall_level >= 5 else '#ef4444',
             'short_text': f'{JAPAN_FLAG} JAPAN L{overall_level} — composite posture',
-            'long_text':  f'JAPAN at L{overall_level} — composite posture (theatre score {theatre_score}/100). Inbound L{inbound_max} × outbound L{outbound_max}; multi-vector activation.',
+            'long_text':  f'JAPAN at L{overall_level} — composite posture. Inbound L{inbound_max} × outbound L{outbound_max}; multi-vector activation.',
         })
 
     # ============================================

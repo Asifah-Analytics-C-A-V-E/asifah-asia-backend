@@ -418,7 +418,7 @@ def _extract_diplomatic_signals(theatre, raw_data, threat_int):
                 'pressure_type':  'diplomatic',
                 'short_text':     f'{flag} {display}: Diplomatic track {short_status} ({scenario[:40]})',
                 'long_text':      f'{flag} {display} diplomatic track: {active_count} active + '
-                                  f'{signaled_count} signaled off-ramp triggers (score {score}/100). '
+                                  f'{signaled_count} signaled off-ramp triggers. '
                                   f'Scenario: {scenario}.',
                 'diplomatic_active_count':   active_count,
                 'diplomatic_signaled_count': signaled_count,
@@ -511,7 +511,7 @@ def _synthesize_top_signals_legacy(theatre, raw_data, threat_int, score, so_what
             'short_text': raw_data.get('signal_text_short') or
                           f'{flag} {display} L{effective_level} — {tracker_label}',
             'long_text':  raw_data.get('signal_text_long') or
-                          f'{flag} {display} at {_ts_level(effective_level)} -- {tracker_label} (score {score}/100)',
+                          f'{flag} {display} at {_ts_level(effective_level)} -- {tracker_label}',
         })
 
     # ---- 3. CHINA-SPECIFIC: kinetic + economic vectors ----
@@ -642,8 +642,8 @@ def _synthesize_top_signals_legacy(theatre, raw_data, threat_int, score, so_what
                 'level':      4 if lev_state == 'decaying' else 5,
                 'icon':       '🎰',
                 'color':      '#ef4444' if lev_state == 'decaying' else '#dc2626',
-                'short_text': f'{flag} DPRK: Leverage {lev_state.upper()} ({lev_score}/100)',
-                'long_text':  (f'DPRK leverage {lev_state} at {lev_score}/100 — the relevance-'
+                'short_text': f'{flag} DPRK: Leverage {lev_state.upper()}',
+                'long_text':  (f'DPRK leverage {lev_state} — the relevance-'
                                f'signal band. Pyongyang historically escalates FOR ATTENTION '
                                f'when its war-rent is switched off, not when it is courted. '
                                f'Read a provocation here as a bid for relevance, not advantage.'),

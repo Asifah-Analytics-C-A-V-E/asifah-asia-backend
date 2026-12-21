@@ -743,8 +743,8 @@ def build_commodity_convergence_signals(scan_data):
             'color':      '#f59e0b',
             'short_text': f'{TAIWAN_FLAG} TAIWAN: Hormuz oil convergence — ~99% oil import dep',
             'long_text':  (
-                f'TAIWAN oil supply convergence — Iran posture (score {iran_score}, '
-                f'IRGC L{iran_irgc}) compounds Taiwan\'s ~99% crude oil import dependency. '
+                f'TAIWAN oil supply convergence — Iran posture '
+                f'(IRGC L{iran_irgc}) compounds Taiwan\'s ~99% crude oil import dependency. '
                 f'~140-day strategic petroleum reserve, ~10-14 day LNG reserve = compressed '
                 f'energy security timeline. Compound blockade vulnerability if cross-strait '
                 f'pressure rises simultaneously. Watch CPC Corp + Formosa Petrochemical '
@@ -883,7 +883,7 @@ def build_top_signals(scan_data):
             'icon':       '🔴',
             'color':      '#dc2626' if overall_level >= 5 else '#ef4444',
             'short_text': f'{TAIWAN_FLAG} TAIWAN L{overall_level} — Composite pressure',
-            'long_text':  f'TAIWAN at L{overall_level} composite pressure{(' (score %d/100)' % overall_score) if overall_score else ''}. Multi-vector activity across PLA pressure, deterrence, and domestic signaling.',
+            'long_text':  f'TAIWAN at L{overall_level} composite pressure. Multi-vector activity across PLA pressure, deterrence, and domestic signaling.',
         })
 
     # ============================================

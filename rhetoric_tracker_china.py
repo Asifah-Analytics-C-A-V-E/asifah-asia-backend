@@ -2094,7 +2094,7 @@ def _read_crosstheater_amplifiers():
     if hormuz_signaled or (iran_score >= 60 and iran_irgc >= 3):
         amplifiers['iran_hormuz_pressure'] = True
         amplifiers['context_notes'].append(
-            f"Iran posture L-equiv (score {iran_score}, IRGC L{iran_irgc}) — "
+            f"Iran posture (IRGC L{iran_irgc}) — "
             f"China oil supply chain pressure "
             f"({'Hormuz signals active' if hormuz_signaled else 'IRGC operational'})"
         )

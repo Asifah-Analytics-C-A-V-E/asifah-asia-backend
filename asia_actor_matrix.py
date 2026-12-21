@@ -319,7 +319,7 @@ def read_pair(pair, trackers):
             if t['pct'] is None:
                 continue
             lv = min(PCT_CAP, pct_to_level(t['pct']))
-            basis, sid = 'percent', f"composite {t['pct']:.0f}"
+            basis, sid = 'percent', 'composite'   # Dec 21 2026: no score number in text
         else:
             lv = (t['actors'] if kind == 'actor' else t['vectors']).get(sid)
             if lv is None:
