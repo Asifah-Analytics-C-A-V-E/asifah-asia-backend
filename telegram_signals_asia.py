@@ -221,6 +221,98 @@ def _run_fetch(channels, hours_back, label):
         _client_lock.release()
 
 
+# ── Saved channel lookups (Dec 22 2026) ──
+# Telegram rate-limits username lookups per account. Every deploy starts from
+# the session in TELEGRAM_SESSION_BASE64, which has no saved lookups, so each
+# deploy looked up every channel again -- about nine times between Dec 21 and
+# 22 -- and Telegram answered with waits of 5 to 19 hours. Each lookup is now
+# saved in Upstash (channel id + access hash, tied to this account), so a
+# deploy reuses it and only a channel never seen before costs a lookup. When
+# Telegram does impose a wait, it is remembered too, and no new lookups are
+# tried until it ends (asking again only lengthens the wait).
+import json as _json
+import time as _ptime
+import requests as _requests
+try:
+    from telethon import utils as _tg_utils
+    from telethon.tl.types import InputPeerChannel as _InputPeerChannel, InputPeerUser as _InputPeerUser
+except ImportError:          # telethon missing: fetches are already disabled above
+    _tg_utils = _InputPeerChannel = _InputPeerUser = None
+
+_UPSTASH_URL = os.environ.get('UPSTASH_REDIS_URL') or os.environ.get('UPSTASH_REDIS_REST_URL')
+_UPSTASH_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN') or os.environ.get('UPSTASH_REDIS_REST_TOKEN')
+PEERS_KEY = 'tg:asia:peers'                 # hash: username (lowercase) -> {"t": "c"|"u", "id": .., "h": ..}
+LOOKUP_BLOCK_KEY = 'tg:asia:lookup_block_until'
+_peers_mem = {}
+_lookup_block_mem = [0.0]
+
+
+def _redis(cmd):
+    if not (_UPSTASH_URL and _UPSTASH_TOKEN):
+        return None
+    try:
+        r = _requests.post(_UPSTASH_URL, headers={'Authorization': 'Bearer %s' % _UPSTASH_TOKEN},
+                           json=cmd, timeout=5)
+        if r.ok:
+            return (r.json() or {}).get('result')
+    except Exception as e:
+        print(f"[Telegram Asia] saved-lookup store unreachable: {str(e)[:80]}")
+    return None
+
+
+def _load_saved_peers():
+    raw = _redis(['HGETALL', PEERS_KEY])
+    pairs = {}
+    if isinstance(raw, list):
+        pairs = {raw[i]: raw[i + 1] for i in range(0, len(raw) - 1, 2)}
+    elif isinstance(raw, dict):
+        pairs = raw
+    for name, val in pairs.items():
+        try:
+            _peers_mem[name] = _json.loads(val)
+        except Exception:
+            pass
+    block = _redis(['GET', LOOKUP_BLOCK_KEY])
+    try:
+        _lookup_block_mem[0] = max(_lookup_block_mem[0], float(block or 0))
+    except (TypeError, ValueError):
+        pass
+
+
+def _save_peer(channel, entity):
+    peer = _tg_utils.get_input_peer(entity)
+    if isinstance(peer, _InputPeerChannel):
+        rec = {'t': 'c', 'id': peer.channel_id, 'h': peer.access_hash}
+    elif isinstance(peer, _InputPeerUser):
+        rec = {'t': 'u', 'id': peer.user_id, 'h': peer.access_hash}
+    else:
+        return
+    _peers_mem[channel.lower()] = rec
+    _redis(['HSET', PEERS_KEY, channel.lower(), _json.dumps(rec)])
+
+
+def _forget_peer(channel):
+    if _peers_mem.pop(channel.lower(), None) is not None:
+        _redis(['HDEL', PEERS_KEY, channel.lower()])
+
+
+def _saved_peer(channel):
+    rec = _peers_mem.get(channel.lower())
+    if not rec:
+        return None
+    if rec.get('t') == 'c':
+        return _InputPeerChannel(int(rec['id']), int(rec['h']))
+    if rec.get('t') == 'u':
+        return _InputPeerUser(int(rec['id']), int(rec['h']))
+    return None
+
+
+def _block_lookups(seconds):
+    until = _ptime.time() + int(seconds)
+    _lookup_block_mem[0] = max(_lookup_block_mem[0], until)
+    _redis(['SET', LOOKUP_BLOCK_KEY, str(int(until)), 'EX', str(int(seconds) + 60)])
+
+
 async def _async_fetch_messages(channels, hours_back=24):
     """
     Async function to fetch messages from Telegram channels.
@@ -231,6 +323,9 @@ async def _async_fetch_messages(channels, hours_back=24):
 
     messages = []
     since = datetime.now(timezone.utc) - timedelta(hours=hours_back)
+    if not _peers_mem:
+        _load_saved_peers()
+    skipped_lookups = 0
 
     try:
         client = TelegramClient(SESSION_NAME, int(TELEGRAM_API_ID), TELEGRAM_API_HASH)
@@ -245,7 +340,13 @@ async def _async_fetch_messages(channels, hours_back=24):
 
         for channel in channels:
             try:
-                entity = await client.get_entity(channel)
+                entity = _saved_peer(channel)
+                if entity is None:
+                    if _ptime.time() < _lookup_block_mem[0]:
+                        skipped_lookups += 1    # Telegram wait still running: don't ask again
+                        continue
+                    entity = await client.get_entity(channel)
+                    _save_peer(channel, entity)
                 history = await client(GetHistoryRequest(
                     peer=entity,
                     limit=50,
@@ -276,16 +377,21 @@ async def _async_fetch_messages(channels, hours_back=24):
 
             except FloodWaitError as e:
                 print(f"[Telegram Asia] @{channel} flood wait {e.seconds}s — skipping")
+                if _saved_peer(channel) is None:
+                    _block_lookups(e.seconds)   # it was the lookup that was refused
                 continue
             except (UsernameInvalidError, UsernameNotOccupiedError):
                 print(f"[Telegram Asia] @{channel} username invalid — skipping")
                 continue
             except Exception as e:
                 print(f"[Telegram Asia] @{channel} error: {str(e)[:100]}")
+                if 'CHANNEL_INVALID' in str(e) or 'CHANNEL_PRIVATE' in str(e) or 'PEER_ID_INVALID' in str(e):
+                    _forget_peer(channel)       # saved lookup no longer works: look it up again next time
                 continue
 
         await client.disconnect()
-        print(f"[Telegram Asia] ✅ Total: {len(messages)} messages from {len(channels)} channels")
+        print(f"[Telegram Asia] ✅ Total: {len(messages)} messages from {len(channels)} channels"
+              + (f" ({skipped_lookups} new lookups held until Telegram's wait ends)" if skipped_lookups else ""))
 
     except Exception as e:
         print(f"[Telegram Asia] ❌ Connection error: {str(e)[:200]}")
