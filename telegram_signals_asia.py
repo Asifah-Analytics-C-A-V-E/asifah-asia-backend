@@ -63,8 +63,9 @@ ASIA_CHANNELS = [
 
     # Pakistan
     'GeoNews',                 # Geo News Pakistan
-    'dawn_official',           # Dawn — Pakistan's paper of record
-    'thenews_intl',            # The News International
+    # (Dec 22 2026) dropped 'dawn_official' and 'thenews_intl': neither handle
+    # exists on Telegram any more. Dawn and The News still arrive by RSS, and
+    # 'thenewsinternational' below is The News's live handle.
     'ARYNEWSOfficial',         # ARY News — Pakistan
 
     # Japan
@@ -90,15 +91,16 @@ EXTENDED_ASIA_CHANNELS = [
 
     # India / Pakistan / Afghanistan
     'thenewsinternational',    # The News International — Pakistan
-    'PIB_India',               # Press Information Bureau — official GoI press release wire
 
     # ── v1.1 — Pakistan-specific extended (Apr 2026) ──
     'ISPR_Official',           # Inter-Services Public Relations (Army)
-    'PakistanArmy',            # Pakistan Army channel
-    'KashmirOSINT',            # Kashmir OSINT — LoC / militant tracking
-    'BalochOSINT',             # Baloch OSINT — BLA / Gwadar tracking
-    'TTPMonitor',              # TTP attack tracker (best-guess; verify)
-    'PakistanDefence',          # Pakistan Defence forum signals
+
+    # ── v1.2 — Dec 22 2026: replacements for six handles Telegram no longer
+    # knows (PIB_India, PakistanArmy, KashmirOSINT, BalochOSINT, TTPMonitor,
+    # PakistanDefence). Each one below was checked as a live public channel.
+    'Insurgent_Zone',          # Pak-Afghan insurgency tracker — TTP, Jamaat-ul-Ahrar, Baloch groups (English)
+    'TheBalochistanPost',      # Balochistan Post — BLA, disappearances, Gwadar/Reko Diq (mostly Urdu; Baloch-nationalist outlook)
+    'daily_excelsior_official',  # Daily Excelsior — Jammu & Kashmir paper of record (Indian side of the LoC)
 
     # Myanmar
 
@@ -129,10 +131,11 @@ EXTENDED_ASIA_CHANNELS = [
 # future deviation call is measured against it.
 DPRK_CHANNELS = [
     # ── DPRK-specific monitors (the core — these ARE the corpus) ──
-    'kcnawatch',           # KCNA Watch — the state-media mirror. THE tempo source.
-    'nknewsorg',           # NK News — the paper of record for DPRK watchers
-    'dailynk',             # Daily NK — inside-DPRK sourcing, defector network
-    'northkoreatech',      # North Korea Tech — missile/satellite/technical
+    # (Dec 22 2026) kcnawatch, nknewsorg, dailynk and northkoreatech no longer
+    # exist on Telegram. NK News and Daily NK still arrive by RSS in the DPRK
+    # tracker. The two channels below put KCNA's own output back in the corpus.
+    'korean_central_news_agency',  # KCNA mirror — THE tempo source
+    'PyongyangNews',       # DPRK News — mirrors KCNA, Rodong Sinmun, Pyongyang Times, Naenara
 
     # ── ROK wires (fastest on launches; the DMZ side of the dyad) ──
     'yonhapnewsagency',    # Yonhap — the ROK wire, first on most launches
@@ -250,7 +253,38 @@ async def _async_fetch_messages(channels, hours_back=24):
     return messages
 
 
+# ── Shared result cache (Dec 22 2026) ──
+# China, Taiwan, Vietnam, Philippines, India and Pakistan each ask for the
+# same 72-hour list, usually within minutes of each other (and all at once
+# after a deploy). Each ask was a fresh Telegram login and ~30 channel reads.
+# Now one fetch serves every identical ask for FETCH_CACHE_SEC; a caller that
+# arrives mid-fetch waits for that fetch instead of starting its own.
+import threading as _threading
+import time as _time
+FETCH_CACHE_SEC = 30 * 60
+_fetch_cache = {}          # (hours_back, include_extended) -> (fetched_at, messages)
+_fetch_locks = {}
+_fetch_locks_guard = _threading.Lock()
+
+
 def fetch_asia_telegram_signals(hours_back=24, include_extended=True):
+    """Cached front door for _fetch_asia_telegram_signals (same args, same result)."""
+    key = (hours_back, bool(include_extended))
+    with _fetch_locks_guard:
+        lock = _fetch_locks.setdefault(key, _threading.Lock())
+    with lock:
+        hit = _fetch_cache.get(key)
+        if hit and _time.time() - hit[0] < FETCH_CACHE_SEC:
+            print(f"[Telegram Asia] Using shared fetch ({int(_time.time() - hit[0])}s old, "
+                  f"{len(hit[1])} msgs)")
+            return [dict(m) for m in hit[1]]
+        msgs = _fetch_asia_telegram_signals(hours_back, include_extended)
+        if msgs:   # never cache an empty or failed fetch
+            _fetch_cache[key] = (_time.time(), msgs)
+        return [dict(m) for m in msgs]
+
+
+def _fetch_asia_telegram_signals(hours_back=24, include_extended=True):
     """
     Synchronous wrapper to fetch Asia-Pacific Telegram messages.
 
