@@ -1726,6 +1726,13 @@ REDDIT_HEALTH = {'mechanism': 'search.rss', 'targets': {}, 'last_run': None,
 # Dec 19, 2026 -- Reddit closed its public feeds; /health says so (reddit_status.py).
 from reddit_status import health_block as _reddit_health_block
 REDDIT_HEALTH.update(_reddit_health_block())
+try:
+    import social_search   # Dec 22, 2026: Bluesky keyword search + Lemmy
+    SOCIAL_SEARCH_AVAILABLE = True
+except Exception as _e:   # never let a new source stop the backend booting
+    social_search = None
+    SOCIAL_SEARCH_AVAILABLE = False
+    print(f"[Social Search] module unavailable: {_e}")
 
 
 def fetch_reddit_posts(target, keywords, days=7):
@@ -1872,6 +1879,22 @@ def fetch_reddit_posts(target, keywords, days=7):
     return articles
 
 
+def fetch_social_lane(target, keywords, days=7):
+    """The social-commentary lane for a threat scan. v1.0 -- Dec 22, 2026.
+
+    Reddit (empty while REDDIT_ENABLED is off) plus the open replacement:
+    Bluesky keyword search and Lemmy, searched with the target's existing
+    reddit_keywords. Same as the Middle East backend. Never raises.
+    """
+    posts = fetch_reddit_posts(target, keywords, days)
+    if SOCIAL_SEARCH_AVAILABLE:
+        try:
+            posts = posts + social_search.search_commentary(target, keywords, days)
+        except Exception as e:
+            print(f"[Social Search] {target} error: {str(e)[:120]}")
+    return posts
+
+
 # ========================================
 # THREAT SCORING
 # ========================================
@@ -1888,8 +1911,7 @@ def get_source_weight(source_name):
 
 SOCIAL_SOURCE_HINTS = (
     'r/', 'reddit', 'bluesky', 'bsky', 'telegram', 'nitter',
-    'social', 'mirror'
-)
+    'social', 'mirror', 'lemmy')
 
 EXPANDED_PRESSURE_SIGNALS = {
     'kinetic': {
@@ -2306,7 +2328,7 @@ def _run_threat_scan(target, days=7):
             articles_brave = []
 
     # Reddit
-    articles_reddit = fetch_reddit_posts(
+    articles_reddit = fetch_social_lane(
         target,
         TARGET_KEYWORDS[target]['reddit_keywords'],
         days
@@ -3395,6 +3417,17 @@ try:
     register_flight_endpoints(app, 'asia', legacy_routes=['/api/asia/flights'])
 except Exception as _e:
     print(f"[Asia] ⚠️ Flight Watch unavailable: {_e}")
+
+
+@app.route('/api/social-search-status', methods=['GET'])
+def social_search_status():
+    """Bluesky keyword search + Lemmy: what was read, per source and target."""
+    from reddit_status import health_block as _rhb
+    return jsonify({
+        'reddit': _rhb(),
+        'social_search': (social_search.get_status() if SOCIAL_SEARCH_AVAILABLE
+                          else {'state': 'module_unavailable'}),
+    })
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
