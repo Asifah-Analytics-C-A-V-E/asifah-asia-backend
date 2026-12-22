@@ -187,6 +187,40 @@ def _ensure_session_file():
     return False
 
 
+# ── One Telegram client at a time (Dec 22 2026) ──
+# Every fetch opens a client on the same session file. When two trackers
+# fetched at once (common right after a deploy), the two clients tripped over
+# each other and Telethon failed every channel with "Could not find a matching
+# Constructor ID", losing the whole fetch (seen Dec 21 20:45 and Dec 22 15:16
+# UTC). Fetches now queue for the session instead of sharing it.
+import threading as _client_threading
+_client_lock = _client_threading.Lock()
+CLIENT_WAIT_SEC = 120
+
+
+def _run_fetch(channels, hours_back, label):
+    """Run one Telegram fetch while holding the session; [] if it stays busy."""
+    if not _client_lock.acquire(timeout=CLIENT_WAIT_SEC):
+        print(f"[{label}] Session busy for {CLIENT_WAIT_SEC}s — skipping this fetch")
+        return []
+    try:
+        try:
+            asyncio.get_running_loop()
+            import concurrent.futures
+            with concurrent.futures.ThreadPoolExecutor() as pool:
+                future = pool.submit(asyncio.run, _async_fetch_messages(channels, hours_back))
+                return future.result(timeout=120)
+        except RuntimeError:
+            loop = asyncio.new_event_loop()
+            asyncio.set_event_loop(loop)
+            try:
+                return loop.run_until_complete(_async_fetch_messages(channels, hours_back))
+            finally:
+                loop.close()
+    finally:
+        _client_lock.release()
+
+
 async def _async_fetch_messages(channels, hours_back=24):
     """
     Async function to fetch messages from Telegram channels.
@@ -313,22 +347,9 @@ def _fetch_asia_telegram_signals(hours_back=24, include_extended=True):
     if include_extended:
         channels.extend(EXTENDED_ASIA_CHANNELS)
 
-    # Bridge async to sync
+    # Bridge async to sync (one client at a time — see _run_fetch)
     try:
-        try:
-            loop = asyncio.get_running_loop()
-            print("[Telegram Asia] ⚠️ Event loop already running — using thread")
-            import concurrent.futures
-            with concurrent.futures.ThreadPoolExecutor() as pool:
-                future = pool.submit(asyncio.run, _async_fetch_messages(channels, hours_back))
-                return future.result(timeout=120)
-        except RuntimeError:
-            loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(loop)
-            try:
-                return loop.run_until_complete(_async_fetch_messages(channels, hours_back))
-            finally:
-                loop.close()
+        return _run_fetch(channels, hours_back, 'Telegram Asia')
     except Exception as e:
         print(f"[Telegram Asia] ❌ fetch error: {str(e)[:200]}")
         return []
@@ -360,21 +381,7 @@ def fetch_dprk_telegram_signals(hours_back=72):
         print("[Telegram DPRK] Signals unavailable — skipping")
         return []
     try:
-        try:
-            loop = asyncio.get_running_loop()
-            import concurrent.futures
-            with concurrent.futures.ThreadPoolExecutor() as pool:
-                future = pool.submit(asyncio.run,
-                                     _async_fetch_messages(DPRK_CHANNELS, hours_back))
-                return future.result(timeout=120)
-        except RuntimeError:
-            loop = asyncio.new_event_loop()
-            asyncio.set_event_loop(loop)
-            try:
-                return loop.run_until_complete(
-                    _async_fetch_messages(DPRK_CHANNELS, hours_back))
-            finally:
-                loop.close()
+        return _run_fetch(DPRK_CHANNELS, hours_back, 'Telegram DPRK')
     except Exception as e:
         print(f"[Telegram DPRK] ❌ fetch error: {str(e)[:200]}")
         return []
