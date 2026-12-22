@@ -102,6 +102,16 @@ EXTENDED_ASIA_CHANNELS = [
     'TheBalochistanPost',      # Balochistan Post — BLA, disappearances, Gwadar/Reko Diq (mostly Urdu; Baloch-nationalist outlook)
     'daily_excelsior_official',  # Daily Excelsior — Jammu & Kashmir paper of record (Indian side of the LoC)
 
+    # ── v1.3 — Dec 22 2026: active channels added beside ones that still exist
+    # but posted nothing in the week to Dec 22 (StraitsTimesSG, Taiwan_News,
+    # yonhapnewsagency, NorthKoreaNews, GeoNews, ARYNEWSOfficial, ISPR_Official,
+    # thenewsinternational, AfghanistanTaliban, AfghanOSINT, BBCBreaking).
+    # Those stay listed in case they wake up; the shared fetch reads each
+    # channel once per 30 min, so a quiet one costs one empty read.
+    'StraitsTimes',            # Straits Times feed (unofficial relay, 14.5K) — Singapore, Malaysia, Myanmar, Taiwan Strait
+    'phlnews',                 # Philippine News — Inquirer / GMA / Philstar relay; West Philippine Sea
+    'xinhua_news_agency_en',   # Xinhua English wire relay (unofficial) — Beijing's official line; Xinhua RSS is dead
+
     # Myanmar
 
     # Broader Indo-Pacific
