@@ -1336,6 +1336,11 @@ def scan_afghanistan_rhetoric(force=False, days=7):
 # ============================================
 # BACKGROUND REFRESH LOOP
 # ============================================
+try:
+    from boot_gate import first_scan as _boot_slot   # Dec 22 2026: stagger first scans after a deploy
+except Exception:
+    from contextlib import nullcontext as _boot_slot
+
 def _background_refresh_loop():
     """Periodic refresh — initial 90s delay, then every BACKGROUND_REFRESH_HOURS."""
     global _background_scan_running
@@ -1349,7 +1354,8 @@ def _background_refresh_loop():
                 _background_scan_running = True
             try:
                 print("[AFG Rhetoric] Background refresh starting...")
-                scan_afghanistan_rhetoric(force=True, days=7)
+                with _boot_slot('Afghanistan rhetoric'):
+                    scan_afghanistan_rhetoric(force=True, days=7)
                 print("[AFG Rhetoric] Background refresh complete.")
             finally:
                 with _background_scan_lock:

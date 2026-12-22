@@ -485,15 +485,21 @@ def run_afghanistan_humanitarian(force=False):
 # ============================================================
 # BACKGROUND REFRESH (cross-worker locked)
 # ============================================================
+try:
+    from boot_gate import first_scan as _boot_slot   # Dec 22 2026: stagger first scans after a deploy
+except Exception:
+    from contextlib import nullcontext as _boot_slot
+
 def _background_refresh_loop():
     print('[AFG Humanitarian] Background refresh thread started')
     time.sleep(BOOT_DELAY_SECONDS)
     while True:
         try:
-            if _acquire_lock():
-                run_afghanistan_humanitarian(force=True)
-            else:
-                print('[AFG Humanitarian] Another worker owns this cycle -- skipping')
+            with _boot_slot('Afghanistan humanitarian'):
+                if _acquire_lock():
+                    run_afghanistan_humanitarian(force=True)
+                else:
+                    print('[AFG Humanitarian] Another worker owns this cycle -- skipping')
         except Exception as e:
             print(f'[AFG Humanitarian] Background refresh error: {str(e)[:150]}')
         time.sleep(REFRESH_HOURS * 3600)

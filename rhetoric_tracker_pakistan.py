@@ -1926,6 +1926,11 @@ def run_pakistan_rhetoric_scan():
 # BACKGROUND REFRESH LOOP
 # ============================================
 
+try:
+    from boot_gate import first_scan as _boot_slot   # Dec 22 2026: stagger first scans after a deploy
+except Exception:
+    from contextlib import nullcontext as _boot_slot
+
 def _background_pakistan_scan_loop():
     """
     12h background refresh loop. 90s boot delay to let Render stabilize first.
@@ -1935,7 +1940,7 @@ def _background_pakistan_scan_loop():
     time.sleep(90)    # boot stabilization
     while True:
         try:
-            with _rhetoric_lock:
+            with _boot_slot('Pakistan rhetoric'), _rhetoric_lock:
                 global _rhetoric_running
                 if not _rhetoric_running:
                     _rhetoric_running = True

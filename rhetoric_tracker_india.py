@@ -2835,6 +2835,11 @@ def run_india_rhetoric_scan():
 # BACKGROUND SCAN LOOP — daemon thread, runs every SCAN_INTERVAL_HOURS
 # ============================================================================
 
+try:
+    from boot_gate import first_scan as _boot_slot   # Dec 22 2026: stagger first scans after a deploy
+except Exception:
+    from contextlib import nullcontext as _boot_slot
+
 def _background_scan_loop():
     """
     Daemon loop. Sleeps SCAN_INTERVAL_HOURS between scans. Uses _rhetoric_lock
@@ -2844,7 +2849,7 @@ def _background_scan_loop():
     time.sleep(30)
     while True:
         try:
-            with _rhetoric_lock:
+            with _boot_slot('India rhetoric'), _rhetoric_lock:
                 run_india_rhetoric_scan()
         except Exception as e:
             print(f"[India Rhetoric] ❌ Background scan crashed: {str(e)[:200]}")
