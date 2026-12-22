@@ -1275,14 +1275,20 @@ def run_philippines_rhetoric_scan():
 # ============================================
 # BACKGROUND + ENDPOINTS
 # ============================================
+try:
+    from boot_gate import first_scan as _boot_slot   # Dec 22 2026: stagger first scans after a deploy
+except Exception:
+    from contextlib import nullcontext as _boot_slot
+
 def _background_scan_loop():
     time.sleep(260)   # after China / Taiwan / Vietnam have written fingerprints
     while True:
         try:
-            if _acquire_scan_lock():
-                run_philippines_rhetoric_scan()
-            else:
-                print('[Philippines Rhetoric] another worker owns this scan window -- skipping')
+            with _boot_slot('Philippines rhetoric'):
+                if _acquire_scan_lock():
+                    run_philippines_rhetoric_scan()
+                else:
+                    print('[Philippines Rhetoric] another worker owns this scan window -- skipping')
         except Exception as e:
             print(f"[Philippines Rhetoric] background error: {str(e)[:200]}")
         time.sleep(SCAN_INTERVAL_HOURS * 3600)

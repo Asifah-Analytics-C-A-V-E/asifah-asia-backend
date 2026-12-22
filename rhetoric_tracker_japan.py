@@ -1398,6 +1398,11 @@ _japan_refresh_thread = None
 _japan_refresh_stop = threading.Event()
 
 
+try:
+    from boot_gate import first_scan as _boot_slot   # Dec 22 2026: stagger first scans after a deploy
+except Exception:
+    from contextlib import nullcontext as _boot_slot
+
 def _background_refresh_loop():
     """Loop that periodically refreshes the cache."""
     print("[Japan Rhetoric] Background refresh thread started")
@@ -1405,7 +1410,8 @@ def _background_refresh_loop():
     time.sleep(90)
     while not _japan_refresh_stop.is_set():
         try:
-            scan_japan_rhetoric(force=True)
+            with _boot_slot('Japan rhetoric'):
+                scan_japan_rhetoric(force=True)
         except Exception as e:
             print(f"[Japan Rhetoric] Background refresh error: {str(e)[:200]}")
         # Sleep until next refresh

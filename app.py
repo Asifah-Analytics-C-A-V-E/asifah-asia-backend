@@ -580,6 +580,13 @@ def get_rate_limit_info():
 # BACKGROUND REFRESH THREAD
 # ========================================
 
+try:
+    from boot_gate import first_scan as _boot_slot, status as _boot_gate_status   # Dec 22 2026
+except Exception:
+    from contextlib import nullcontext as _boot_slot
+    _boot_gate_status = None
+
+
 def _refresh_all_caches():
     """
     Refresh all cached data in the background.
@@ -598,7 +605,8 @@ def _refresh_all_caches():
             try:
                 print(f"[Background Refresh] Refreshing {target}...")
                 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeout
-                with ThreadPoolExecutor(max_workers=1) as executor:
+                # Dec 22 2026: waits its turn while the server warms up after a deploy
+                with _boot_slot(f'Threat scan {target}'), ThreadPoolExecutor(max_workers=1) as executor:
                     future = executor.submit(_run_threat_scan, target, 7)
                     try:
                         data = future.result(timeout=120)
@@ -3254,9 +3262,43 @@ def military_posture_target(target):
         return jsonify(_military_proxy_safe_default(str(e)[:100])), 200
 
 
-@app.route('/health', methods=['GET'])
-def health():
-    return jsonify({
+# ── /health (Dec 22 2026) ──────────────────────────────────────────────
+# /health used to build the feed report and Brave budget on every request:
+# one Upstash call per feed, each with a 5 s timeout. UptimeRobot pings it
+# every 5 minutes, so right after a deploy (every tracker scanning, Upstash
+# busy) the ping timed out and the monitor read "down". Now /health answers
+# at once from a snapshot that is rebuilt in the background at most every
+# 10 minutes. Same JSON shape, so the ME source census keeps working.
+# /health/full builds the report fresh, the way /health used to.
+HEALTH_SNAPSHOT_SEC = 10 * 60
+_health_snap = {'at': 0.0, 'feeds': None, 'brave_budget': None, 'building': False}
+_health_snap_lock = threading.Lock()
+
+
+def _health_slow_parts():
+    feeds = (_feed_report('asia') if _feed_report else
+             {'state': 'could_not_assess',
+              'reason': 'feed_health module not installed'})
+    brave = (_gw_brave_stats() if _gw_brave_stats else
+             {'note': 'brave_gateway not installed -- '
+                      'spend is uncapped and unattributed'})
+    return feeds, brave
+
+
+def _rebuild_health_snapshot():
+    try:
+        feeds, brave = _health_slow_parts()
+        with _health_snap_lock:
+            _health_snap.update(at=time.time(), feeds=feeds, brave_budget=brave)
+    except Exception as e:
+        print(f"[Health] snapshot rebuild failed: {str(e)[:120]}")
+    finally:
+        with _health_snap_lock:
+            _health_snap['building'] = False
+
+
+def _health_body(feeds, brave, snapshot_age=None):
+    return {
         'status': 'healthy',
         'version': f'{ASIA_BACKEND_VERSION}-asia',
         'region': 'asia',
@@ -3266,14 +3308,38 @@ def health():
         # v1.3.0 -- feeds report their own silence; gateways report their spend.
         'gateways': {'gdelt': _GDELT_GATEWAY, 'brave': _BRAVE_GATEWAY,
                      'feed_health': _FEED_HEALTH},
-        'feeds': (_feed_report('asia') if _feed_report else
-                  {'state': 'could_not_assess',
-                   'reason': 'feed_health module not installed'}),
-        'brave_budget': (_gw_brave_stats() if _gw_brave_stats else
-                         {'note': 'brave_gateway not installed -- '
-                                  'spend is uncapped and unattributed'}),
+        'feeds': feeds,
+        'brave_budget': brave,
+        'snapshot_age_seconds': snapshot_age,
+        'boot_gate': _boot_gate_status() if _boot_gate_status else None,
         'targets': list(TARGET_KEYWORDS.keys()),
-    })
+    }
+
+
+@app.route('/health', methods=['GET'])
+def health():
+    with _health_snap_lock:
+        snap = dict(_health_snap)
+        stale = time.time() - snap['at'] > HEALTH_SNAPSHOT_SEC
+        rebuild = stale and not snap['building']
+        if rebuild:
+            _health_snap['building'] = True
+    if rebuild:
+        threading.Thread(target=_rebuild_health_snapshot, daemon=True).start()
+    pending = {'state': 'warming_up',
+               'reason': 'Report is being built in the background; '
+                         'see /health/full for a fresh one.'}
+    age = round(time.time() - snap['at']) if snap['at'] else None
+    return jsonify(_health_body(snap['feeds'] or pending,
+                                snap['brave_budget'] or pending, age))
+
+
+@app.route('/health/full', methods=['GET'])
+def health_full():
+    feeds, brave = _health_slow_parts()
+    with _health_snap_lock:
+        _health_snap.update(at=time.time(), feeds=feeds, brave_budget=brave)
+    return jsonify(_health_body(feeds, brave, 0))
 
 
 @app.route('/debug/routes', methods=['GET'])

@@ -1802,6 +1802,11 @@ def run_vietnam_rhetoric_scan():
 # BACKGROUND REFRESH
 # ============================================
 
+try:
+    from boot_gate import first_scan as _boot_slot   # Dec 22 2026: stagger first scans after a deploy
+except Exception:
+    from contextlib import nullcontext as _boot_slot
+
 def _background_scan_loop():
     """Background thread: refresh Vietnam SCS rhetoric every 6 hours."""
     print("[Vietnam Rhetoric] Background thread started (6h cycle)")
@@ -1810,7 +1815,8 @@ def _background_scan_loop():
     time.sleep(200)
     while True:
         try:
-            run_vietnam_rhetoric_scan()
+            with _boot_slot('Vietnam rhetoric'):
+                run_vietnam_rhetoric_scan()
         except Exception as e:
             print(f"[Vietnam Rhetoric] Background scan error: {str(e)[:200]}")
         time.sleep(SCAN_INTERVAL_HOURS * 3600)

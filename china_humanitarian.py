@@ -753,12 +753,18 @@ def run_china_humanitarian_scan():
 # BACKGROUND REFRESH
 # ============================================
 
+try:
+    from boot_gate import first_scan as _boot_slot   # Dec 22 2026: stagger first scans after a deploy
+except Exception:
+    from contextlib import nullcontext as _boot_slot
+
 def _background_loop():
     print("[China Humanitarian] Background thread started (12h cycle)")
     time.sleep(360)   # 6 min stagger after boot — after stability module
     while True:
         try:
-            run_china_humanitarian_scan()
+            with _boot_slot('China humanitarian'):
+                run_china_humanitarian_scan()
         except Exception as e:
             print(f"[China Humanitarian] Background scan error: {str(e)[:200]}")
         time.sleep(SCAN_INTERVAL_HOURS * 3600)

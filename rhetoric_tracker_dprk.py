@@ -737,14 +737,20 @@ def run_dprk_rhetoric_scan(force=False):
 # BACKGROUND
 # ════════════════════════════════════════════════════════════
 
+try:
+    from boot_gate import first_scan as _boot_slot   # Dec 22 2026: stagger first scans after a deploy
+except Exception:
+    from contextlib import nullcontext as _boot_slot
+
 def _bg_scan():
     time.sleep(180)
     while True:
         try:
-            if _acquire_scan_lock():
-                run_dprk_rhetoric_scan()
-            else:
-                print('[DPRK Rhetoric] Another worker owns the scan window — skipping')
+            with _boot_slot('DPRK rhetoric'):
+                if _acquire_scan_lock():
+                    run_dprk_rhetoric_scan()
+                else:
+                    print('[DPRK Rhetoric] Another worker owns the scan window — skipping')
         except Exception as e:
             print(f'[DPRK Rhetoric] Background scan error: {str(e)[:110]}')
         time.sleep(12 * 3600)
