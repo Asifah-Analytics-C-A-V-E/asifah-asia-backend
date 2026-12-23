@@ -58,6 +58,18 @@ BLUESKY_TIMEOUT = 8
 #          north_korea, pakistan, south_korea, taiwan
 #          Use ['*'] for all targets (global scope / USG).
 # ────────────────────────────────────────────────────────────────
+# ═══════════════════════════════════════════════════════════════════════
+# DEC 23 2026 PRUNE — removed from the roster below:
+#   state-department.bsky.social
+#   realdonaldtrump.govmirrors.com
+#   statedept.govmirrors.com
+#   pmoindia.govmirrors.com
+#   meaindia.govmirrors.com
+# state-department.bsky.social and the statedept / realdonaldtrump
+# govmirrors mirrors have not posted since late Oct 2025, so every post
+# they return is older than the recency window. The others return
+# HTTP 400 (handle does not exist). Re-add only after a live check.
+# ═══════════════════════════════════════════════════════════════════════
 BLUESKY_ACCOUNTS_ASIA = [
     # v1.0.1 (April 2026) — Handle list pruned based on live-scan evidence.
     # Previous version had ~15 handles returning HTTP 400. This version keeps
@@ -74,12 +86,6 @@ BLUESKY_ACCOUNTS_ASIA = [
     # Rule going forward: only add a handle after verifying it returns 200 OK.
 
     # ── CONFIRMED WORKING (returned 200 OK in production scans) ──
-    ('state-department.bsky.social',   1.0,  ['*'],
-        'US State Department (official native) — travel advisories, diplomatic'),
-    ('statedept.govmirrors.com',       0.9,  ['*'],
-        'StateDept (X mirror via govmirrors) — backup to native'),
-    ('realdonaldtrump.govmirrors.com', 1.2,  ['*'],
-        'Trump (X mirror) — Iran/China/DPRK/Pakistan statements'),
     ('wartranslated.bsky.social',      0.85, ['*'],
         'WarTranslated — Russia/DPRK/global military translation'),
 
@@ -88,10 +94,6 @@ BLUESKY_ACCOUNTS_ASIA = [
     # likelihood these two India counterparts are also mirrored is high.
     # If either is dead, the existing failure cache (line 168) will log
     # once + skip forever — no scan-time cost on subsequent runs.
-    ('pmoindia.govmirrors.com',        1.2,  ['india'],
-        'PMO India / Modi (X mirror via govmirrors) — apex political signaling'),
-    ('meaindia.govmirrors.com',        1.1,  ['india', 'pakistan', 'china'],
-        'MEA India / Jaishankar (X mirror) — diplomatic doctrine, Kashmir/LAC'),
 
     # ── v1.1 — PAKISTAN-RELEVANT ASPIRATIONAL (Apr 2026) ──
     # NOTE: All entries below require manual verification before deploy.
