@@ -2080,6 +2080,13 @@ def _read_crosstheater_amplifiers():
 
     # ── IRAN READ — China's oil/Hormuz dependency vector ──
     iran_fp = fingerprints.get('iran', {}) or {}
+    # Dec 23 2026 banner rule: a borrowed read counts only while fresh (72h).
+    try:
+        from banner_gate import fingerprint_fresh as _fp_fresh
+        if not _fp_fresh(iran_fp):
+            iran_fp = {}
+    except Exception:
+        iran_fp = {}
     iran_score = int(iran_fp.get('theatre_score', 0) or 0)
     iran_irgc = int(iran_fp.get('irgc_level', 0) or 0)
     iran_proxy = int(iran_fp.get('proxy_activation_level', 0) or 0)

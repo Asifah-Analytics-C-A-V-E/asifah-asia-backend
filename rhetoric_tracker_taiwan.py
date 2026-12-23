@@ -987,7 +987,12 @@ def _read_iran_fingerprint():
     }
     try:
         fingerprints = _redis_get(CROSSTHEATER_KEY)
-        if fingerprints and 'iran' in fingerprints:
+        # Dec 23 2026 banner rule: a borrowed read counts only while fresh (72h).
+        try:
+            from banner_gate import fingerprint_fresh as _fp_fresh
+        except Exception:
+            _fp_fresh = lambda fp, hours=72: False
+        if fingerprints and 'iran' in fingerprints and _fp_fresh(fingerprints.get('iran')):
             iran_fp = fingerprints['iran']
             iran_score = int(iran_fp.get('theatre_score', 0) or 0)
             iran_irgc = int(iran_fp.get('irgc_level', 0) or 0)
