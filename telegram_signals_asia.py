@@ -188,11 +188,11 @@ def _ensure_session_file():
 
 
 # ── One Telegram client at a time (Dec 22 2026) ──
-# Every fetch opens a client on the same session file. When two trackers
-# fetched at once (common right after a deploy), the two clients tripped over
-# each other and Telethon failed every channel with "Could not find a matching
-# Constructor ID", losing the whole fetch (seen Dec 21 20:45 and Dec 22 15:16
-# UTC). Fetches now queue for the session instead of sharing it.
+# Every fetch opens a client on the same session file, so fetches queue for it
+# instead of sharing it.
+# (Dec 23 2026) The "Could not find a matching Constructor ID" failures first
+# blamed on this came from mixed Telethon versions across the five backends,
+# which share one Telegram login -- see the note in requirements.txt.
 import threading as _client_threading
 _client_lock = _client_threading.Lock()
 CLIENT_WAIT_SEC = 120

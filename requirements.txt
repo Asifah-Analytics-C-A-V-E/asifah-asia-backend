@@ -2,7 +2,10 @@ flask==3.0.0
 flask-cors==4.0.0
 requests==2.31.0
 gunicorn==21.2.0
-telethon==1.34.0
+# One Telegram login serves all five backends, so this version must match in
+# all of them: Telegram answers every reader in the newest format it has seen
+# from that login, and an older copy fails with "matching Constructor ID".
+telethon==1.36.0
 feedparser==6.0.11
 curl_cffi>=0.7.0
 # Dec 19 2026 -- Article Reader (full-article lede + dead-feed finder). Pulls lxml.
