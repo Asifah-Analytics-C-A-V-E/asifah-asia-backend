@@ -14,6 +14,22 @@ Adapted for Asia-Pacific geopolitical monitoring with:
   - Flight disruption tracking
   - Military posture integration hooks
 
+v1.8.0 — December 23, 2026
+  - Background refresh: the loop wakes every 30 minutes and scans only the
+    countries whose stored 7-day read in Redis is 12h old or more (twice a
+    day per country). Before, every boot re-scanned all 10 countries after
+    30s, then repeated every 6h (4x a day). A Redis lock per country
+    (refresh_lock:asia:threat:<t>) stops two workers scanning the same one.
+  - Travel advisories: refreshed once a day under a lock, saved to Redis,
+    served from Redis on a cold start.
+  - ?force gate is per country AND per window, so a 7-day scan no longer
+    blocks the 24h / 48h / 30-day buttons. A refused force now says so
+    (force_refused: true) and returns the stored read with its date.
+  - Page loads never start a scan: with nothing stored, the threat endpoint
+    returns a pending_scan placeholder (probability null).
+  - Rate-limited and error replies carry probability null, not 0, and say
+    "Daily limit" (the window is 24h). Every threat reply carries 'days'.
+
 v1.3.0 — September 27, 2026
   - Brave routed through the shared brave_gateway (was calling the API
     directly, so Asia spent from the 6,000/month plan without appearing in
@@ -36,7 +52,8 @@ v1.2.0 — September 21, 2026
 
 v1.0.0 — Initial build
   - All threat/NOTAM/flight data cached in memory with 4-hour TTL
-  - Background thread refreshes all caches every 4 hours automatically
+  - Background thread refreshes all caches automatically (since v1.8.0:
+    each country when its stored read is 12h old)
   - Normal page loads return cached data in <100ms
   - Force fresh scan with ?force=true query parameter
   - /api/asia/dashboard endpoint returns all country scores in one call
@@ -95,7 +112,7 @@ except ImportError:
     print("[Asia RSS] feed_health not available -- feed deaths will stay silent")
 
 # v1.2.0 — the ONE place the backend version lives. Bump this, nothing else.
-ASIA_BACKEND_VERSION = '1.7.1'   # Nov 5 2026: source census -- 12 blocked/dead feeds via Google News site: queries, lenient XML parsing (Ariana) | Nov 2 2026 (pm): Philippines tracker + co-occurrence sensors | Nov 2 2026: Asia Actor Matrix | Nov 1 2026: Flight Watch
+ASIA_BACKEND_VERSION = '1.8.0'   # Dec 23 2026: twice-daily per-country refresh, per-window force gate, cards read stored scans | Nov 5 2026: source census -- 12 blocked/dead feeds via Google News site: queries, lenient XML parsing (Ariana) | Nov 2 2026 (pm): Philippines tracker + co-occurrence sensors | Nov 2 2026: Asia Actor Matrix | Nov 1 2026: Flight Watch
 
 try:
     from telegram_signals_asia import fetch_asia_telegram_signals
@@ -350,7 +367,9 @@ GDELT_BASE_URL = "http://api.gdeltproject.org/api/v2/doc/doc"
 # v1.1.0 (April 2026) — 12h → 6h. With self-caching working and GDELT
 # cooldowns preventing wasted cycles, 4 refreshes/day gives better
 # recovery from transient failures and fresher data for users.
-CACHE_TTL = 6 * 60 * 60
+# v1.8.0 (Dec 23 2026) -- 6h -> 12h. The refresh loop now re-scans each
+# country when its stored read is 12h old, so twice a day, not four times.
+CACHE_TTL = 12 * 60 * 60
 
 # NOTAM cache TTL (2 hours)
 NOTAM_CACHE_TTL = 2 * 60 * 60
@@ -362,7 +381,12 @@ NOTAM_REDIS_KEY = 'asia_notam_cache'
 # FLIGHT_REDIS_KEY retired Nov 1 2026 -- flight_watch.py uses flights:asia:latest
 FLIGHT_CACHE_TTL = 12 * 60 * 60  # 12 hours
 THREAT_REDIS_PREFIX = 'asia_threat_'  # e.g. asia_threat_taiwan_7d
-THREAT_CACHE_TTL = 12 * 60 * 60  # 12 hours
+THREAT_CACHE_TTL = 12 * 60 * 60  # 12 hours -- a stored read younger than this is "fresh"
+# v1.8.0: the Redis key itself lives longer than the freshness window, so a
+# card always has the last read to show (with its date) between refreshes.
+THREAT_REDIS_EXPIRY = 48 * 60 * 60
+REFRESH_CHECK_SECONDS = 30 * 60      # how often the loop looks for countries that are due
+TRAVEL_ADVISORY_TTL = 24 * 60 * 60   # State Dept advisories change rarely
 
 # Rate limiting
 RATE_LIMIT = 100
@@ -523,7 +547,7 @@ def save_threat_cache_redis(target, data, days=7):
         # Upstash REST: SET key value EX seconds
         _redis_request('POST', f"/set/{key}",
                        data=payload,
-                       params={'EX': THREAT_CACHE_TTL},
+                       params={'EX': THREAT_REDIS_EXPIRY},
                        headers={"Authorization": f"Bearer {UPSTASH_REDIS_TOKEN}",
                                 "Content-Type": "application/json"})
     except Exception as e:
@@ -552,6 +576,43 @@ def is_threat_cache_fresh_redis(target, days=7):
 
 
 
+
+
+def upstash_lock(key, ttl_seconds):
+    """SET key 1 NX EX ttl -- True if this process got the lock (or Redis is
+    unreachable, so work is never blocked by a missing cache)."""
+    if not (UPSTASH_REDIS_URL and UPSTASH_REDIS_TOKEN):
+        return True
+    try:
+        r = requests.post(UPSTASH_REDIS_URL,
+                          headers={"Authorization": f"Bearer {UPSTASH_REDIS_TOKEN}",
+                                   "Content-Type": "application/json"},
+                          json=['SET', key, '1', 'NX', 'EX', str(int(ttl_seconds))], timeout=5)
+        return r.json().get('result') == 'OK'
+    except Exception:
+        return True
+
+
+def _age_seconds(cached_at):
+    """Seconds since an ISO timestamp, or None."""
+    if not cached_at:
+        return None
+    try:
+        at = datetime.fromisoformat(str(cached_at).replace('Z', '+00:00'))
+        if at.tzinfo is None:
+            at = at.replace(tzinfo=timezone.utc)
+        return (datetime.now(timezone.utc) - at).total_seconds()
+    except Exception:
+        return None
+
+
+def _stored_scan_age(target, days=7):
+    """(seconds since this country's stored scan was saved, stored read) --
+    (None, None) if nothing is stored."""
+    cached = load_threat_cache_redis(target, days)
+    if not isinstance(cached, dict):
+        return None, None
+    return _age_seconds(cached.get('cached_at')), cached
 
 
 # ========================================
@@ -589,21 +650,35 @@ except Exception:
 
 def _refresh_all_caches():
     """
-    Refresh all cached data in the background.
-    Runs every CACHE_TTL seconds so no user request ever triggers a cold scan.
+    Keep every country's 7-day read no more than 12h old.
+
+    v1.8.0 (Dec 23 2026) -- twice a day PER COUNTRY, not on every boot.
+    Before: every boot waited 30s and re-scanned all 10 countries, then
+    repeated every 6h (4x a day), so a day with several deploys cost several
+    full re-scans. Now the loop wakes every 30 minutes, reads each country's
+    stored 7-day scan from Redis, and scans only the countries whose stored
+    read is 12h old or more. A Redis lock per country stops a second worker
+    (or an overlapping instance during a deploy) scanning the same country.
     """
-    print("[Background Refresh] Waiting 30s for app to stabilize before first refresh...")
+    print("[Background Refresh] Waiting 30s for app to stabilize before first check...")
     time.sleep(30)
 
-    targets = list(TARGET_KEYWORDS.keys())
-
     while True:
-        print(f"\n[Background Refresh] Starting full cache refresh at {datetime.now(timezone.utc).isoformat()}")
-        start = time.time()
-
+        targets = list(TARGET_KEYWORDS.keys())
+        scanned, warmed = [], []
         for target in targets:
             try:
-                print(f"[Background Refresh] Refreshing {target}...")
+                age, stored = _stored_scan_age(target, 7)
+                if age is not None and age < THREAT_CACHE_TTL:
+                    # Still fresh: warm this worker's memory, no scan.
+                    if stored and not cache_get(f'threat_{target}_7d'):
+                        cache_set(f'threat_{target}_7d', stored)
+                    warmed.append(target)
+                    continue
+                if not upstash_lock(f'refresh_lock:asia:threat:{target}', 15 * 60):
+                    continue   # another worker is scanning this country right now
+                print(f"[Background Refresh] Refreshing {target} (stored read "
+                      f"{'missing' if age is None else f'{age/3600:.1f}h old'})...")
                 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeout
                 # Dec 22 2026: waits its turn while the server warms up after a deploy
                 with _boot_slot(f'Threat scan {target}'), ThreadPoolExecutor(max_workers=1) as executor:
@@ -615,37 +690,44 @@ def _refresh_all_caches():
                         continue
                 cache_set(f'threat_{target}_7d', data)
                 save_threat_cache_redis(target, data, days=7)
+                scanned.append(target)
                 print(f"[Background Refresh] ✓ {target} cached (probability: {data.get('probability', '?')}%)")
             except Exception as e:
                 print(f"[Background Refresh] ✗ {target} failed: {e}")
             time.sleep(2)
 
-        # (Nov 1 2026) NOTAM refresh removed -- airspace_watch.py runs its own loop.
+        # (Nov 1 2026) NOTAM and flight refresh live in their own modules.
 
-        time.sleep(5)
-
-        # (Nov 1 2026) Flight refresh removed -- flight_watch.py runs its own loop.
-
-        time.sleep(5)
-
+        # Travel advisories: once a day, stored in Redis so a cold start never
+        # makes a visitor wait on the State Dept API.
         try:
-            print("[Background Refresh] Refreshing travel advisories...")
-            ta_data = _run_travel_advisory_scan()
-            cache_set('travel_advisories', ta_data)
-            print("[Background Refresh] ✓ Travel advisories cached")
+            ta = load_threat_cache_redis('travel_advisories', days=1)
+            ta_age = _age_seconds(ta.get('cached_at')) if isinstance(ta, dict) else None
+            if ta_age is not None and ta_age < TRAVEL_ADVISORY_TTL and ta.get('advisories'):
+                if not cache_get('travel_advisories'):
+                    cache_set('travel_advisories', ta)
+            elif upstash_lock('refresh_lock:asia:travel_advisories', 15 * 60):
+                print("[Background Refresh] Refreshing travel advisories...")
+                ta_data = _run_travel_advisory_scan()
+                if ta_data.get('advisories'):
+                    ta_data.setdefault('cached_at', datetime.now(timezone.utc).isoformat())
+                    cache_set('travel_advisories', ta_data)
+                    save_threat_cache_redis('travel_advisories', ta_data, days=1)
+                print(f"[Background Refresh] ✓ Travel advisories ({len(ta_data.get('advisories', {}))} countries)")
         except Exception as e:
             print(f"[Background Refresh] ✗ Travel advisories failed: {e}")
 
-        elapsed = time.time() - start
-        print(f"[Background Refresh] Complete in {elapsed:.1f}s. Sleeping {CACHE_TTL}s until next refresh.\n")
-        time.sleep(CACHE_TTL)
+        if scanned:
+            print(f"[Background Refresh] Scanned {len(scanned)} due countries: {', '.join(scanned)}; "
+                  f"{len(warmed)} still fresh.")
+        time.sleep(REFRESH_CHECK_SECONDS)
 
 
 def start_background_refresh():
     """Start the background refresh thread (daemon so it dies with the app)."""
     thread = threading.Thread(target=_refresh_all_caches, daemon=True)
     thread.start()
-    print("[Background Refresh] Thread started — will refresh all caches every 4 hours")
+    print("[Background Refresh] Thread started — each country re-scanned when its stored read is 12h old")
 
 
 # ========================================
@@ -2977,43 +3059,93 @@ def unhandled_exception(e):
 def api_asia_threat(target):
     """
     Main threat assessment endpoint for Asia-Pacific targets.
-    Returns cached data by default. Pass ?force=true to trigger a fresh OSINT scan.
+    Returns the stored read by default. Pass ?force=true to trigger a fresh OSINT scan.
+
+    v1.8.0 (Dec 23 2026):
+      - Page loads (no force) NEVER start a scan. With nothing stored, the
+        reply is a pending_scan placeholder (probability null) -- the
+        background refresh fills it, or the Scan OSINT button does.
+      - The force gate is per country AND per window (7d / 24h / 48h / 30d).
+        When a force is refused, the reply is the stored read for that
+        window with force_refused: true, so the page can say so.
+      - Every reply carries 'days'.
     """
     try:
-        force = (request.args.get('force', 'false').lower() == 'true' and _public_force_allowed(request.path))
         days = int(request.args.get('days', 7))
 
         if target not in TARGET_KEYWORDS:
             return jsonify({
                 'success': False,
+                'days': days,
+                'probability': None,
                 'error': f"Invalid target. Must be one of: {', '.join(TARGET_KEYWORDS.keys())}"
             }), 400
+
+        force_requested = request.args.get('force', 'false').lower() == 'true'
+        force = force_requested and _public_force_allowed(f"{request.path}/{days}d")
+        force_refused = force_requested and not force
 
         cache_key = f'threat_{target}_{days}d'
 
         if not force:
             cached = cache_get(cache_key)
             if cached:
+                cached = dict(cached)
                 cached['cached'] = True
                 cached['cache_source'] = 'memory'
                 age = cache_age(cache_key)
                 cached['cache_age_seconds'] = int(age) if age else 0
                 cached['cache_age_human'] = f"{int(age / 60)}m ago" if age else 'unknown'
+                cached['days'] = days
+                cached['force_refused'] = force_refused
                 return jsonify(cached)
 
-            is_fresh, redis_cached = is_threat_cache_fresh_redis(target, days)
-            if is_fresh and redis_cached:
-                redis_cached['cached'] = True
-                redis_cached['cache_source'] = 'redis'
-                redis_cached['cache_age_human'] = 'from redis'
-                cache_set(cache_key, redis_cached)
-                return jsonify(redis_cached)
+            stored = load_threat_cache_redis(target, days)
+            if isinstance(stored, dict) and stored:
+                # Serve the stored read even when it is past 12h -- the card
+                # shows its date. Warm memory only when it is fresh.
+                age = _age_seconds(stored.get('cached_at'))
+                is_fresh = age is not None and age < THREAT_CACHE_TTL
+                if is_fresh:
+                    cache_set(cache_key, dict(stored))
+                stored['cached'] = True
+                stored['cache_source'] = 'redis'
+                stored['cache_age_seconds'] = int(age) if age is not None else None
+                stored['cache_age_human'] = 'from redis'
+                stored['stale'] = not is_fresh
+                stored['days'] = days
+                stored['force_refused'] = force_refused
+                return jsonify(stored)
+
+            # Nothing stored anywhere. A page load must not start a scan.
+            return jsonify({
+                'success': True,
+                'target': target,
+                'days': days,
+                'force_refused': force_refused,
+                'probability': None,
+                'momentum': 'unknown',
+                'timeline': 'Awaiting first scan',
+                'confidence': 'No data',
+                'total_articles': 0,
+                'cached': False,
+                'pending_scan': True,
+                'cached_at': None,
+                'cache_age_seconds': None,
+                'cache_age_human': 'no cache yet',
+                'message': ('A fresh scan for this window ran in the last 15 minutes; nothing is stored yet.'
+                            if force_refused else
+                            'No stored read yet. Click Scan OSINT, or wait for the background refresh.'),
+            }), 200
 
         if not check_rate_limit():
             return jsonify({
                 'success': False,
-                'error': 'Hourly limit reached. Try again later.',
-                'probability': 0,
+                'target': target,
+                'days': days,
+                'error': 'Daily limit reached. Try again later.',
+                'message': 'Daily scan limit reached. Try again later.',
+                'probability': None,
                 'timeline': 'Rate limited',
                 'confidence': 'Low',
                 'rate_limited': True
@@ -3029,6 +3161,7 @@ def api_asia_threat(target):
             response_data['cached'] = False
             response_data['cache_age_seconds'] = 0
             response_data['cache_age_human'] = 'fresh scan'
+            response_data['days'] = days
             cache_set(cache_key, response_data)
             save_threat_cache_redis(target, response_data, days)
             executor.shutdown(wait=False)
@@ -3036,25 +3169,23 @@ def api_asia_threat(target):
         except FuturesTimeout:
             print(f"[{target}] Scan >25s — returning cached, scan continues in background")
             executor.shutdown(wait=False)
-            cached = cache_get(cache_key)
-            if cached:
+            cached = cache_get(cache_key) or load_threat_cache_redis(target, days)
+            if isinstance(cached, dict) and cached:
+                cached = dict(cached)
                 cached['from_cache'] = True
                 cached['scan_in_progress'] = True
+                cached['days'] = days
                 cached['message'] = 'Fresh scan in progress — refresh in 60s for updated data'
                 return jsonify(cached)
-            _, redis_cached = is_threat_cache_fresh_redis(target, days)
-            if redis_cached:
-                redis_cached['from_cache'] = True
-                redis_cached['scan_in_progress'] = True
-                redis_cached['message'] = 'Fresh scan in progress — refresh in 60s for updated data'
-                return jsonify(redis_cached)
             return jsonify({
                 'success': True,
                 'target': target,
+                'days': days,
                 'probability': None,
                 'timeline': 'Scan in progress',
                 'confidence': 'Low',
                 'scan_in_progress': True,
+                'pending_scan': True,
                 'warming': True,
                 'message': 'Scan in progress — refresh in 60 seconds',
             }), 202
@@ -3064,8 +3195,10 @@ def api_asia_threat(target):
         traceback.print_exc()
         return jsonify({
             'success': False,
+            'target': target,
+            'days': request.args.get('days', 7),
             'error': str(e),
-            'probability': 0,
+            'probability': None,
             'timeline': 'Unknown',
             'confidence': 'Low'
         }), 500
@@ -3076,7 +3209,7 @@ def api_asia_dashboard():
     """
     Single batch endpoint — returns all country scores in one response.
     ALWAYS returns immediately from cache. Never runs live scans on this endpoint.
-    Cache is populated by the background refresh thread every 4 hours.
+    Cache is populated by the background refresh thread (each country twice a day).
     Pass ?force=true ONLY via the individual /api/asia/threat/<target> endpoints.
     """
     try:
@@ -3111,9 +3244,14 @@ def api_asia_dashboard():
                 }
             else:
                 # Try Redis fallback before giving up
+                # v1.8.0: show the stored read even past 12h (with its date)
+                # so a card never goes blank between refreshes.
                 is_fresh, redis_cached = is_threat_cache_fresh_redis(target, days)
-                if is_fresh and redis_cached:
-                    cache_set(cache_key, redis_cached)  # Warm in-memory from Redis
+                if not redis_cached:
+                    redis_cached = load_threat_cache_redis(target, days)
+                if isinstance(redis_cached, dict) and redis_cached:
+                    if is_fresh:
+                        cache_set(cache_key, redis_cached)  # Warm in-memory from Redis
                     dashboard['countries'][target] = {
                         'probability': redis_cached.get('probability', 0),
                         'momentum': redis_cached.get('momentum', 'stable'),
@@ -3124,7 +3262,8 @@ def api_asia_dashboard():
                         'cached': True,
                         'cache_source': 'redis',
                         'cached_at': redis_cached.get('cached_at', None),
-                        'cache_age_seconds': 0
+                        'stale': not is_fresh,
+                        'cache_age_seconds': int(_age_seconds(redis_cached.get('cached_at')) or 0)
                     }
                 else:
                     # Truly cold — return skeleton, background thread will populate
@@ -3164,9 +3303,19 @@ def api_asia_travel_advisories():
             if cached:
                 cached['cached'] = True
                 return jsonify(cached)
+            # v1.8.0: Redis fallback -- survives cold starts
+            redis_cached = load_threat_cache_redis('travel_advisories', days=1)
+            if isinstance(redis_cached, dict) and redis_cached.get('advisories'):
+                redis_cached['cached'] = True
+                redis_cached['cache_source'] = 'redis'
+                cache_set('travel_advisories', redis_cached)
+                return jsonify(redis_cached)
 
         data = _run_travel_advisory_scan()
-        cache_set('travel_advisories', data)
+        if data.get('advisories'):
+            data.setdefault('cached_at', datetime.now(timezone.utc).isoformat())
+            cache_set('travel_advisories', data)
+            save_threat_cache_redis('travel_advisories', data, days=1)
         return jsonify(data)
 
     except Exception as e:
