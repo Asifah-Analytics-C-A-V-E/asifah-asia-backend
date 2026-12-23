@@ -1231,6 +1231,15 @@ def run_philippines_rhetoric_scan():
         'escalation_levels':  ESCALATION_LEVELS,
         'version':            TRACKER_VERSION,
     }
+    # Dec 23 2026: the shared level rule (level_gate.py) has the last word on
+    # the theatre level before the BLUF builders, the fingerprint, the spokes
+    # and the cache read it. The raw level stays in result['level_gate'].
+    try:
+        import level_gate
+        result = level_gate.apply(result, 'philippines', ladder=ESCALATION_LEVELS)
+        overall_level = result.get('overall_level', overall_level)
+    except Exception as _lg_err:
+        print(f"[Philippines Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
     try:
         _hist = _redis_lrange(HISTORY_KEY, 3)
     except Exception:

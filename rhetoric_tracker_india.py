@@ -1903,6 +1903,8 @@ def _apply_amplifier_deltas(actor_results, deltas):
         cur = actor_results[actor_key].get('level', 0)
         if cur >= 1:
             new_level = min(5, cur + int(delta))
+            if new_level > 2:   # Dec 23 2026 level rule: a borrowed read can lift a level to L2 at most.
+                new_level = max(cur, 2)
             if new_level != cur:
                 actor_results[actor_key]['level']         = new_level
                 actor_results[actor_key]['level_label']   = ESCALATION_LEVELS[new_level]['label']
@@ -2711,6 +2713,20 @@ def run_india_rhetoric_scan():
         own_signals=own_signals,
     )
 
+    # Dec 23 2026: the shared level rule (level_gate.py) has the last word on
+    # theatre_level before the fingerprint (Step 8-9), the cache and the
+    # history read it. Gated here on the level + actors; the full record is
+    # attached to the payload as payload['level_gate'] before caching.
+    _lg_info = None
+    try:
+        import level_gate
+        _lg = level_gate.apply({'theatre_level': theatre['theatre_level'], 'actors': actor_results},
+                               'india', ladder=ESCALATION_LEVELS)
+        theatre['theatre_level'] = _lg.get('theatre_level', theatre['theatre_level'])
+        _lg_info = _lg.get('level_gate')
+    except Exception as _lg_err:
+        print(f"[India Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
+
     # ── Step 8: Build India fingerprint
     fingerprint = _build_india_fingerprint(
         actor_results=actor_results,
@@ -2811,6 +2827,9 @@ def run_india_rhetoric_scan():
         'article_count':     len(articles),
         'source_breakdown':  source_breakdown,
     }
+
+    if _lg_info:
+        payload['level_gate'] = _lg_info   # Dec 23 2026: gate record (raw level kept here)
 
     # ── Cache + history
     _redis_set(RHETORIC_CACHE_KEY, payload, ttl=RHETORIC_CACHE_TTL)

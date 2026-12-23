@@ -1984,13 +1984,47 @@ def detect_expanded_pressure_signals(text):
     return min(bonus, 3.5), labels
 
 
+import pressure_index  # Dec 23 2026: shared Pressure Index rules
+
+PI_BASE = 25.0
+_pi_rx_cache = {}
+
+
+def _pi_target_rx(target):
+    """Words that mark an English article as about this target (accent-blind)."""
+    if target not in _pi_rx_cache:
+        cfg = TARGET_KEYWORDS.get(target, {}) or {}
+        terms = list(cfg.get('keywords', []) or []) if isinstance(cfg, dict) else list(cfg or [])
+        terms.append(str(target or '').replace('_', ' '))
+        _pi_rx_cache[target] = pressure_index.terms_regex(terms)
+    return _pi_rx_cache[target]
+
+
 def calculate_threat_probability(articles, days=7, target=None):
     """
     Score articles against escalation keywords with time decay and source weighting.
     Returns probability (0-100), momentum, and breakdown.
+
+    Dec 23 2026: counting and scale come from the shared pressure_index.py
+    (only articles about the country, each once; base 25 + weighted*0.8, the
+    same scale as the Middle East and Europe; points bend toward 95). The
+    caller adds the country baseline and the boosts inside the same curve.
     """
+    articles_offered = len(articles or [])
+    off_topic_dropped = repeats_dropped = 0
+    if target:
+        articles, off_topic_dropped, repeats_dropped = pressure_index.relevant_articles(
+            articles, _pi_target_rx(target))
+        if articles_offered:
+            print(f"[{target}] Pressure Index: {len(articles)} of {articles_offered} articles counted "
+                  f"({off_topic_dropped} off-topic, {repeats_dropped} repeats)")
     if not articles:
-        return {'probability': 0, 'momentum': 'stable', 'breakdown': {}, 'top_contributors': []}
+        return {'probability': pressure_index.finalize(PI_BASE), 'momentum': 'stable',
+                'breakdown': {'raw_points': PI_BASE, 'weighted_score': 0,
+                              'articles_offered': articles_offered,
+                              'off_topic_dropped': off_topic_dropped,
+                              'repeats_dropped': repeats_dropped},
+                'top_contributors': []}
 
     now = datetime.now(timezone.utc)
     cutoff = now - timedelta(days=days)
@@ -2083,9 +2117,11 @@ def calculate_threat_probability(articles, days=7, target=None):
         })
 
     if not scored_articles:
-        return {'probability': 0, 'momentum': 'stable', 'breakdown': {
+        return {'probability': pressure_index.finalize(PI_BASE), 'momentum': 'stable', 'breakdown': {
             'weighted_score': 0, 'recent_articles_48h': 0, 'older_articles': 0,
-            'deescalation_count': 0,
+            'deescalation_count': 0, 'raw_points': PI_BASE,
+            'articles_offered': articles_offered, 'off_topic_dropped': off_topic_dropped,
+            'repeats_dropped': repeats_dropped,
         }, 'top_contributors': []}
 
     weighted_score = sum(s['contribution'] for s in scored_articles)
@@ -2111,8 +2147,9 @@ def calculate_threat_probability(articles, days=7, target=None):
         social_corroboration_bonus = min(4.0, social_signal_count * 0.35)
     weighted_score += source_diversity_bonus + social_corroboration_bonus
 
-    # Normalize to 0-100
-    probability = min(100, int(weighted_score * 1.5))
+    # Dec 23 2026 (shared Pressure Index): base 25 + weighted*0.8, bent toward 95.
+    raw_points = PI_BASE + weighted_score * 0.8
+    probability = pressure_index.finalize(raw_points)
 
     # Momentum
     if recent_count > older_count * 1.5:
@@ -2128,6 +2165,10 @@ def calculate_threat_probability(articles, days=7, target=None):
         'probability': probability,
         'momentum': momentum,
         'breakdown': {
+            'raw_points': round(raw_points, 1),
+            'articles_offered': articles_offered,
+            'off_topic_dropped': off_topic_dropped,
+            'repeats_dropped': repeats_dropped,
             'weighted_score': round(weighted_score, 2),
             'source_diversity_bonus': round(source_diversity_bonus, 2),
             'social_corroboration_bonus': round(social_corroboration_bonus, 2),
@@ -2749,7 +2790,6 @@ def _run_threat_scan(target, days=7):
     # Score
     scoring_result = calculate_threat_probability(all_articles, days, target)
     baseline_adjustment = TARGET_BASELINES.get(target, {}).get('base_adjustment', 0)
-    probability = min(99, scoring_result['probability'] + baseline_adjustment)
     momentum = scoring_result['momentum']
     breakdown = scoring_result['breakdown']
 
@@ -2758,13 +2798,18 @@ def _run_threat_scan(target, days=7):
     rhetoric_boost = RHETORIC_BOOST_TABLE.get(rhetoric_level, 0)
     if rhetoric_boost > 0:
         print(f"[{target}] Rhetoric boost: +{rhetoric_boost} (L{rhetoric_level})")
-        probability = min(99, probability + rhetoric_boost)
 
     # ── Military posture boost ──
     mil_posture, military_boost = _get_military_level(target)
     if military_boost > 0:
         print(f"[{target}] Military boost: +{military_boost} ({mil_posture})")
-        probability = min(99, probability + military_boost)
+
+    # Dec 23 2026 (shared Pressure Index): baseline and boosts join the raw
+    # points before the one bend toward 95 (they used to stack on top, to 99).
+    raw_points = float(breakdown.get('raw_points', PI_BASE)) + baseline_adjustment
+    probability = pressure_index.finalize(
+        raw_points, {'rhetoric': rhetoric_boost, 'military': military_boost})
+    breakdown['raw_points'] = round(raw_points + rhetoric_boost + military_boost, 1)
 
     # Timeline
     if probability < 30:

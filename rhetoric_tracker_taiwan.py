@@ -987,7 +987,12 @@ def _read_iran_fingerprint():
     }
     try:
         fingerprints = _redis_get(CROSSTHEATER_KEY)
-        if fingerprints and 'iran' in fingerprints:
+        # Dec 23 2026 banner rule: a borrowed read counts only while fresh (72h).
+        try:
+            from banner_gate import fingerprint_fresh as _fp_fresh
+        except Exception:
+            _fp_fresh = lambda fp, hours=72: False
+        if fingerprints and 'iran' in fingerprints and _fp_fresh(fingerprints.get('iran')):
             iran_fp = fingerprints['iran']
             iran_score = int(iran_fp.get('theatre_score', 0) or 0)
             iran_irgc = int(iran_fp.get('irgc_level', 0) or 0)
@@ -1032,7 +1037,8 @@ def _apply_japan_amplifier(actor_results, japan_fp):
     # gets +1 (because the alliance is now visibly trilateral, not just bilateral)
     if taiwan_def and 'us_partnership' in actor_results:
         current = actor_results['us_partnership'].get('level', 0) or 0
-        new_level = min(5, current + 1)
+        # Dec 23 2026 level rule: a borrowed read can lift a level to L2 at most.
+        new_level = max(current, min(2, current + 1))
         if new_level > current:
             actor_results['us_partnership']['level'] = new_level
             deltas['us_partnership'] = +1
@@ -1043,7 +1049,8 @@ def _apply_japan_amplifier(actor_results, japan_fp):
     # Taiwan's defense rhetoric gets +1 (regional pivot, Taiwan reads it as supportive context)
     if article9 and outbound >= 3 and 'roc_defense' in actor_results:
         current = actor_results['roc_defense'].get('level', 0) or 0
-        new_level = min(5, current + 1)
+        # Dec 23 2026 level rule: a borrowed read can lift a level to L2 at most.
+        new_level = max(current, min(2, current + 1))
         if new_level > current:
             actor_results['roc_defense']['level'] = new_level
             deltas['roc_defense'] = +1
@@ -1746,6 +1753,21 @@ def run_taiwan_rhetoric_scan():
     overall_level = max(outbound_max, inbound_max)
     overall_label = ESCALATION_LEVELS[overall_level]['label']
 
+    # Dec 23 2026: the shared level rule (level_gate.py) has the last word on
+    # overall_level before the fingerprint below, the cache and the history
+    # read it. Gated here on the level + actors; the full record is attached
+    # to the result as result['level_gate'] before caching.
+    _lg_info = None
+    try:
+        import level_gate
+        _lg = level_gate.apply({'overall_level': overall_level, 'actors': actor_results},
+                               'taiwan', ladder=ESCALATION_LEVELS)
+        overall_level = _lg.get('overall_level', overall_level)
+        overall_label = ESCALATION_LEVELS[overall_level]['label']
+        _lg_info = _lg.get('level_gate')
+    except Exception as _lg_err:
+        print(f"[Taiwan Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
+
     # Write Taiwan fingerprint (v1.3.0 — includes Japan amplifier context)
     _write_taiwan_fingerprint(
         outbound_score, outbound_max, inbound_score,
@@ -1861,6 +1883,8 @@ def run_taiwan_rhetoric_scan():
             print(f"[Taiwan Rhetoric] build_top_signals error: {e}")
             top_signals = []
     result['top_signals'] = top_signals
+    if _lg_info:
+        result['level_gate'] = _lg_info   # Dec 23 2026: gate record (raw level kept here)
 
     # Cache to Redis
     _redis_set(RHETORIC_CACHE_KEY, result)

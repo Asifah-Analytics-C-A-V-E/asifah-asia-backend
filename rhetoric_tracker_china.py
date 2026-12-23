@@ -2080,6 +2080,13 @@ def _read_crosstheater_amplifiers():
 
     # ── IRAN READ — China's oil/Hormuz dependency vector ──
     iran_fp = fingerprints.get('iran', {}) or {}
+    # Dec 23 2026 banner rule: a borrowed read counts only while fresh (72h).
+    try:
+        from banner_gate import fingerprint_fresh as _fp_fresh
+        if not _fp_fresh(iran_fp):
+            iran_fp = {}
+    except Exception:
+        iran_fp = {}
     iran_score = int(iran_fp.get('theatre_score', 0) or 0)
     iran_irgc = int(iran_fp.get('irgc_level', 0) or 0)
     iran_proxy = int(iran_fp.get('proxy_activation_level', 0) or 0)
@@ -2526,7 +2533,8 @@ def run_china_rhetoric_scan():
     for actor_key, delta in crosstheater_amplifiers.get('amplifier_actor_deltas', {}).items():
         if actor_key in actor_results:
             current_level = actor_results[actor_key].get('level', 0) or 0
-            new_level = min(5, current_level + delta)
+            # Dec 23 2026 level rule: a borrowed read can lift a level to L2 at most.
+            new_level = max(current_level, min(2, current_level + delta))
             if new_level > current_level:
                 print(f"[China Rhetoric] Cross-theater amplifier: "
                       f"{actor_key} L{current_level} → L{new_level}")
@@ -2547,6 +2555,21 @@ def run_china_rhetoric_scan():
     )
     overall_level = outbound_max
     overall_label = ESCALATION_LEVELS[overall_level]['label']
+
+    # Dec 23 2026: the shared level rule (level_gate.py) has the last word on
+    # overall_level before the fingerprint below, the cache and the history
+    # read it. Gated here on the level + actors; the full record is attached
+    # to the result as result['level_gate'] before caching.
+    _lg_info = None
+    try:
+        import level_gate
+        _lg = level_gate.apply({'overall_level': overall_level, 'actors': actor_results},
+                               'china', ladder=ESCALATION_LEVELS)
+        overall_level = _lg.get('overall_level', overall_level)
+        overall_label = ESCALATION_LEVELS[overall_level]['label']
+        _lg_info = _lg.get('level_gate')
+    except Exception as _lg_err:
+        print(f"[China Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
 
     # Write cross-theater fingerprint (now with amplifier context + regime signals)
     _write_crosstheater_fingerprint(
@@ -2699,6 +2722,8 @@ def run_china_rhetoric_scan():
     # (Kazakhstan + DPRK). Surface-only; attached for the interpreter, the Asia
     # BLUF, and future China-wheel narratives. No score modification yet.
     result['spoke_reads'] = _read_china_spokes()
+    if _lg_info:
+        result['level_gate'] = _lg_info   # Dec 23 2026: gate record (raw level kept here)
 
     # Cache to Redis
     _redis_set(RHETORIC_CACHE_KEY, result)

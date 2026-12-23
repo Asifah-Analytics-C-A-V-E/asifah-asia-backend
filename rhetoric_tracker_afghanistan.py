@@ -1309,6 +1309,24 @@ def scan_afghanistan_rhetoric(force=False, days=7):
         'version':                '1.0.0',
     }
 
+    # Dec 23 2026: the shared level rule (level_gate.py) has the last word on
+    # theatre_level before anything is cached. (The crosstheater slice above
+    # carries no theatre level, only categorical actor levels.) The raw level
+    # stays in result['level_gate'].
+    try:
+        import level_gate
+        result = level_gate.apply(result, 'afghanistan',
+                                  ladder={k: {'label': v} for k, v in label_map_afghanistan.items()},
+                                  level_keys=('theatre_level',))
+        if result.get('theatre_level', theatre_level) != theatre_level:
+            theatre_level = result['theatre_level']
+            signal_text = _build_afghanistan_signal_text(
+                theatre_level, theatre_score, vector_levels, actor_summaries, l5_capped)
+            result['signal_text_short'] = signal_text['short']
+            result['signal_text_long'] = signal_text['long']
+    except Exception as _lg_err:
+        print(f"[AFG Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
+
     save_cache(result)
 
     # ── Canonical history snapshot (May 22 2026 reconciled schema) ──

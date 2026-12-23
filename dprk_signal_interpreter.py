@@ -301,9 +301,34 @@ TEST_EXECUTED = [
 ]
 
 
+def _matching_articles(scan_data, keywords):
+    """News articles (not social posts) whose title or description match."""
+    out = []
+    for key in ('articles_en', 'articles_ko', 'articles_ru', 'articles_zh'):
+        for a in (scan_data.get(key) or []):
+            text = ((a.get('title') or '') + ' ' + (a.get('description') or '')).lower()
+            if any(kw in text for kw in keywords):
+                out.append(a)
+    return out
+
+
 def _score_nuclear_tripwire(scan_data, nuclear):
     executed, ex_s = _check_keywords(scan_data, TEST_EXECUTED)
     prep, prep_s = _check_keywords(scan_data, TEST_PREP_SIGNALS)
+
+    # Dec 23 2026 banner rule (banner_gate): BREACHED needs fresh support --
+    # two outlets, or one official source, in the last 72 hours. Two posts or
+    # two copies of one wire story are not a seventh nuclear test.
+    # ELEVATED needs at least one news article; social chatter alone stays QUIET.
+    try:
+        from banner_gate import support as _support
+        executed_support = _support(_matching_articles(scan_data, TEST_EXECUTED))
+    except Exception as _e:
+        executed_support = {'on': False, 'reason': 'banner check unavailable: %s' % str(_e)[:60]}
+    if executed >= 2 and not executed_support.get('on'):
+        executed = 1
+    if prep >= 1 and not _matching_articles(scan_data, TEST_PREP_SIGNALS):
+        prep = 0
 
     if executed >= 2:
         state = 'BREACHED'
@@ -327,6 +352,7 @@ def _score_nuclear_tripwire(scan_data, nuclear):
 
     return {
         'state': state, 'prep_signals': prep, 'executed_signals': executed,
+        'breach_support': executed_support,
         'reading': reading, 'black_swan': state == 'BREACHED',
         'samples': (ex_s or prep_s)[:2],
     }
