@@ -1645,6 +1645,21 @@ def run_vietnam_rhetoric_scan():
         except Exception as e:
             print(f"[Vietnam Rhetoric] Interpreter error: {e}")
 
+    # Dec 23 2026: the shared level rule (level_gate.py) has the last word on
+    # overall_level before the fingerprint below, the cache and the history
+    # read it. Gated here on the level + actors; the full record is attached
+    # to the result as result['level_gate'] before caching.
+    _lg_info = None
+    try:
+        import level_gate
+        _lg = level_gate.apply({'overall_level': overall_level, 'actors': actor_results},
+                               'vietnam', ladder=ESCALATION_LEVELS)
+        overall_level = _lg.get('overall_level', overall_level)
+        overall_label = ESCALATION_LEVELS[overall_level]['label']
+        _lg_info = _lg.get('level_gate')
+    except Exception as _lg_err:
+        print(f"[Vietnam Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
+
     # Write Vietnam fingerprint (after we have coercion_gap)
     _write_vietnam_fingerprint(
         outbound_score, outbound_max, inbound_score,
@@ -1730,6 +1745,8 @@ def run_vietnam_rhetoric_scan():
             print(f"[Vietnam Rhetoric] build_top_signals error: {e}")
             top_signals = []
     result['top_signals'] = top_signals
+    if _lg_info:
+        result['level_gate'] = _lg_info   # Dec 23 2026: gate record (raw level kept here)
 
     if _INTERPRETER_AVAILABLE:
         try:

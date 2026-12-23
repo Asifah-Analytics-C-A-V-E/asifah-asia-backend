@@ -1246,7 +1246,8 @@ def scan_japan_rhetoric(force=False, days=7):
     amplifiers = _read_crosstheater_amplifiers()
     for actor_key, delta in amplifiers.items():
         if actor_key in actor_levels:
-            new_level = min(5, actor_levels[actor_key] + delta)
+            # Dec 23 2026 level rule: a borrowed read can lift a level to L2 at most.
+            new_level = max(actor_levels[actor_key], min(2, actor_levels[actor_key] + delta))
             print(f"[Japan Rhetoric] Cross-theater amplifier: {actor_key} L{actor_levels[actor_key]} → L{new_level}")
             actor_levels[actor_key] = new_level
 
@@ -1261,6 +1262,20 @@ def scan_japan_rhetoric(force=False, days=7):
     inbound_max = max((actor_levels[a] for a in INBOUND_ACTORS if a in actor_levels), default=0)
     outbound_max = max((actor_levels[a] for a in OUTBOUND_ACTORS if a in actor_levels), default=0)
     overall_level = max(inbound_max, outbound_max)
+
+    # Dec 23 2026: the shared level rule (level_gate.py) has the last word on
+    # overall_level before the alert level, the fingerprint and the cache read
+    # it. Gated here on the level + actor levels; the full record is attached
+    # to the payload as payload['level_gate'] before caching.
+    _lg_info = None
+    try:
+        import level_gate
+        _lg = level_gate.apply({'overall_level': overall_level, 'actor_levels': actor_levels},
+                               'japan')
+        overall_level = _lg.get('overall_level', overall_level)
+        _lg_info = _lg.get('level_gate')
+    except Exception as _lg_err:
+        print(f"[Japan Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
 
     # ── Compute theatre score (0-100) ──
     # Weighted: inbound contributes ~50%, outbound ~50%
@@ -1382,6 +1397,8 @@ def scan_japan_rhetoric(force=False, days=7):
         print(f"[Japan Rhetoric] build_top_signals error: {str(e)[:200]}")
         top_signals = []
     payload['top_signals'] = top_signals
+    if _lg_info:
+        payload['level_gate'] = _lg_info   # Dec 23 2026: gate record (raw level kept here)
 
     # ── Cache result ──
     _redis_set(CACHE_KEY, payload, ttl_hours=CACHE_TTL_HOURS)

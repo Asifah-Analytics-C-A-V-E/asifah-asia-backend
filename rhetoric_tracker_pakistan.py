@@ -1836,6 +1836,16 @@ def run_pakistan_rhetoric_scan():
         'version':                          '2.0.0-production',
     }
 
+    # Dec 23 2026: the shared level rule (level_gate.py) has the last word on
+    # theatre_level before the interpreter, the fingerprint (Phase 11), the
+    # history and the cache read it. The raw level stays in result['level_gate'].
+    try:
+        import level_gate
+        result = level_gate.apply(result, 'pakistan', level_keys=('theatre_level',))
+        theatre_level = result.get('theatre_level', theatre_level)
+    except Exception as _lg_err:
+        print(f"[Pakistan Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
+
     # ================================================================
     # PHASE 9 — Run interpreter (red lines + so-what + historical)
     # ================================================================
