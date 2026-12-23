@@ -488,10 +488,17 @@ def _write_crosstheater_fingerprint(result, interp):
         lead = interp.get('leadership') or {}
         tempo = interp.get('tempo_deviation') or {}
 
+        # Dec 23 2026: `level` is the gated 0-6 theatre_level. It used to carry
+        # the 0-100 theatre_score, which the spoke-wheel reader clamps to L5,
+        # so North Korea read as Active Conflict on almost every scan.
+        level = _clamp_level(result.get('theatre_level',
+                                        ALERT_TO_LEVEL.get(result.get('alert_level'), 1)))
         fingerprint = {
             'ts':      datetime.now(timezone.utc).isoformat(),
             'theatre': 'dprk',
-            'level':   result.get('theatre_score', 0),
+            'level':   level,
+            'label':   PLATFORM_WORDS[level],
+            'score':   result.get('theatre_score', 0),
             'alert':   result.get('alert_level', 'normal'),
 
             # ── The instrument (INVERTED: low = dangerous) ──
@@ -543,7 +550,8 @@ def _write_crosstheater_fingerprint(result, interp):
         # The China-rim spoke key, in the same shape Kazakhstan writes.
         _redis_set('spoke:china:dprk', {
             'ts': fingerprint['ts'], 'spoke': 'dprk', 'node_class': 'client',
-            'level': result.get('theatre_score', 0),
+            'level': level,                          # Dec 23 2026: 0-6, not the 0-100 score
+            'score': result.get('theatre_score', 0),
             'leverage_integrity': lev.get('integrity'),
             'dependency_note': 'China controls the oxygen: trade, oil, the Yalu-Tumen border.',
         }, ttl=30 * 3600)
@@ -557,6 +565,24 @@ def _write_crosstheater_fingerprint(result, interp):
 # ════════════════════════════════════════════════════════════
 # THE SCAN
 # ════════════════════════════════════════════════════════════
+
+# Dec 23 2026: North Korea on the platform's numeric L0-L6 ladder, like every
+# other tracker. The alert word maps to a level (the same map the spoke-wheel
+# reader already uses for word-only trackers); a confirmed nuclear test
+# (tripwire BREACHED, 2-outlet gated) may reach L5.
+ALERT_TO_LEVEL = {'normal': 1, 'elevated': 2, 'high': 3, 'critical': 4}
+LEVEL_TO_ALERT = {0: 'normal', 1: 'normal', 2: 'elevated', 3: 'high',
+                  4: 'critical', 5: 'critical', 6: 'critical'}
+PLATFORM_WORDS = ('Monitoring', 'Rhetoric', 'Warning', 'Confrontation',
+                  'Coercion', 'Active Conflict', 'Red Line Breached')
+
+
+def _clamp_level(v, default=1):
+    try:
+        return max(0, min(6, int(v)))
+    except (TypeError, ValueError):
+        return default
+
 
 def run_dprk_rhetoric_scan(force=False):
     started = time.time()
@@ -702,10 +728,45 @@ def run_dprk_rhetoric_scan(force=False):
                        'of action.'),
     }
 
+    # ── NUMERIC LEVEL + THE SHARED LEVEL RULE (Dec 23 2026) ──
+    # theatre_level is the country level (0-6); theatre_score stays the 0-100
+    # composite. The gate runs here, before the cache, fingerprint and spoke
+    # writes, so every reader sees the same level. Raw level kept in
+    # result['level_gate'].
+    # The pressure vectors' bands, so the gate can see converging threads.
+    result['vectors'] = {
+        k: (result.get(k) or {}).get('band')
+        for k in ('nuclear_signaling', 'leadership', 'expeditionary_footprint',
+                  'border_dyads', 'illicit_flows')
+        if isinstance(result.get(k), dict) and (result.get(k) or {}).get('band')
+    }
+    raw_level = ALERT_TO_LEVEL.get(alert, 1)
+    if trip.get('state') == 'BREACHED':
+        raw_level = 5
+    result['theatre_level'] = raw_level
+    result['theatre_label'] = PLATFORM_WORDS[raw_level]
+    try:
+        import level_gate
+        result = level_gate.apply(
+            result, 'dprk',
+            ladder={k: {'label': v[0]} for k, v in level_gate.PLATFORM_LADDER.items()},
+            name='North Korea')
+    except Exception as e:
+        print(f'[DPRK Rhetoric] Level gate skipped: {str(e)[:90]}')
+    gated_level = _clamp_level(result.get('theatre_level'), raw_level)
+    result['theatre_level'] = gated_level
+    result['theatre_label'] = PLATFORM_WORDS[gated_level]
+    result['alert_level_raw'] = alert
+    if gated_level != raw_level:
+        # Keep the word in step with the gated number.
+        alert = LEVEL_TO_ALERT[gated_level]
+        result['alert_level'] = alert
+
     _redis_set(REDIS_KEY_LATEST, result)
     _write_crosstheater_fingerprint(result, interp)
     _redis_lpush_trim(REDIS_KEY_HISTORY, {
         'cached_at': result['cached_at'], 'theatre_score': score, 'alert_level': alert,
+        'theatre_level': result['theatre_level'],
         'leverage_integrity': lev.get('integrity'),
         'provocation_class': result['provocation_class'],
         'top_signals': result['top_signals'][:5],
@@ -790,6 +851,8 @@ def register_dprk_rhetoric_endpoints(app):
             'theatre': 'dprk', 'flag': '\U0001f1f0\U0001f1f5',
             'theatre_score': d.get('theatre_score', 0),
             'alert_level': d.get('alert_level', 'normal'),
+            'theatre_level': d.get('theatre_level'),      # Dec 23 2026: 0-6
+            'theatre_label': d.get('theatre_label'),
             'leverage_integrity': lev.get('integrity'),
             'leverage_state': lev.get('state'),
             'provocation_active': d.get('provocation_active'),
