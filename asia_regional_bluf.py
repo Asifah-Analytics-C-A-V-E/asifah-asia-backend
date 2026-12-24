@@ -65,8 +65,7 @@ TRACKER_KEYS = {
     'afghanistan': 'rhetoric:afghanistan:latest',  # Jul 2026 -- four-wheel contested node
     'dprk':     'rhetoric:dprk:latest',   # Jul 2026 -- leverage-integrity tracker (INVERTED read)
     'philippines': 'rhetoric:philippines:latest',  # Nov 2026 -- WPS coercion + MDT trip-wire tracker
-    # Future Asia trackers slot in here:
-    # 'south_korea': 'rhetoric:south_korea:latest',
+    'south_korea': 'rhetoric:south_korea:latest',  # Dec 24 2026 -- four-way pressure + markets tracker
 }
 
 THEATRE_FLAGS = {
@@ -79,6 +78,7 @@ THEATRE_FLAGS = {
     'afghanistan': '\U0001f1e6\U0001f1eb',  # AF
     'dprk':     '\U0001f1f0\U0001f1f5',  # 🇰🇵
     'philippines': '\U0001f1f5\U0001f1ed',  # PH
+    'south_korea': '\U0001f1f0\U0001f1f7',  # KR
 }
 
 THEATRE_DISPLAY = {
@@ -91,6 +91,7 @@ THEATRE_DISPLAY = {
     'afghanistan': 'AFGHANISTAN',
     'dprk':     'NORTH KOREA',
     'philippines': 'PHILIPPINES',
+    'south_korea': 'SOUTH KOREA',
 }
 
 # v2.5 (Jun 2026): one-clause "why this theatre matters regionally" -- used as the
@@ -105,7 +106,8 @@ THEATRE_ROLE = {
     'vietnam':  'a South China Sea claimant tied to the Hormuz energy-import chain, where shocks land as input-cost and sovereignty pressure',
     'afghanistan': 'a four-wheel contested node (Iran friction, Pakistan kinetic, Russia normalization, China extraction) whose instability exports terror risk, refugees, and narcotics pressure across the region',
     'dprk':     'a combatant-tier client of Russia whose leverage decays as the Ukraine war winds down -- and which escalates when sidelined, not when courted, making a quiet Pyongyang a signal rather than a reassurance',
-    'philippines': 'the South China Sea claimant with a US treaty trip-wire built in, where a gray-zone incident at a shoal can become an alliance test for Washington'
+    'philippines': 'the South China Sea claimant with a US treaty trip-wire built in, where a gray-zone incident at a shoal can become an alliance test for Washington',
+    'south_korea': 'the US ally pressed from four sides at once, by Pyongyang, Washington, Beijing and its own politics, whose chipmakers and share market carry a shock in Seoul to the rest of Asia'
 }
 
 # Top-N signals emitted to GPI (matches ME pattern)
