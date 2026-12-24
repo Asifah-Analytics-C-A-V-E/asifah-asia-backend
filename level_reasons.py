@@ -336,6 +336,16 @@ def _engine_event(raw, level):
     return max(hits, key=lambda x: (order.get(x.get('severity'), 0), len(x.get('outlets') or [])))
 
 
+def _failed_scan(raw):
+    """(first sentence, the rest) when the newest scan failed and an older reading
+    stands, else None. scan_health.py writes it into the tracker's own result."""
+    box = (raw.get('level_explainer') or {}).get('scan_health') if isinstance(raw.get('level_explainer'), dict) else None
+    if not isinstance(box, dict) or box.get('state') not in ('kept', 'no_reading') or not _s(box.get('note')):
+        return None
+    m = re.match(r"(.+?(?:posture|reading)\.) (.+)$", _s(box['note']))
+    return (m.group(1), m.group(2)) if m else (_s(box['note']), '')
+
+
 def build(theatre, raw, level, name):
     try:
         return _build(theatre, raw if isinstance(raw, dict) else {}, int(level or 0), name)
@@ -350,6 +360,12 @@ def _build(theatre, raw, level, name):
     lead = ('%s is at L0. The scan is running.' % name if level == 0 else
             '%s is at L6. A red line is breached.' % name if level == 6 else
             '%s is at L%d, %s %s posture.' % (name, level, 'an' if word[0] in 'aeiou' else 'a', word))
+    # A failed scan: say when the reading was taken. The newest headlines can't explain it.
+    old = _failed_scan(raw)
+    if old:
+        ex = raw['level_explainer']
+        return {'level': level, 'label': word, 'lead': old[0], 'reason': old[1], 'source': '', 'headline': _s(ex.get('headline')),
+                'outlet': _s(ex.get('outlet')), 'url': '', 'text': ' '.join(x for x in old if x)}
     reason, item = '', None
     found = _find(theatre, raw, level) if level and theatre in _SETS else None
     if level == 0:
