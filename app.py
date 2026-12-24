@@ -117,7 +117,7 @@ except ImportError:
     print("[Asia RSS] feed_health not available -- feed deaths will stay silent")
 
 # v1.2.0 — the ONE place the backend version lives. Bump this, nothing else.
-ASIA_BACKEND_VERSION = '1.8.1'   # Dec 24 2026: on-topic article list; Dec 23 2026: twice-daily per-country refresh, per-window force gate, cards read stored scans | Nov 5 2026: source census -- 12 blocked/dead feeds via Google News site: queries, lenient XML parsing (Ariana) | Nov 2 2026 (pm): Philippines tracker + co-occurrence sensors | Nov 2 2026: Asia Actor Matrix | Nov 1 2026: Flight Watch
+ASIA_BACKEND_VERSION = '1.8.2'   # Dec 24 2026 (b): headline lists show news outlets only (saved reads too) | 1.8.1 Dec 24 2026: on-topic article list; Dec 23 2026: twice-daily per-country refresh, per-window force gate, cards read stored scans | Nov 5 2026: source census -- 12 blocked/dead feeds via Google News site: queries, lenient XML parsing (Ariana) | Nov 2 2026 (pm): Philippines tracker + co-occurrence sensors | Nov 2 2026: Asia Actor Matrix | Nov 1 2026: Flight Watch
 
 try:
     from telegram_signals_asia import fetch_asia_telegram_signals
@@ -2083,6 +2083,12 @@ def detect_expanded_pressure_signals(text):
 
 
 import pressure_index  # Dec 23 2026: shared Pressure Index rules
+from headline_sources import news_items, news_only  # Dec 24 2026: headline lists show news outlets only
+
+# The headline lists of a threat read. articles_bluesky / articles_telegram are
+# left alone: they hold only the accounts we chose, and pages label them.
+HEADLINE_LISTS = ('top_scoring_articles', 'articles_en', 'articles_zh', 'articles_ko',
+                  'articles_ur', 'articles_fa', 'articles_ja')
 
 PI_BASE = 25.0
 _pi_rx_cache = {}
@@ -2144,7 +2150,7 @@ def _articles_for_page(articles, target, days=7, lang='en', limit=20):
     names = _PLACE_NAMES.get(target, ()) + (str(target or '').replace('_', ' '),)
     rx = pressure_index.terms_regex(names + tuple(TARGET_KEYWORDS.get(target, {}).get('keywords', [])))
     press = _HOME_PRESS.get(target, ())
-    pool = [a for a in articles or [] if isinstance(a, dict) and a.get('language') == lang]
+    pool = [a for a in news_items(list(articles or [])) if isinstance(a, dict) and a.get('language') == lang]
     kept, _, _ = pressure_index.relevant_articles(
         pool, rx, keep=lambda a: isinstance(a.get('source'), dict) and a['source'].get('name') in press)
     floor = datetime.now(timezone.utc) - timedelta(days=max(int(days or 7), 1) + 1)
@@ -2925,6 +2931,7 @@ def _run_threat_scan(target, days=7):
         confidence = "Low"
 
     # Top articles
+    news = news_items(all_articles)
     top_articles = []
     for contributor in scoring_result.get('top_contributors', []):
         # Dec 24 2026: the story that was scored. This used to look the story up by
@@ -2968,11 +2975,11 @@ def _run_threat_scan(target, days=7):
         'target_keywords': TARGET_KEYWORDS[target]['keywords'],
         'flight_disruptions': flight_disruptions,
         'articles_en': _articles_for_page(all_articles, target, days),   # Dec 24 2026: on-topic, newest first
-        'articles_zh': [a for a in all_articles if a.get('language') == 'zh'][:20],
-        'articles_ko': [a for a in all_articles if a.get('language') == 'ko'][:20],
-        'articles_ur': [a for a in all_articles if a.get('language') == 'ur'][:20],
-        'articles_fa': [a for a in all_articles if a.get('language') == 'fa'][:20],
-        'articles_ja': [a for a in all_articles if a.get('language') == 'ja'][:20],
+        'articles_zh': [a for a in news if a.get('language') == 'zh'][:20],
+        'articles_ko': [a for a in news if a.get('language') == 'ko'][:20],
+        'articles_ur': [a for a in news if a.get('language') == 'ur'][:20],
+        'articles_fa': [a for a in news if a.get('language') == 'fa'][:20],
+        'articles_ja': [a for a in news if a.get('language') == 'ja'][:20],
         'articles_reddit': [a for a in all_articles
                             if isinstance(a.get('source'), dict) and
                             a.get('source', {}).get('name', '').startswith('r/')][:20],
@@ -3102,7 +3109,7 @@ def api_asia_threat(target):
                 cached['cache_age_human'] = f"{int(age / 60)}m ago" if age else 'unknown'
                 cached['days'] = days
                 cached['force_refused'] = force_refused
-                return jsonify(cached)
+                return jsonify(news_only(cached, HEADLINE_LISTS))
 
             stored = load_threat_cache_redis(target, days)
             if isinstance(stored, dict) and stored:
@@ -3119,7 +3126,7 @@ def api_asia_threat(target):
                 stored['stale'] = not is_fresh
                 stored['days'] = days
                 stored['force_refused'] = force_refused
-                return jsonify(stored)
+                return jsonify(news_only(stored, HEADLINE_LISTS))
 
             # Nothing stored anywhere. A page load must not start a scan.
             return jsonify({
@@ -3169,7 +3176,7 @@ def api_asia_threat(target):
             cache_set(cache_key, response_data)
             save_threat_cache_redis(target, response_data, days)
             executor.shutdown(wait=False)
-            return jsonify(response_data)
+            return jsonify(news_only(response_data, HEADLINE_LISTS))
         except FuturesTimeout:
             print(f"[{target}] Scan >25s — returning cached, scan continues in background")
             executor.shutdown(wait=False)
@@ -3180,7 +3187,7 @@ def api_asia_threat(target):
                 cached['scan_in_progress'] = True
                 cached['days'] = days
                 cached['message'] = 'Fresh scan in progress — refresh in 60s for updated data'
-                return jsonify(cached)
+                return jsonify(news_only(cached, HEADLINE_LISTS))
             return jsonify({
                 'success': True,
                 'target': target,
