@@ -1094,6 +1094,12 @@ def scan_afghanistan_rhetoric(force=False, days=7):
             deduped.append(a)
     all_articles = deduped
     print(f"[AFG Rhetoric] Articles after dedup: {len(all_articles)}")
+    # Dec 24 2026: the US line, from the articles above (us_spokes.py, shared). No fetch of its own.
+    try:
+        import us_spoke_countries
+        us_spoke_countries.run('afghanistan', all_articles)
+    except Exception as _us_err:
+        print(f"[US spokes] afghanistan skipped: {str(_us_err)[:80]}")
 
     # ── Classify articles by actor ──
     articles_by_actor = {actor_id: [] for actor_id in ACTORS.keys()}

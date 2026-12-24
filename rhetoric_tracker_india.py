@@ -2654,6 +2654,12 @@ def run_india_rhetoric_scan():
 
     # ── Step 1: Fetch articles
     articles, source_breakdown = fetch_india_rhetoric_articles(days=3)
+    # Dec 24 2026: the US line, from the articles above (us_spokes.py, shared). No fetch of its own.
+    try:
+        import us_spoke_countries
+        us_spoke_countries.run('india', articles)
+    except Exception as _us_err:
+        print(f"[US spokes] india skipped: {str(_us_err)[:80]}")
 
     # ── Step 2: Cross-theater upstream read
     reads = _read_upstream_fingerprints()
