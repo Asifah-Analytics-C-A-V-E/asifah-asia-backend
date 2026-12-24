@@ -386,7 +386,6 @@ THREAT_CACHE_TTL = 12 * 60 * 60  # 12 hours -- a stored read younger than this i
 # card always has the last read to show (with its date) between refreshes.
 THREAT_REDIS_EXPIRY = 48 * 60 * 60
 REFRESH_CHECK_SECONDS = 30 * 60      # how often the loop looks for countries that are due
-TRAVEL_ADVISORY_TTL = 24 * 60 * 60   # State Dept advisories change rarely
 
 # Rate limiting
 RATE_LIMIT = 100
@@ -698,24 +697,7 @@ def _refresh_all_caches():
 
         # (Nov 1 2026) NOTAM and flight refresh live in their own modules.
 
-        # Travel advisories: once a day, stored in Redis so a cold start never
-        # makes a visitor wait on the State Dept API.
-        try:
-            ta = load_threat_cache_redis('travel_advisories', days=1)
-            ta_age = _age_seconds(ta.get('cached_at')) if isinstance(ta, dict) else None
-            if ta_age is not None and ta_age < TRAVEL_ADVISORY_TTL and ta.get('advisories'):
-                if not cache_get('travel_advisories'):
-                    cache_set('travel_advisories', ta)
-            elif upstash_lock('refresh_lock:asia:travel_advisories', 15 * 60):
-                print("[Background Refresh] Refreshing travel advisories...")
-                ta_data = _run_travel_advisory_scan()
-                if ta_data.get('advisories'):
-                    ta_data.setdefault('cached_at', datetime.now(timezone.utc).isoformat())
-                    cache_set('travel_advisories', ta_data)
-                    save_threat_cache_redis('travel_advisories', ta_data, days=1)
-                print(f"[Background Refresh] ✓ Travel advisories ({len(ta_data.get('advisories', {}))} countries)")
-        except Exception as e:
-            print(f"[Background Refresh] ✗ Travel advisories failed: {e}")
+        # (Dec 24 2026) Travel advisories refresh in travel_advisories.py.
 
         if scanned:
             print(f"[Background Refresh] Scanned {len(scanned)} due countries: {', '.join(scanned)}; "
@@ -733,42 +715,13 @@ def start_background_refresh():
 # ========================================
 # U.S. STATE DEPT TRAVEL ADVISORIES
 # ========================================
-TRAVEL_ADVISORY_API = "https://cadataapi.state.gov/api/TravelAdvisories"
-
-TRAVEL_ADVISORY_CODES = {
-    'afghanistan': ['AF'],
-    'china':       ['CH'],
-    'india':       ['IN'],
-    'japan':       ['JA'],
-    'north_korea': ['KN'],
-    'pakistan':    ['PK'],
-    'south_korea': ['KS'],
-    'taiwan':      ['TW'],
-    'vietnam':     ['VM'],
-    'philippines': ['RP'],
-}
-
-# State Dept country name slug for direct advisory links
-TRAVEL_ADVISORY_SLUGS = {
-    'afghanistan': 'afghanistan',
-    'china':       'china',
-    'india':       'india',
-    'japan':       'japan',
-    'north_korea': 'north-korea-democratic-peoples-republic-of-korea',
-    'pakistan':    'pakistan',
-    'south_korea': 'south-korea-republic-of-korea',
-    'taiwan':      'taiwan',
-    'vietnam':     'vietnam',
-    'philippines': 'philippines',
-}
-
-TRAVEL_ADVISORY_LEVELS = {
-    1: {'label': 'Exercise Normal Precautions',    'short': 'Normal Precautions',  'color': '#10b981'},
-    2: {'label': 'Exercise Increased Caution',     'short': 'Increased Caution',   'color': '#f59e0b'},
-    3: {'label': 'Reconsider Travel',              'short': 'Reconsider Travel',   'color': '#f97316'},
-    4: {'label': 'Do Not Travel',                  'short': 'Do Not Travel',       'color': '#ef4444'},
-}
-
+# Dec 24 2026: read by travel_advisories.py -- one background read a day of
+# State's whole list, saved in Redis. No page view ever calls State, and no
+# level is typed in here. To add a country, add its key to this list.
+TRAVEL_ADVISORY_TARGETS = [
+    'afghanistan', 'china', 'india', 'japan', 'north_korea', 'pakistan', 'south_korea',
+    'taiwan', 'vietnam', 'philippines',
+]
 
 # ========================================
 # SOURCE WEIGHTS — ASIA-PACIFIC EDITION
@@ -830,16 +783,16 @@ TARGET_BASELINES = {
     # with active border conflicts. Previously DPRK at +20 and Pakistan
     # at +12 were too low; actual chronic elevated state warrants higher
     # floor given missile tests (DPRK) and Iran/Afghan border wars (Pak).
-    'afghanistan': {'base_adjustment': +18, 'description': 'Active Taliban governance; ISIS-K; Level 4 advisory; no US embassy'},
-    'north_korea': {'base_adjustment': +25, 'description': 'Nuclear state; active provocations; Level 4 advisory; no US embassy; chronic missile tests'},
-    'pakistan':    {'base_adjustment': +18, 'description': 'Nuclear state; TTP insurgency; Iran border strikes; Afghan "open war"; Level 3 advisory'},
-    'taiwan':      {'base_adjustment': +10, 'description': 'Active PLA exercises; strait tensions; Level 2 advisory'},
+    'afghanistan': {'base_adjustment': +18, 'description': 'Active Taliban governance; ISIS-K; no US embassy'},
+    'north_korea': {'base_adjustment': +25, 'description': 'Nuclear state; active provocations; no US embassy; chronic missile tests'},
+    'pakistan':    {'base_adjustment': +18, 'description': 'Nuclear state; TTP insurgency; Iran border strikes; Afghan "open war"'},
+    'taiwan':      {'base_adjustment': +10, 'description': 'Active PLA exercises; strait tensions'},
     'south_korea': {'base_adjustment': +8,  'description': 'DPRK artillery/nuclear range; DMZ; Level 1 but active threat'},
-    'china':       {'base_adjustment': +8,  'description': 'Regional power competition; SCS disputes; Level 2 advisory'},
-    'india':       {'base_adjustment': +6,  'description': 'Kashmir LoC; China LAC tensions; Level 2 advisory'},
+    'china':       {'base_adjustment': +8,  'description': 'Regional power competition; SCS disputes'},
+    'india':       {'base_adjustment': +6,  'description': 'Kashmir LoC; China LAC tensions'},
     'japan':       {'base_adjustment': +4,  'description': 'NK missile overflights; China ADIZ pressure; Level 1'},
-    'vietnam':     {'base_adjustment': +5,  'description': 'SCS sovereignty disputes (Vanguard Bank/Paracels); China Coast Guard friction; stable one-party state; Level 1 advisory'},
-    'philippines': {'base_adjustment': +7,  'description': 'West Philippine Sea: China Coast Guard water cannon/ramming at Second Thomas and Scarborough; US treaty ally (MDT); Mindanao insurgency residue; Level 2 advisory'},
+    'vietnam':     {'base_adjustment': +5,  'description': 'SCS sovereignty disputes (Vanguard Bank/Paracels); China Coast Guard friction; stable one-party state'},
+    'philippines': {'base_adjustment': +7,  'description': 'West Philippine Sea: China Coast Guard water cannon/ramming at Second Thomas and Scarborough; US treaty ally (MDT); Mindanao insurgency residue'},
 }
 
 # ========================================
@@ -2316,95 +2269,6 @@ def scan_asian_flight_disruptions(articles):
 
 
 # ========================================
-# TRAVEL ADVISORY SCANNER
-# ========================================
-
-def _run_travel_advisory_scan():
-    """Fetch all travel advisories from State Dept and extract Asia-Pacific targets."""
-    print("[Asia] Travel Advisories: Fetching from State Dept API...")
-    results = {}
-
-    try:
-        response = requests.get(TRAVEL_ADVISORY_API, timeout=20)
-        if response.status_code != 200:
-            print(f"[Asia] Travel Advisories: HTTP {response.status_code}")
-            return {'success': False, 'error': f'HTTP {response.status_code}', 'advisories': {}}
-
-        all_advisories = response.json()
-        print(f"[Asia] Travel Advisories: Got {len(all_advisories)} total advisories")
-
-        for target, codes in TRAVEL_ADVISORY_CODES.items():
-            for advisory in all_advisories:
-                cats = advisory.get('Category', [])
-                if any(code in cats for code in codes):
-                    title = advisory.get('Title', '')
-                    level_match = re.search(r'Level\s+(\d)', title)
-                    level = int(level_match.group(1)) if level_match else None
-                    published = advisory.get('Published', '')
-                    updated = advisory.get('Updated', '')
-                    link = advisory.get('Link', '')
-                    summary_html = advisory.get('Summary', '')
-
-                    # Extract first paragraph as short summary
-                    short_summary = ''
-                    summary_match = re.search(r'<p[^>]*>(.*?)</p>', summary_html, re.DOTALL)
-                    if summary_match:
-                        short_summary = re.sub(r'<[^>]+>', '', summary_match.group(1)).strip()
-
-                    # Detect if recently changed (within last 30 days)
-                    recently_changed = False
-                    change_description = ''
-                    try:
-                        updated_dt = datetime.fromisoformat(updated.replace('Z', '+00:00'))
-                        age_days = (datetime.now(timezone.utc) - updated_dt).days
-                        recently_changed = age_days <= 30
-
-                        change_match = re.search(
-                            r'(advisory level was (?:increased|decreased|raised|lowered|changed).*?\.)',
-                            summary_html, re.IGNORECASE
-                        )
-                        if change_match:
-                            change_description = re.sub(r'<[^>]+>', '', change_match.group(1)).strip()
-                        elif recently_changed:
-                            if 'no change' in summary_html.lower() or 'no changes to the advisory level' in summary_html.lower():
-                                change_description = 'Updated (level unchanged)'
-                            else:
-                                change_description = f'Updated {age_days} day{"s" if age_days != 1 else ""} ago'
-                    except Exception:
-                        pass
-
-                    level_info = TRAVEL_ADVISORY_LEVELS.get(level, {})
-
-                    results[target] = {
-                        'country_code': cats[0] if cats else '',
-                        'title': title,
-                        'level': level,
-                        'level_label': level_info.get('label', 'Unknown'),
-                        'level_short': level_info.get('short', 'Unknown'),
-                        'level_color': level_info.get('color', '#6b7280'),
-                        'published': published,
-                        'updated': updated,
-                        'recently_changed': recently_changed,
-                        'change_description': change_description,
-                        'short_summary': short_summary,
-                        'link': link
-                    }
-                    print(f"[Asia] Travel Advisory: {target} -> Level {level} ({level_info.get('short', '?')})")
-                    break
-
-    except Exception as e:
-        print(f"[Asia] Travel Advisories error: {e}")
-        return {'success': False, 'error': str(e), 'advisories': {}}
-
-    return {
-        'success': True,
-        'timestamp': datetime.now(timezone.utc).isoformat(),
-        'advisories': results,
-        'version': f'{ASIA_BACKEND_VERSION}-asia'
-    }
-
-
-# ========================================
 # MAIN THREAT SCAN
 # ========================================
 
@@ -3292,34 +3156,11 @@ def api_asia_dashboard():
 
 
 
-@app.route('/api/asia/travel-advisories', methods=['GET'])
-def api_asia_travel_advisories():
-    """State Dept travel advisories for Asia-Pacific targets."""
-    try:
-        force = (request.args.get('force', 'false').lower() == 'true' and _public_force_allowed(request.path))
-
-        if not force:
-            cached = cache_get('travel_advisories')
-            if cached:
-                cached['cached'] = True
-                return jsonify(cached)
-            # v1.8.0: Redis fallback -- survives cold starts
-            redis_cached = load_threat_cache_redis('travel_advisories', days=1)
-            if isinstance(redis_cached, dict) and redis_cached.get('advisories'):
-                redis_cached['cached'] = True
-                redis_cached['cache_source'] = 'redis'
-                cache_set('travel_advisories', redis_cached)
-                return jsonify(redis_cached)
-
-        data = _run_travel_advisory_scan()
-        if data.get('advisories'):
-            data.setdefault('cached_at', datetime.now(timezone.utc).isoformat())
-            cache_set('travel_advisories', data)
-            save_threat_cache_redis('travel_advisories', data, days=1)
-        return jsonify(data)
-
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
+try:
+    from travel_advisories import register_travel_advisories
+    register_travel_advisories(app, '/api/asia/travel-advisories', TRAVEL_ADVISORY_TARGETS, _public_force_allowed)
+except Exception as e:
+    print(f"[Travel Advisories] not registered: {e}")
 
 
 @app.route('/api/asia/cache-status', methods=['GET'])
