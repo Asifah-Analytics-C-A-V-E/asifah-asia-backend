@@ -61,6 +61,11 @@ v1.0.0 — Initial build
 © 2026 Asifah Analytics. All rights reserved.
 """
 
+# If a compiled library ever crashes the process, print which line of ours was
+# running, on every thread, to the log. Costs nothing until then.
+import faulthandler
+faulthandler.enable()
+
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 import requests
