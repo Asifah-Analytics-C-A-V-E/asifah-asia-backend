@@ -5,6 +5,17 @@ a port of wha_rhetoric_engine.py), so the Asia backend gets the same
 config-driven tracker machinery. A new country tracker is a CONFIG (actors,
 feeds, red lines, plain-language meanings, So What rules) plus one register()
 call. First consumer: rhetoric_tracker_south_korea.py.
+v1.1.0-asia -- Dec 24 2026 (Australia). Three opt-in config keys; a tracker
+that does not set them reads exactly as before:
+  * 'max_age_days': how old a dated story may be (default 10).
+  * 'sentence_match': an article counts toward an actor only when one headline
+    or one sentence ties the actor's words to this country, so a story about
+    two other countries that mentions it in passing does not count.
+  * a tripwire pattern may be a RULE, {'all': [[...], [...]], 'not': [...]}:
+    one term from every group in ONE headline or sentence that also names the
+    country, and none of 'not'. 'headline': True reads the headline only, so an
+    old event retold further down is not news. A trailing * matches a word's
+    endings.
 
 What differs from the Europe copy, and nothing else:
   * One background scan per window across workers and redeploys (_own_window),
@@ -47,7 +58,7 @@ from urllib.parse import quote_plus
 
 import requests
 
-__version__ = '1.0.0-asia'   # Dec 24 2026: port of europe_rhetoric_engine 1.1.1-eu
+__version__ = '1.1.0-asia'   # Dec 24 2026: sentence_match, rule tripwires, max_age_days (opt-in) | 1.0.0 port of europe_rhetoric_engine 1.1.1-eu
 
 try:
     import feedparser
@@ -125,6 +136,23 @@ def has_phrase(text, phrase):
         rx = re.compile(r'(?<![a-z0-9])' + re.escape(fold(phrase)) + r'(?![a-z0-9])')
         _RX[phrase] = rx
     return bool(rx.search(text))
+
+
+def has_term(text, term):
+    """has_phrase, plus a trailing * for a word's endings ('ban*' finds 'banned')."""
+    if not term.endswith('*'):
+        return has_phrase(text, term)
+    rx = _RX.get(term)
+    if rx is None:
+        rx = _RX[term] = re.compile(r'(?<![a-z0-9])' + re.escape(fold(term[:-1])))
+    return bool(rx.search(text))
+
+
+def text_units(a):
+    """The headline, then each sentence of the text, folded. Rules read one at a time."""
+    body = re.sub(r'<[^>]+>|https?://\S+', ' ', ' '.join(str(a.get(k) or '') for k in ('description', 'snippet')))[:1200]
+    raw = [str(a.get('title') or '')] + re.split(r'(?<=[.!?])\s+|\n+', body)
+    return [fold(u).replace('\u2019', "'").replace('\u2018', "'") for u in raw if len(u.strip()) >= 8]
 
 
 def article_text(a):
@@ -370,7 +398,31 @@ class CountryRhetoricTracker:
         return own and not any(has_phrase(text, f) for f in c.get('foreign_markers', ()))
 
     # ── classification ──────────────────────────────────────────────
-    def classify(self, text):
+    def names_country(self, unit):
+        return any(has_phrase(unit, t) for t in self.c['context_terms'])
+
+    def _classify_units(self, units):
+        """sentence_match: keyword, gate and country tied together. Once the
+        headline names the country, the sentences under it are about it too."""
+        if not units:
+            return []
+        led = self.names_country(units[0])
+        about = [u for u in units if led or self.names_country(u)]
+        return [aid for aid, a in self.actors.items()
+                if any(any(has_term(u, k) for k in a['keywords'])
+                       and (not a.get('requires_any') or any(has_term(u, g) for g in a['requires_any'])) for u in about)]
+
+    def _rule_hit(self, units, rule):
+        """The first headline or sentence that names the country and satisfies the rule, or ''."""
+        for u in (units[:1] if rule.get('headline') else units):
+            if (self.names_country(u) and all(any(has_term(u, t) for t in g) for g in rule['all'])
+                    and not any(has_term(u, x) for x in list(rule.get('not', ())) + list(self.c.get('rule_not', ())))):
+                return u
+        return ''
+
+    def classify(self, text, units=None):
+        if self.c.get('sentence_match') and units is not None:
+            return self._classify_units(units)
         hits = []
         for aid, a in self.actors.items():
             gate = a.get('requires_any')
@@ -380,19 +432,34 @@ class CountryRhetoricTracker:
                 hits.append(aid)
         return hits
 
-    def tripwires(self, text):
+    def tripwires(self, text, units=None):
         fired = []
         excl = self.c.get('exclusions', {})
         for aid, a in self.actors.items():
+            for tw_id, sev, patterns in a.get('tripwires', []):
+                for p in patterns:
+                    unit = self._rule_hit(units or [], p) if isinstance(p, dict) else ''
+                    if unit:
+                        fired.append((aid, tw_id, sev, unit))
+                        break
             gate = a.get('requires_any')
             if gate and not any(has_phrase(text, g) for g in gate):
                 continue                      # an event counts only when its own actor is named
             for tw_id, sev, patterns in a.get('tripwires', []):
                 if any(has_phrase(text, x) for x in excl.get(tw_id, ())):
                     continue
-                if any(has_phrase(text, p) for p in patterns):
-                    fired.append((aid, tw_id, sev))
+                if any(has_phrase(text, p) for p in patterns if not isinstance(p, dict)):
+                    if (aid, tw_id) not in {f[:2] for f in fired}:
+                        fired.append((aid, tw_id, sev, text))
         return fired
+
+    @staticmethod
+    def _stamp(a):
+        try:
+            from evidence_gate import article_date
+            return article_date(a).timestamp()
+        except Exception:
+            return 0.0
 
     @staticmethod
     def score(arts):
@@ -601,7 +668,7 @@ class CountryRhetoricTracker:
                 if tk:
                     seen.add(tk)
                 dedup.append(a)
-        fresh, stale = drop_stale(dedup, MAX_ARTICLE_AGE_DAYS)
+        fresh, stale = drop_stale(dedup, self.c.get('max_age_days', MAX_ARTICLE_AGE_DAYS))
         # Dec 19 2026 -- Article Reader: title-only items (GDELT, one-line
         # feeds) get the opening paragraphs of the article itself, so the
         # actor and tripwire matching below can see what was actually said.
@@ -627,13 +694,14 @@ class CountryRhetoricTracker:
         ledgers = {a: TripwireLedger() for a in self.actors}
         sev_of = {}
         for art in kept:
-            for aid in self.classify(art['_text']):
+            units = [self.scrub(u) for u in text_units(art)]
+            for aid in self.classify(art['_text'], units):
                 by_actor[aid].append(art)
-            for aid, tw_id, sev in self.tripwires(art['_text']):
+            for aid, tw_id, sev, said_in in self.tripwires(art['_text'], units):
                 # Some events ARE statements (a threat to pull troops). For those the
                 # word "threatens" is the event, not a hedge, so the hedge test is skipped.
                 said = tw_id in (self.c.get('statement_events') or ())
-                ledgers[aid].add(tw_id, art, '' if said else art['_text'])
+                ledgers[aid].add(tw_id, art, '' if said else said_in)
                 sev_of[(aid, tw_id)] = sev
 
         tripwires_global = []
@@ -677,8 +745,12 @@ class CountryRhetoricTracker:
                     level = level_max([level, tw['severity']])
                 elif tw['grade'] == 'single_source':
                     level = level_max([level, LEVEL_NAMES[min(2, LEVEL_INT[tw['severity']])]])
-            top = sorted(arts, key=lambda a: (a.get('feed_type') == 'rss', a.get('published') or ''),
-                         reverse=True)[:8]
+            if self.c.get('sentence_match'):
+                # the story whose own headline is on the point first, then the newest
+                top = sorted(arts, key=lambda a: (aid in self._classify_units(text_units(a)[:1]), self._stamp(a)), reverse=True)[:8]
+            else:
+                top = sorted(arts, key=lambda a: (a.get('feed_type') == 'rss', a.get('published') or ''),
+                             reverse=True)[:8]
             summaries[aid] = {
                 'name': cfg['name'], 'flag': cfg.get('flag', ''), 'icon': cfg.get('icon', ''),
                 'role': cfg.get('role', ''), 'vector': cfg['vector'], 'score': sc,

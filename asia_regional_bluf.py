@@ -66,6 +66,7 @@ TRACKER_KEYS = {
     'dprk':     'rhetoric:dprk:latest',   # Jul 2026 -- leverage-integrity tracker (INVERTED read)
     'philippines': 'rhetoric:philippines:latest',  # Nov 2026 -- WPS coercion + MDT trip-wire tracker
     'south_korea': 'rhetoric:south_korea:latest',  # Dec 24 2026 -- four-way pressure + markets tracker
+    'australia': 'rhetoric:australia:latest',  # Dec 24 2026 -- China, the US alliance, the Pacific islands, mines, migration
 }
 
 THEATRE_FLAGS = {
@@ -79,6 +80,7 @@ THEATRE_FLAGS = {
     'dprk':     '\U0001f1f0\U0001f1f5',  # 🇰🇵
     'philippines': '\U0001f1f5\U0001f1ed',  # PH
     'south_korea': '\U0001f1f0\U0001f1f7',  # KR
+    'australia': '\U0001f1e6\U0001f1fa',  # AU
 }
 
 THEATRE_DISPLAY = {
@@ -92,6 +94,7 @@ THEATRE_DISPLAY = {
     'dprk':     'NORTH KOREA',
     'philippines': 'PHILIPPINES',
     'south_korea': 'SOUTH KOREA',
+    'australia': 'AUSTRALIA',
 }
 
 # v2.5 (Jun 2026): one-clause "why this theatre matters regionally" -- used as the
@@ -107,7 +110,8 @@ THEATRE_ROLE = {
     'afghanistan': 'a four-wheel contested node (Iran friction, Pakistan kinetic, Russia normalization, China extraction) whose instability exports terror risk, refugees, and narcotics pressure across the region',
     'dprk':     'a combatant-tier client of Russia whose leverage decays as the Ukraine war winds down -- and which escalates when sidelined, not when courted, making a quiet Pyongyang a signal rather than a reassurance',
     'philippines': 'the South China Sea claimant with a US treaty trip-wire built in, where a gray-zone incident at a shoal can become an alliance test for Washington',
-    'south_korea': 'the US ally pressed from four sides at once, by Pyongyang, Washington, Beijing and its own politics, whose chipmakers and share market carry a shock in Seoul to the rest of Asia'
+    'south_korea': 'the US ally pressed from four sides at once, by Pyongyang, Washington, Beijing and its own politics, whose chipmakers and share market carry a shock in Seoul to the rest of Asia',
+    'australia': 'the US ally that sells to China, competes with it for the Pacific islands, and supplies much of the iron ore, gas and lithium that Asian industry runs on'
 }
 
 # Top-N signals emitted to GPI (matches ME pattern)

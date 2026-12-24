@@ -1,6 +1,6 @@
 """
 hub_spoke_countries.py -- Asifah Analytics -- Asia backend
-v1.0.0 -- 24 December 2026
+v1.1.0 -- 24 December 2026 (Australia on China's wheel)
 
 China, North Korea and Russia lines for the Asia trackers: what kind of tie
 each one is, and why it matters. hub_spokes.py (shared) does the reading and
@@ -9,7 +9,28 @@ grading, on articles each tracker has already fetched.
 `why` is shown to the reader under the headline. Facts checked 24 December
 2026; a line that names a date should be read again when it ages.
 """
+import re
+
 import hub_spokes
+from us_spoke_countries import AU_WORDS
+
+# On China's line the big miners and the leased port stand for Australia too.
+hub_spokes._COUNTRY['australia'] = re.compile(
+    AU_WORDS + r"|\bfortescue\b|\bbhp\b|\brio tinto\b|\bdarwin port\b|\bport of darwin\b", re.I)
+
+# "Fortescue ends pricing dispute with China" is a quarrel settled, not a quarrel. Read on Australia's line only.
+_SETTLED = re.compile(r"\b(?:end(?:s|ed|ing)?|resolv\w+|settl\w+)\b[\w\s,'\u2019\-]{0,30}\b(?:dispute|standoff|stand-off|row|fight|feud)\b", re.I)
+_shared_threads_in = hub_spokes._threads_in
+
+
+def _threads_in(unit, hub_rx, here, others, hostile):
+    found = _shared_threads_in(unit, hub_rx, here, others, hostile)
+    if here is hub_spokes._COUNTRY['australia'] and 'friction' in found and _SETTLED.search(unit):
+        found = (set(found) - {'friction'}) | {'talks'}
+    return found
+
+
+hub_spokes._threads_in = _threads_in
 
 LINES = {
     # ── China's wheel ──
@@ -52,6 +73,11 @@ LINES = {
         'node_class': 'client',
         'why': ('China handles nearly all of North Korea\u2019s official trade. That makes Beijing the one capital that could '
                 'squeeze Pyongyang hard, though Russia\u2019s payments now give Kim another option.'),
+    },
+    ('china', 'australia'): {
+        'node_class': 'friction', 'hostile': True,
+        'why': ('China buys close to a third of Australia\u2019s exports and competes with it for influence in the Pacific islands. '
+                'Watch iron ore, the port of Darwin and ships near the coast.'),
     },
     # ── North Korea's wheel ──
     ('dprk', 'russia'): {

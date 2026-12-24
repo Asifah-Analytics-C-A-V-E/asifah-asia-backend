@@ -1,7 +1,14 @@
 """
 asia_market_quotes.py
 Asifah Analytics — Asia backend market quotes
-v1.2.0 — December 24, 2026   (v1.1.0 November 2, 2026; v1.0.0 July 26, 2026)
+v1.3.0 — December 24, 2026   (v1.2.0 December 24, 2026; v1.1.0 November 2, 2026; v1.0.0 July 26, 2026)
+
+v1.3.0 (Dec 24 2026):
+  * Australia: ASX 200, the Australian dollar, and one listed company for each
+    thing the world buys there: BHP (iron ore), PLS (lithium), Lynas (rare
+    earths) and Woodside (gas). AUD/USD is quoted the other way round from the
+    other currencies here: a RISING number is a STRONGER Australian dollar.
+  * The Sydney session follows daylight saving.
 
 v1.2.0 (Dec 24 2026):
   * South Korea (KOSPI, won, Samsung Electronics, SK hynix, HD Korea Shipbuilding)
@@ -76,7 +83,7 @@ without forking this file.
 
 CACHE: asia:market:<country>  (6h TTL — quotes move, but not per page load)
 ENDPOINTS:
-  GET /api/asia/market/<country>              japan | philippines | south_korea
+  GET /api/asia/market/<country>              japan | philippines | south_korea | australia
   GET /api/asia/market/<country>?force=true   refetch from Yahoo (free, no key)
   GET /debug/asia-market
 
@@ -89,7 +96,7 @@ import requests
 from datetime import datetime, timezone, timedelta
 from flask import jsonify, request
 
-__version__ = '1.2.0'
+__version__ = '1.3.0'
 
 UPSTASH_REDIS_URL = (os.environ.get('UPSTASH_REDIS_URL')
                      or os.environ.get('UPSTASH_REDIS_REST_URL'))
@@ -344,6 +351,46 @@ KR_INSTRUMENTS = [
     },
 ]
 
+AU_INSTRUMENTS = [
+    {
+        'key': 'asx', 'name': 'ASX 200', 'symbol': '^AXJO', 'tile': 'ASX_200',
+        'icon': '\U0001F4C8', 'unit': 'AUD', 'decimals': 0, 'polarity': 'standard',
+        'band': 1.0, 'session': 'asx',
+        'note': 'The 200 largest companies on the Australian exchange. Banks and miners carry most of the weight.',
+    },
+    {
+        'key': 'aud', 'name': 'AUD / USD', 'symbol': 'AUDUSD=X', 'tile': 'AUD_USD',
+        'icon': '\U0001F4B1', 'unit': 'USD per AUD', 'decimals': 4, 'polarity': 'standard',
+        'band': 0.5, 'session': 'fx',
+        'note': ('A RISING number means a STRONGER Australian dollar. Traders often buy and sell it as a stand-in for demand from '
+                 'China.'),
+    },
+    {
+        'key': 'bhp', 'name': 'BHP (iron ore, copper)', 'symbol': 'BHP.AX', 'tile': 'BHP',
+        'icon': '\u26CF\uFE0F', 'unit': 'AUD', 'decimals': 2, 'polarity': 'standard',
+        'band': 1.5, 'session': 'asx',
+        'note': 'One of the three big iron ore exporters. China buys most of the world\'s traded ore.',
+    },
+    {
+        'key': 'pls', 'name': 'PLS (lithium)', 'symbol': 'PLS.AX', 'tile': 'LITHIUM',
+        'icon': '\U0001F50B', 'unit': 'AUD', 'decimals': 2, 'polarity': 'standard',
+        'band': 2.5, 'session': 'asx',
+        'note': 'Formerly Pilbara Minerals. A pure lithium miner, so it stands in for the price of battery metal.',
+    },
+    {
+        'key': 'lynas', 'name': 'Lynas (rare earths)', 'symbol': 'LYC.AX', 'tile': 'RARE_EARTHS',
+        'icon': '\U0001F9F2', 'unit': 'AUD', 'decimals': 2, 'polarity': 'standard',
+        'band': 2.5, 'session': 'asx',
+        'note': 'The largest rare earth producer outside China. It tends to rise when Beijing tightens exports.',
+    },
+    {
+        'key': 'woodside', 'name': 'Woodside (gas)', 'symbol': 'WDS.AX', 'tile': 'GAS',
+        'icon': '\U0001F525', 'unit': 'AUD', 'decimals': 2, 'polarity': 'standard',
+        'band': 1.5, 'session': 'asx',
+        'note': 'Australia\'s largest listed gas producer. Japan, China and South Korea are the main buyers of Australian gas.',
+    },
+]
+
 # Japan keeps its v1.0 instruments and keys; tile ids/polarity added for the pulse.
 for _inst in INSTRUMENTS:
     _inst.setdefault('tile', {'nikkei': 'NIKKEI', 'yen': 'USD_JPY'}.get(_inst['key'], _inst['key'].upper()))
@@ -373,6 +420,13 @@ COUNTRIES = {
                         'server-side. USD/KRW rising = won weakening. Each tile shows the date of its last session. Korea '
                         'Exchange holidays are not counted. Market data is context, not a stability score.'),
     },
+    'australia': {
+        'instruments': AU_INSTRUMENTS, 'cache_key': 'asia:market:australia', 'code': 'AU',
+        'card_label': 'Australia Financial Pulse',
+        'source_note': ('Source: Yahoo Finance (^AXJO, AUDUSD=X, BHP.AX, PLS.AX, LYC.AX, WDS.AX), 1-month daily, fetched '
+                        'server-side. AUD/USD rising = stronger Australian dollar. Each tile shows the date of its last session. '
+                        'Exchange holidays are not counted. Market data is context, not a stability score.'),
+    },
 }
 
 
@@ -387,6 +441,14 @@ def _session_status(session, now=None):
     elif session == 'krx':      # Seoul 09:00-15:30 KST (UTC+9), no lunch break
         local, windows = now.astimezone(timezone(timedelta(hours=9))), [(540, 930)]
         pre, post = (510, 540), (930, 1080)
+    elif session == 'asx':      # Sydney 10:00-16:00, with daylight saving
+        try:
+            from zoneinfo import ZoneInfo
+            local = now.astimezone(ZoneInfo('Australia/Sydney'))
+        except Exception:
+            local = now.astimezone(timezone(timedelta(hours=10)))
+        windows = [(600, 960)]
+        pre, post = (420, 600), (960, 1130)
     elif session == 'pse':      # Manila ~09:30-12:00, 13:00-15:00 PHT (UTC+8), approximate
         local, windows = now.astimezone(timezone(timedelta(hours=8))), [(570, 720), (780, 900)]
         pre, post = (540, 570), (900, 1020)
@@ -618,6 +680,23 @@ def _korea_read(out):
     return {'state': 'no_clear_pattern', 'text': head + 'Neither move is large enough to call a pattern.'}
 
 
+def _australia_read(out):
+    """One plain sentence on the ASX 200, the Australian dollar and BHP together (30-day change)."""
+    k, w, b = out.get('asx'), out.get('aud'), out.get('bhp')
+    if not (k and w) or k.get('change_pct_30d') is None or w.get('change_pct_30d') is None:
+        return {'state': 'incomplete', 'text': 'This read needs both the ASX 200 and the Australian dollar, and one is missing right now.'}
+    a, c = k['change_pct_30d'], w['change_pct_30d']      # c > 0 = stronger Australian dollar
+    head = (f"Over the past month the ASX 200 is {'up' if a >= 0 else 'down'} {abs(a):.1f}% and the Australian dollar is "
+            f"{'stronger' if c >= 0 else 'weaker'} by {abs(c):.1f}% against the US dollar. ")
+    if c <= -1.5 and b and (b.get('change_pct_30d') or 0) <= -5:
+        return {'state': 'china_demand', 'text': head + 'BHP fell too. The dollar and the miners falling together usually means less demand expected from China.'}
+    if a <= -3 and c <= -1.5:
+        return {'state': 'money_leaving', 'text': head + 'Shares and currency falling together is the pattern of money moving to safer places.'}
+    if a >= 3 and c >= 1.5:
+        return {'state': 'money_arriving', 'text': head + 'Shares and currency rising together is the pattern of investors willing to take more risk.'}
+    return {'state': 'no_clear_pattern', 'text': head + 'Neither move is large enough to call a pattern.'}
+
+
 # ============================================================
 # BUILD
 # ============================================================
@@ -665,6 +744,8 @@ def build_country_market(country, force=False):
         except Exception as e:
             print(f"[Asia Market] linkage skipped: {str(e)[:120]}")
             payload['linkage'] = None
+    if country == 'australia':
+        payload['read'] = _australia_read(out)
     if live:
         _redis_set(cfg['cache_key'], payload)
     else:

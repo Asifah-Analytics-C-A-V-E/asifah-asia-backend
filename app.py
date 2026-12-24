@@ -3,7 +3,7 @@ Asifah Analytics — Asia Backend v1.2.0
 March 2026 (v1.0.0)  |  September 21, 2026 (v1.2.0)
 
 Asia-Pacific Conflict Probability Dashboard Backend
-Targets: Afghanistan, China, India, Japan, North Korea, Pakistan, South Korea, Taiwan
+Targets: Afghanistan, Australia, China, India, Japan, North Korea, Pakistan, Philippines, South Korea, Taiwan, Vietnam
 
 Architecture modeled on Europe backend (app.py v1.1.0)
 Adapted for Asia-Pacific geopolitical monitoring with:
@@ -217,6 +217,18 @@ except Exception as e:
     import traceback
     SOUTH_KOREA_RHETORIC_AVAILABLE = False
     print(f"[Asia Backend] ⚠️ South Korea rhetoric tracker not available — {type(e).__name__}: {e}")
+    traceback.print_exc()
+
+# Australia (Dec 24 2026 -- same engine; a migration lane built to sit beside Honduras's)
+try:
+    from rhetoric_tracker_australia import register_australia_rhetoric_endpoints
+    from asia_migration_watch import register_asia_migration_endpoints
+    AUSTRALIA_RHETORIC_AVAILABLE = True
+    print("[Asia Backend] ✅ Australia rhetoric tracker and migration read loaded")
+except Exception as e:
+    import traceback
+    AUSTRALIA_RHETORIC_AVAILABLE = False
+    print(f"[Asia Backend] ⚠️ Australia rhetoric tracker not available — {type(e).__name__}: {e}")
     traceback.print_exc()
 
 # DPRK Leverage Tracker (v1.0 -- Jul 13, 2026)
@@ -471,8 +483,8 @@ def _redis_request(method, path, **kwargs):
 def _get_rhetoric_level(target):
     """Read rhetoric tracker level from Redis crosstheater fingerprint."""
     try:
-        if target == 'south_korea':       # Dec 24 2026: engine tracker, read from its own saved result
-            result = _redis_request('GET', '/get/rhetoric:south_korea:latest')
+        if target in ('south_korea', 'australia'):   # Dec 24 2026: engine trackers, read from their own saved result
+            result = _redis_request('GET', f'/get/rhetoric:{target}:latest')
             if result and result.get('result'):
                 return int(json.loads(result['result']).get('theatre_level') or 0)
             return 0
@@ -741,7 +753,7 @@ def start_background_refresh():
 # level is typed in here. To add a country, add its key to this list.
 TRAVEL_ADVISORY_TARGETS = [
     'afghanistan', 'china', 'india', 'japan', 'north_korea', 'pakistan', 'south_korea',
-    'taiwan', 'vietnam', 'philippines',
+    'taiwan', 'vietnam', 'philippines', 'australia',
 ]
 
 # ========================================
@@ -778,6 +790,8 @@ SOURCE_WEIGHTS = {
             'Taipei Times', 'Focus Taiwan', 'Liberty Times',
             # Vietnam / Southeast Asia
             'VnExpress', 'Tuoi Tre News', 'VietnamNet', 'Vietnam News',
+            # Australia and the Pacific (Dec 24 2026)
+            'ABC News (Australia)', 'RNZ Pacific', 'Sydney Morning Herald', 'The Sydney Morning Herald',
             # China state
             'Global Times', 'Xinhua', 'CGTN',
             # Broadcast + DPRK specialists
@@ -813,6 +827,7 @@ TARGET_BASELINES = {
     'india':       {'base_adjustment': +6,  'description': 'Kashmir LoC; China LAC tensions'},
     'japan':       {'base_adjustment': +4,  'description': 'NK missile overflights; China ADIZ pressure; Level 1'},
     'vietnam':     {'base_adjustment': +5,  'description': 'SCS sovereignty disputes (Vanguard Bank/Paracels); China Coast Guard friction; stable one-party state'},
+    'australia':   {'base_adjustment': +3,  'description': 'Stable US treaty ally; Chinese ships and close calls nearby; contest over the Pacific islands; terrorism threat "probable" (Dec 2026)'},
     'philippines': {'base_adjustment': +7,  'description': 'West Philippine Sea: China Coast Guard water cannon/ramming at Second Thomas and Scarborough; US treaty ally (MDT); Mindanao insurgency residue'},
 }
 
@@ -1035,6 +1050,24 @@ TARGET_KEYWORDS = {
             'kashmir', 'pakistan afghanistan', 'ttp attack',
             'balochistan attack', 'iran pakistan border',
             'pakistan iran', 'jaish al-adl', 'pakistan news',
+        ],
+    },
+
+    'australia': {
+        'keywords': [
+            # First 8 are the query the APIs see: one per pressure
+            'australia china', 'aukus', 'australia defence force', 'australia pacific islands',
+            'australia tariff', 'australia iron ore', 'australia nauru', 'australia terrorism',
+            # Relevance net (never queried)
+            'australian navy', 'australian warship', 'australian aircraft', 'australian defence',
+            'hmas stirling', 'pine gap', 'marine rotational force', 'darwin port', 'port of darwin',
+            'australia solomon islands', 'australia papua new guinea', 'australia vanuatu', 'australia fiji',
+            'naoero', 'nzyq', 'australia asylum', 'australia lng', 'australia rare earths',
+            'australia lithium', 'one nation', 'penny wong', 'richard marles', 'australian federal police',
+        ],
+        'reddit_keywords': [
+            'australia china', 'aukus', 'australian navy', 'pacific islands',
+            'CredibleDefense',
         ],
     },
 
@@ -1356,6 +1389,12 @@ REDDIT_SUBREDDITS = {
     # -------------------------------------------------------
     # PHILIPPINES - West Philippine Sea, MDT, Duterte rupture
     # -------------------------------------------------------
+    'australia': [
+        'geopolitics', 'CredibleDefense', 'worldnews', 'LessCredibleDefence',
+        'OSINT',
+        'australia', 'AustralianPolitics', 'Sino',
+        'AsiaPacific', 'navy',
+    ],
     'philippines': [
         'geopolitics', 'CredibleDefense', 'worldnews', 'LessCredibleDefence',
         'NCD', 'OSINT',
@@ -2074,11 +2113,13 @@ _PLACE_NAMES = {
     'taiwan': ('taiwan', 'taiwanese', 'taipei'),
     'vietnam': ('vietnam', 'vietnamese', 'hanoi'),
     'philippines': ('philippines', 'philippine', 'filipino', 'manila'),
+    'australia': ('australia', 'australian', 'australians', 'canberra', 'aukus'),
 }
 _HOME_PRESS = {
     'afghanistan': ('Tolo News', 'Khaama Press', 'Pajhwok Afghan News', 'Ariana News',
                     'ReliefWeb Afghanistan', 'Afghanistan Analysts Network'),
     'pakistan': ('Dawn', 'Geo News', 'The News International', 'Express Tribune', 'SATP Pakistan'),
+    'australia': ('RNZ Pacific',),
 }
 
 
@@ -2678,6 +2719,22 @@ def _run_threat_scan(target, days=7):
                 'South Korea Markets'))
         except Exception as e:
             print(f"South Korea RSS error: {e}")
+
+    # Dec 24 2026: one query per pressure (China and defence; islands and migration; trade and mines)
+    if target == 'australia':
+        for _q, _label in (
+                ('Australia China navy OR AUKUS OR "Pine Gap" OR defence', 'Australia News'),
+                ('Australia "Solomon Islands" OR Nauru OR Naoero OR Pacific OR "asylum seekers"', 'Australia Pacific News'),
+                ('Australia tariff OR "iron ore" OR LNG OR "rare earths"', 'Australia Trade News')):
+            try:
+                rss_articles.extend(fetch_google_news_rss(_q + ' when:7d', _label, lang='en', gl='AU'))
+            except Exception as e:
+                print(f"Australia RSS error: {e}")
+        try:
+            rss_articles.extend(fetch_direct_rss(
+                'https://www.rnz.co.nz/rss/pacific.xml', 'RNZ Pacific', weight=0.85))
+        except Exception as e:
+            print(f"RNZ Pacific RSS error: {e}")
 
     # Telegram — uses shared in-memory cache to avoid fetching 8x per refresh cycle
     telegram_articles = []
@@ -3533,6 +3590,10 @@ if PHILIPPINES_RHETORIC_AVAILABLE:
 
 if SOUTH_KOREA_RHETORIC_AVAILABLE:
     register_south_korea_rhetoric_endpoints(app)
+
+if AUSTRALIA_RHETORIC_AVAILABLE:
+    register_australia_rhetoric_endpoints(app)
+    register_asia_migration_endpoints(app)
 
 # DPRK leverage tracker -- endpoints + 12h background scanner (cross-worker locked)
 if DPRK_RHETORIC_AVAILABLE:
