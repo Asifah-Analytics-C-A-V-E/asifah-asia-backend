@@ -173,16 +173,10 @@ RED_LINES = [
 # HELPERS
 # ============================================================
 def _scan_actor_articles(actor_results, actor_keys, keywords):
-    """Scan top_articles across the given actor(s) for any keyword match."""
-    for aid in actor_keys:
-        actor_data = actor_results.get(aid, {})
-        for art in actor_data.get('top_articles', []):
-            title = (art.get('title') or '').lower()
-            desc  = (art.get('description') or '').lower()
-            text  = f"{title} {desc}"
-            if any(kw.lower() in text for kw in keywords):
-                return True
-    return False
+    """True when two or more outlets report it in their headlines as a thing that
+    happened (Dec 24 2026: one headline used to be enough, even a question)."""
+    from asia_signal_matcher import outlets_reporting
+    return len(outlets_reporting(actor_results, actor_keys, keywords)) >= 2
 
 
 def _rl(rl_id):

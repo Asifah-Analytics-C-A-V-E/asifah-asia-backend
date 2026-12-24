@@ -816,6 +816,18 @@ def _country_line(theatre, data):
     # 2026): a tracker's plain-language top_indicator outranks its bluf (the
     # bluf is a level readout; the top indicator is the sentence a reader needs).
     own = _safe_str(raw.get('top_indicator')).strip() or _safe_str(raw.get('bluf')).strip()
+    # Dec 24 2026: the headline behind the level says more to a reader than the
+    # tracker's stock sentence ("composite coercion posture").
+    ex = _safe_dict(raw.get('level_explainer'))
+    if lvl >= 2 and not _safe_str(raw.get('top_indicator')).strip():
+        outlet = _safe_str(ex.get('outlet')).strip()
+        if outlet.lower().startswith(('googlenews', 'gnews', 'gdelt', 'rss')):
+            outlet = ''
+        if ex.get('headline'):
+            own = '"%s"%s' % (_safe_str(ex['headline']).strip(), ' (%s)' % outlet if outlet else '')
+        elif " because " in _safe_str(ex.get('sentence')) and 'of the reporting' not in ex['sentence']:
+            own = ex['sentence'].split(' because ', 1)[1].strip()
+            own = own[3:] if own.startswith('of ') else own
     if not own and sigs:
         own = _safe_str(_safe_dict(sigs[0]).get('long_text')).strip()
     role = THEATRE_ROLE.get(theatre, '')
@@ -868,9 +880,8 @@ def _build_bluf_prose(posture, trackers):
               if _safe_int(levels.get(t)) >= 3]
     if cn_l >= 3 and tw_l >= 3:
         parts.append(
-            "Mutual cross-strait escalation -- China and Taiwan are both at Direct-Threat level "
-            "or higher at the same time; the US / Taiwan / Japan coordination tempo becomes the "
-            "decisive variable."
+            "China and Taiwan are both at L%d or higher at once. What to watch next is how closely "
+            "the US, Taiwan and Japan act together." % min(cn_l, tw_l)
         )
     elif len(l3plus) >= 2:
         parts.append(
@@ -1339,7 +1350,12 @@ def _start_timer():
         return
     _swr_timer['v'] = True
     def loop():
+        # Dec 24 2026: built once soon after a deploy and again when the trackers'
+        # first scans are in. Before, a summary built 25 seconds ahead of a corrected
+        # scan kept the old level on the page for two hours.
         _swr_time.sleep(90)
+        _rebuild_in_background()
+        _swr_time.sleep(9 * 60)
         while True:
             _rebuild_in_background()
             _swr_time.sleep(BLUF_TIMER_SEC)

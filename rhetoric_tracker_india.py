@@ -1151,6 +1151,14 @@ def _score_actor(actor_key, articles):
 # DASHBOARD AGGREGATORS — outbound / inbound / internal maxes
 # ============================================================================
 
+# Plain words for the outside pressures that can lift India's level.
+_STRESSOR_WORDS = {
+    'iran_hormuz_oil': 'Gulf oil at risk from Iran', 'china_pla_lac_posture': "China's military posture",
+    'china_tech_economic_coercion': "China's trade curbs", 'us_tariff_pressure': 'US tariffs',
+    'us_h1b_pressure': 'US visa limits', 'us_executive_volatility': 'shifting US policy',
+}
+
+
 def _compute_dashboard_levels(actor_results):
     """
     Compute per-dashboard max levels by walking each actor's `dashboards`
@@ -2691,14 +2699,14 @@ def run_india_rhetoric_scan():
                 _adv['level_label'] = ESCALATION_LEVELS[_peak]['label']
                 _adv['level_color'] = ESCALATION_LEVELS[_peak]['color']
                 if isinstance(_adv.get('matched_triggers'), list):
-                    _adv['matched_triggers'].insert(0, f"cooc:L{_peak}:vector")
+                    _adv['matched_triggers'].insert(0, 'border tension')
                 # Dec 24 2026: a raised level shows the headlines that raised it.
                 _why = max(('china_lac', 'pakistan_loc'), key=lambda v: vector_levels.get(v, 0))
                 _ex = cooccurrence_report.get('vectors', {}).get(_why, {}).get('examples', [])
                 if isinstance(_adv.get('top_articles'), list):
                     _adv['top_articles'][:0] = [
                         {'title': e['title'], 'url': e['url'], 'source': e['source'] or e['outlet'],
-                         'publishedAt': e['publishedAt'], 'level': e['level'], 'trigger': 'cooc:' + e['rule']}
+                         'publishedAt': e['publishedAt'], 'level': e['level'], 'trigger': str(e['rule']).replace('_', ' ')}
                         for e in _ex if e['level'] >= 2][:3]
             print(f"[India Rhetoric] cooc vectors: {vector_levels}")
         except Exception as _e:
@@ -2732,12 +2740,25 @@ def run_india_rhetoric_scan():
     # history read it. Gated here on the level + actors; the full record is
     # attached to the payload as payload['level_gate'] before caching.
     _lg_info = None
+    _lg_says = None
     try:
         import level_gate
         _lg = level_gate.apply({'theatre_level': theatre['theatre_level'], 'actors': actor_results},
                                'india', ladder=ESCALATION_LEVELS)
         theatre['theatre_level'] = _lg.get('theatre_level', theatre['theatre_level'])
         _lg_info = _lg.get('level_gate')
+        _lg_says = _lg.get('level_explainer')
+        # India's level is often lifted by pressure from outside (Iran and oil, China,
+        # the US), not by an Indian headline. Say that, instead of quoting a headline
+        # that reads lower than the level.
+        _own = max([a.get('level', 0) for r in actor_results.values()
+                    for a in (r.get('top_articles') or [])[:3]] or [0])
+        _names = [_STRESSOR_WORDS.get(s) for s in reads['india_upstream_stressors'] if _STRESSOR_WORDS.get(s)]
+        if _lg_says and theatre['theatre_level'] >= 2 and _own < theatre['theatre_level'] and _names:
+            _lg_says['headline'] = _lg_says['outlet'] = ''
+            _lg_says['sentence'] = (_lg_says['sentence'].split(" It's at L")[0] +
+                " It's at L%d because of pressure from outside: %s. India's own headlines read L%d."
+                % (theatre['theatre_level'], ', '.join(dict.fromkeys(_names[:3])), _own))
     except Exception as _lg_err:
         print(f"[India Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
 
@@ -2842,6 +2863,8 @@ def run_india_rhetoric_scan():
         'source_breakdown':  source_breakdown,
     }
 
+    if _lg_says:
+        payload['level_explainer'] = _lg_says   # Dec 24 2026: why it reads this level, in one line
     if _lg_info:
         payload['level_gate'] = _lg_info   # Dec 23 2026: gate record (raw level kept here)
 

@@ -71,7 +71,9 @@ ME_BACKEND   = os.environ.get('ME_BACKEND_URL', 'https://asifah-backend.onrender
 REDIS_KEY_LATEST  = 'rhetoric:dprk:latest'
 REDIS_KEY_HISTORY = 'rhetoric:dprk:history'
 CACHE_TTL         = 12 * 3600
-SCAN_LOCK_KEY     = 'lock:dprk:rhetoric:scan'
+# Dec 24 2026: one lock per deployed version. New code used to wait out the old
+# code's 12-hour window, because the old copy scanned just before it shut down.
+SCAN_LOCK_KEY     = 'lock:dprk:rhetoric:scan:' + (os.environ.get('RENDER_GIT_COMMIT') or 'local')[:8]
 
 # ── Interpreter ──
 try:

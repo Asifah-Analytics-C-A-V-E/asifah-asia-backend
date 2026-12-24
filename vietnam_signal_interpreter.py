@@ -203,16 +203,8 @@ def _scan_actor_articles(actor_results, actor_keys, keywords):
     """Distinct outlets (by source name) whose top_articles carry any keyword.
     v1.1.0: returns the outlet SET, not a bool, so callers can apply the
     two-outlet corroboration rule."""
-    outlets = set()
-    for aid in actor_keys:
-        actor_data = actor_results.get(aid, {})
-        for art in actor_data.get('top_articles', []):
-            title = (art.get('title') or '').lower()
-            desc  = (art.get('description') or '').lower()
-            text  = f"{title} {desc}"
-            if any(kw.lower() in text for kw in keywords):
-                outlets.add(art.get('source') or art.get('url') or title[:40])
-    return outlets
+    from asia_signal_matcher import outlets_reporting
+    return outlets_reporting(actor_results, actor_keys, keywords)
 
 
 def _rl(rl_id):

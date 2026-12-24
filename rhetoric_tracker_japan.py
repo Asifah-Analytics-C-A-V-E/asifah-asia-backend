@@ -1312,12 +1312,19 @@ def scan_japan_rhetoric(force=False, days=7):
     # it. Gated here on the level + actor levels; the full record is attached
     # to the payload as payload['level_gate'] before caching.
     _lg_info = None
+    _lg_says = None
     try:
         import level_gate
-        _lg = level_gate.apply({'overall_level': overall_level, 'actor_levels': actor_levels},
+        # The headlines behind the strongest reading, so the level line can quote one.
+        _why = sorted((e for r in ((cooccurrence_report or {}).get('actors') or {}).values()
+                       for e in r.get('examples') or []), key=lambda e: -(e.get('level') or 0))
+        _lg = level_gate.apply({'overall_level': overall_level, 'actor_levels': actor_levels,
+                                'top_headlines': [{'title': e.get('title'), 'outlet': e.get('outlet'),
+                                                   'url': e.get('url')} for e in _why[:3]]},
                                'japan')
         overall_level = _lg.get('overall_level', overall_level)
         _lg_info = _lg.get('level_gate')
+        _lg_says = _lg.get('level_explainer')
     except Exception as _lg_err:
         print(f"[Japan Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
 
@@ -1441,6 +1448,8 @@ def scan_japan_rhetoric(force=False, days=7):
         print(f"[Japan Rhetoric] build_top_signals error: {str(e)[:200]}")
         top_signals = []
     payload['top_signals'] = top_signals
+    if _lg_says:
+        payload['level_explainer'] = _lg_says   # Dec 24 2026: why it reads this level, in one line
     if _lg_info:
         payload['level_gate'] = _lg_info   # Dec 23 2026: gate record (raw level kept here)
 

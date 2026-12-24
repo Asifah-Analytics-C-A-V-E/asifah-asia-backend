@@ -1657,6 +1657,7 @@ def run_vietnam_rhetoric_scan():
     # read it. Gated here on the level + actors; the full record is attached
     # to the result as result['level_gate'] before caching.
     _lg_info = None
+    _lg_says = None
     try:
         import level_gate
         _lg = level_gate.apply({'overall_level': overall_level, 'actors': actor_results},
@@ -1664,6 +1665,7 @@ def run_vietnam_rhetoric_scan():
         overall_level = _lg.get('overall_level', overall_level)
         overall_label = ESCALATION_LEVELS[overall_level]['label']
         _lg_info = _lg.get('level_gate')
+        _lg_says = _lg.get('level_explainer')
     except Exception as _lg_err:
         print(f"[Vietnam Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
 
@@ -1752,6 +1754,8 @@ def run_vietnam_rhetoric_scan():
             print(f"[Vietnam Rhetoric] build_top_signals error: {e}")
             top_signals = []
     result['top_signals'] = top_signals
+    if _lg_says:
+        result['level_explainer'] = _lg_says   # Dec 24 2026: why it reads this level, in one line
     if _lg_info:
         result['level_gate'] = _lg_info   # Dec 23 2026: gate record (raw level kept here)
 
