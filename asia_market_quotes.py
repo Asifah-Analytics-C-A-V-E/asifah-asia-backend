@@ -1,7 +1,18 @@
 """
 asia_market_quotes.py
 Asifah Analytics — Asia backend market quotes
-v1.1.0 — November 2, 2026   (v1.0.0 July 26, 2026)
+v1.2.0 — December 24, 2026   (v1.1.0 November 2, 2026; v1.0.0 July 26, 2026)
+
+v1.2.0 (Dec 24 2026):
+  * South Korea (KOSPI, won, Samsung Electronics, SK hynix, HD Korea Shipbuilding)
+    with `linkage`: how the KOSPI has moved next to Taiwan, Japan, Hong Kong and
+    the previous night's Wall Street session over the last 60 trading days. It
+    describes movement, never cause, and says so.
+  * FIX: the one-day change on every card was really the one-month change.
+    Yahoo's chartPreviousClose is the close before the CHART starts, not
+    yesterday's. Seen live Dec 24: Nikkei +3.36% "today" against a true +0.70%.
+    The change is now worked out from the daily closes, and each quote carries
+    the date of the session it describes (`as_of`).
 
 v1.1.0 (Nov 2 2026):
   * Multi-country. COUNTRIES registry: japan (unchanged) + philippines
@@ -65,7 +76,7 @@ without forking this file.
 
 CACHE: asia:market:<country>  (6h TTL — quotes move, but not per page load)
 ENDPOINTS:
-  GET /api/asia/market/<country>              japan | philippines
+  GET /api/asia/market/<country>              japan | philippines | south_korea
   GET /api/asia/market/<country>?force=true   refetch from Yahoo (free, no key)
   GET /debug/asia-market
 
@@ -78,7 +89,7 @@ import requests
 from datetime import datetime, timezone, timedelta
 from flask import jsonify, request
 
-__version__ = '1.1.0'
+__version__ = '1.2.0'
 
 UPSTASH_REDIS_URL = (os.environ.get('UPSTASH_REDIS_URL')
                      or os.environ.get('UPSTASH_REDIS_REST_URL'))
@@ -145,6 +156,25 @@ def _redis_set(key, value, ttl=CACHE_TTL):
 # ============================================================
 # YAHOO FETCH  (query1 -> query2 failover, same as us_stability.py)
 # ============================================================
+def _prev_close(meta, points):
+    """(previous session's close, date of the session the price belongs to).
+
+    The last daily bar may or may not be the live session: Yahoo can hand back
+    today's price with today's bar still empty. Compare dates, then pick."""
+    if not points:
+        return None, None
+    day = points[-1]['time']
+    try:
+        off = int(meta.get('gmtoffset') or 0)
+        ts = meta.get('regularMarketTime')
+        if ts:
+            day = datetime.fromtimestamp(int(ts) + off, tz=timezone.utc).date().isoformat()
+    except Exception:
+        pass
+    before = [p for p in points if p['time'] < day]
+    return (before[-1]['value'] if before else None), day
+
+
 def _fetch_quote(symbol):
     """One instrument, 1-month daily. Returns None on failure -- never a zero.
 
@@ -169,14 +199,17 @@ def _fetch_quote(symbol):
             quotes = ((res.get('indicators') or {}).get('quote') or [{}])[0]
             raw_close = quotes.get('close') or []
             stamps = res.get('timestamp') or []
-            points = [{'time': datetime.fromtimestamp(ts, tz=timezone.utc).date().isoformat(),
+            _off = int(meta.get('gmtoffset') or 0)      # the exchange's own calendar day
+            points = [{'time': datetime.fromtimestamp(ts + _off, tz=timezone.utc).date().isoformat(),
                        'value': round(float(c), 4)}
                       for ts, c in zip(stamps, raw_close) if isinstance(c, (int, float))]
             closes = [c for c in raw_close if isinstance(c, (int, float))]
             if not closes:
                 continue
             last = meta.get('regularMarketPrice') or closes[-1]
-            prev = meta.get('chartPreviousClose') or (closes[-2] if len(closes) > 1 else last)
+            prev, as_of = _prev_close(meta, points)
+            if prev is None:
+                prev = closes[-2] if len(closes) > 1 else last
             first = closes[0]
             return {
                 'price': round(float(last), 4),
@@ -186,6 +219,7 @@ def _fetch_quote(symbol):
                 'spark': [round(float(c), 4) for c in closes[-21:]],
                 'spark_points': points[-21:],
                 'point_count': len(closes),
+                'as_of': as_of,
                 'source': f'Yahoo/{host}',
             }
         except Exception as e:
@@ -274,6 +308,42 @@ PH_INSTRUMENTS = [
     },
 ]
 
+KR_INSTRUMENTS = [
+    {
+        'key': 'kospi', 'name': 'KOSPI', 'symbol': '^KS11', 'tile': 'KOSPI',
+        'icon': '\U0001F4C8', 'unit': 'KRW', 'decimals': 0, 'polarity': 'standard',
+        'band': 1.0, 'session': 'krx',
+        'note': ('Korea Exchange main index. Samsung Electronics and SK hynix were 44.6% of its value on 11 December 2026, '
+                 'so it moves with memory chips.'),
+    },
+    {
+        'key': 'won', 'name': 'USD / KRW', 'symbol': 'KRW=X', 'tile': 'USD_KRW',
+        'icon': '\U0001F4B1', 'unit': 'KRW per USD', 'decimals': 1, 'polarity': 'inverted',
+        'band': 0.5, 'session': 'fx',
+        'note': ('A RISING number means a WEAKER won. Foreign investors selling Korean shares usually sell the won too, so the '
+                 'two are read together.'),
+    },
+    {
+        'key': 'samsung', 'name': 'Samsung Electronics', 'symbol': '005930.KS', 'tile': 'SAMSUNG',
+        'icon': '\U0001F4BE', 'unit': 'KRW', 'decimals': 0, 'polarity': 'standard',
+        'band': 1.5, 'session': 'krx',
+        'note': 'Largest maker of DRAM memory: 38% of world sales in the third quarter of 2026 (Counterpoint).',
+    },
+    {
+        'key': 'hynix', 'name': 'SK hynix', 'symbol': '000660.KS', 'tile': 'SK_HYNIX',
+        'icon': '\U0001F9E0', 'unit': 'KRW', 'decimals': 0, 'polarity': 'standard',
+        'band': 1.5, 'session': 'krx',
+        'note': ('Second in DRAM (29%, third quarter of 2026, Counterpoint) and first in the stacked memory that AI chips need.'),
+    },
+    {
+        'key': 'shipyards', 'name': 'HD Korea Shipbuilding', 'symbol': '009540.KS', 'tile': 'SHIPYARDS',
+        'icon': '\U0001F6A2', 'unit': 'KRW', 'decimals': 0, 'polarity': 'standard',
+        'band': 1.5, 'session': 'krx',
+        'note': ('Stands in for the shipyards. Korean yards won 57.9% of large LNG carrier orders in January to October 2026 '
+                 '(Clarksons).'),
+    },
+]
+
 # Japan keeps its v1.0 instruments and keys; tile ids/polarity added for the pulse.
 for _inst in INSTRUMENTS:
     _inst.setdefault('tile', {'nikkei': 'NIKKEI', 'yen': 'USD_JPY'}.get(_inst['key'], _inst['key'].upper()))
@@ -296,6 +366,13 @@ COUNTRIES = {
                         'server-side. USD/PHP rising = peso weakening. PSE session times are '
                         'approximate and do not account for Philippine holidays.'),
     },
+    'south_korea': {
+        'instruments': KR_INSTRUMENTS, 'cache_key': 'asia:market:south_korea', 'code': 'KR',
+        'card_label': 'South Korea Financial Pulse',
+        'source_note': ('Source: Yahoo Finance (^KS11, KRW=X, 005930.KS, 000660.KS, 009540.KS), 1-month daily, fetched '
+                        'server-side. USD/KRW rising = won weakening. Each tile shows the date of its last session. Korea '
+                        'Exchange holidays are not counted. Market data is context, not a stability score.'),
+    },
 }
 
 
@@ -307,6 +384,9 @@ def _session_status(session, now=None):
     if session == 'tse':        # Tokyo 09:00-11:30, 12:30-15:30 JST (UTC+9)
         local, windows = now.astimezone(timezone(timedelta(hours=9))), [(540, 690), (750, 930)]
         pre, post = (480, 540), (930, 1080)
+    elif session == 'krx':      # Seoul 09:00-15:30 KST (UTC+9), no lunch break
+        local, windows = now.astimezone(timezone(timedelta(hours=9))), [(540, 930)]
+        pre, post = (510, 540), (930, 1080)
     elif session == 'pse':      # Manila ~09:30-12:00, 13:00-15:00 PHT (UTC+8), approximate
         local, windows = now.astimezone(timezone(timedelta(hours=8))), [(570, 720), (780, 900)]
         pre, post = (540, 570), (900, 1020)
@@ -319,7 +399,7 @@ def _session_status(session, now=None):
         return 'open'
     if pre[0] <= m < pre[1]:
         return 'pre-market'
-    if windows[0][1] < m < windows[1][0] or post[0] < m <= post[1]:
+    if (len(windows) > 1 and windows[0][1] < m < windows[1][0]) or post[0] < m <= post[1]:
         return 'after-hours'
     return 'closed'
 
@@ -379,6 +459,7 @@ def build_financial_pulse(country, instruments_out, now=None):
             'source':         'Yahoo Finance',
             'market_status':  status,
             'timestamp':      q.get('fetched_at'),
+            'as_of':          q.get('as_of'),
             'sparkline':      q.get('spark_points') or [],
         }
     return {
@@ -403,6 +484,138 @@ def _refresh_status(payload, country):
         st.append(t['market_status'])
     fp['market_status'] = _aggregate_status(st)
     return payload
+
+
+# ============================================================
+# LINKAGE (v1.2.0) -- how Seoul has moved next to its neighbours
+# ============================================================
+LINK_PEERS = [
+    # key, name, symbol, same_day: Asian markets trade in the same hours, so the
+    # same calendar day is compared. Wall Street closes after Seoul, so it is the
+    # PREVIOUS US session that Seoul can have reacted to.
+    ('taiex', 'Taiwan (TAIEX)', '^TWII', True),
+    ('nikkei', 'Japan (Nikkei 225)', '^N225', True),
+    ('hsi', 'Hong Kong (Hang Seng)', '^HSI', True),
+    ('spx', 'Wall Street the night before (S&P 500)', '^GSPC', False),
+]
+LINK_WINDOW = 60          # trading days
+LINK_BIG_MOVE = 2.0       # percent: a "big day" in Seoul
+LINK_MIN_DAYS = 30
+
+
+def _daily_returns(symbol):
+    """{date: % change from the previous close}, about six months. {} on failure."""
+    from urllib.parse import quote as urlquote
+    sym = urlquote(symbol, safe='')
+    for host in ('query1', 'query2'):
+        try:
+            r = requests.get(f"https://{host}.finance.yahoo.com/v8/finance/chart/{sym}",
+                             params={'range': '6mo', 'interval': '1d'},
+                             headers={'User-Agent': BROWSER_UA}, timeout=TIMEOUT)
+            if r.status_code != 200:
+                continue
+            res = ((r.json().get('chart') or {}).get('result') or [None])[0] or {}
+            off = int((res.get('meta') or {}).get('gmtoffset') or 0)
+            closes = ((res.get('indicators') or {}).get('quote') or [{}])[0].get('close') or []
+            rows = [(datetime.fromtimestamp(ts + off, tz=timezone.utc).date().isoformat(), float(c))
+                    for ts, c in zip(res.get('timestamp') or [], closes) if isinstance(c, (int, float)) and c]
+            if len(rows) > LINK_MIN_DAYS:
+                return {d: (c / p - 1) * 100 for (_, p), (d, c) in zip(rows, rows[1:])}
+        except Exception as e:
+            print(f"[Asia Market] linkage {symbol} via {host}: {str(e)[:90]}")
+    return {}
+
+
+def _corr(xs, ys):
+    n = len(xs)
+    mx, my = sum(xs) / n, sum(ys) / n
+    sx = sum((x - mx) ** 2 for x in xs) ** 0.5
+    sy = sum((y - my) ** 2 for y in ys) ** 0.5
+    if not sx or not sy:
+        return None
+    return sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / (sx * sy)
+
+
+def _link_word(c):
+    c = abs(c)
+    return 'very closely' if c >= 0.75 else 'closely' if c >= 0.5 else 'loosely' if c >= 0.25 else 'hardly at all'
+
+
+def compute_linkage(seoul, peers):
+    """Pure: seoul = {date: return}, peers = {key: {date: return}}. None when thin."""
+    days = sorted(seoul)[-LINK_WINDOW:]
+    if len(days) < LINK_MIN_DAYS:
+        return None
+    rows = []
+    for key, name, _sym, same_day in LINK_PEERS:
+        p = peers.get(key) or {}
+        pairs = []
+        if same_day:
+            pairs = [(d, seoul[d], p[d]) for d in days if d in p]
+        else:
+            pdays = sorted(p)
+            for d in days:
+                before = [x for x in pdays if x < d]
+                if before:
+                    pairs.append((d, seoul[d], p[before[-1]]))
+        if len(pairs) < LINK_MIN_DAYS:
+            continue
+        c = _corr([x for _, x, _ in pairs], [y for _, _, y in pairs])
+        if c is None:
+            continue
+        falls = [(x, y) for _, x, y in pairs if x <= -LINK_BIG_MOVE]
+        rows.append({
+            'key': key, 'name': name, 'same_day': same_day, 'days': len(pairs), 'correlation': round(c, 2), 'word': _link_word(c),
+            'big_falls': len(falls), 'fell_too': sum(1 for _, y in falls if y < 0),
+            'avg_on_big_falls': round(sum(y for _, y in falls) / len(falls), 2) if falls else None,
+        })
+    if not rows:
+        return None
+    last = days[-1]
+    asia = [r for r in rows if r['same_day']]
+    top = max(asia, key=lambda r: r['correlation']) if asia else None
+    spx = next((r for r in rows if r['key'] == 'spx'), None)
+    plain = ''
+    if top:
+        plain = (f"Over the last {top['days']} shared trading days, Seoul has moved most closely with {top['name']}: "
+                 f"the two moved together {top['word']} (correlation {top['correlation']}, where 1 is lockstep and 0 is no link).")
+        if top['big_falls']:
+            plain += (f" On the {top['big_falls']} days the KOSPI fell {LINK_BIG_MOVE:.0f}% or more, {top['name']} fell too on "
+                      f"{top['fell_too']} of them.")
+    if spx:
+        plain += (f" Seoul has followed the night before on Wall Street {spx['word']} (correlation {spx['correlation']})"
+                  + (', so a shared US shock explains part of this.' if spx['correlation'] >= 0.25 else '.'))
+    return {
+        'window_days': len(days), 'from': days[0], 'to': last, 'seoul_last_pct': round(seoul[last], 2), 'rows': rows, 'plain': plain,
+        'caveat': ('This shows markets moving together. It does not show that Seoul moved the others: one shock, often a US '
+                   'chip or interest-rate story, can hit all of them at once. Where we say Seoul spreads a shock, that is our reading.'),
+        'source': 'Yahoo Finance daily closes; Asifah calculation',
+    }
+
+
+def _linkage():
+    seoul = _daily_returns('^KS11')
+    if not seoul:
+        return None
+    return compute_linkage(seoul, {k: _daily_returns(sym) for k, _n, sym, _s in LINK_PEERS})
+
+
+def _korea_read(out):
+    """One plain sentence on the KOSPI and the won together (30-day change)."""
+    k, w = out.get('kospi'), out.get('won')
+    if not (k and w):
+        return {'state': 'incomplete', 'text': 'This read needs both the KOSPI and the won, and one is missing right now.'}
+    a, b = k['change_pct_30d'], w['change_pct_30d']      # b > 0 = weaker won
+    head = f"Over the past month the KOSPI is {'up' if a >= 0 else 'down'} {abs(a):.1f}% and the won is {'weaker' if b >= 0 else 'stronger'} by {abs(b):.1f}% against the dollar. "
+    if a <= -3 and b >= 1:
+        return {'state': 'money_leaving', 'text': head + 'Shares and currency falling together is the pattern of foreign money leaving.'}
+    if a >= 3 and b <= -1:
+        return {'state': 'money_arriving', 'text': head + 'Shares and currency rising together is the pattern of foreign money arriving.'}
+    if a >= 3 and b >= 1:
+        return {'state': 'exporter_lift', 'text': head + 'A weaker won lifts exporters, so part of the share gain may be currency.'}
+    if a <= -3 and b <= -1:
+        return {'state': 'share_specific', 'text': head + 'Shares fell while the currency held up, which points at the companies rather than the country.'}
+    return {'state': 'no_clear_pattern', 'text': head + 'Neither move is large enough to call a pattern.'}
 
 
 # ============================================================
@@ -445,6 +658,13 @@ def build_country_market(country, force=False):
                             'the Nikkei through exporter earnings, so the index alone cannot separate '
                             'genuine strength from currency effect -- the divergence between them is '
                             'the actual signal.')
+    if country == 'south_korea':
+        payload['read'] = _korea_read(out)
+        try:
+            payload['linkage'] = _linkage()
+        except Exception as e:
+            print(f"[Asia Market] linkage skipped: {str(e)[:120]}")
+            payload['linkage'] = None
     if live:
         _redis_set(cfg['cache_key'], payload)
     else:

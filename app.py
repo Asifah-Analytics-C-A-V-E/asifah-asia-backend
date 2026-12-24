@@ -203,6 +203,17 @@ except Exception as e:
     print(f"[Asia Backend] ⚠️ Philippines rhetoric tracker not available — {type(e).__name__}: {e}")
     traceback.print_exc()
 
+# South Korea (Dec 24 2026 -- asia_rhetoric_engine, config-driven like Finland on Europe)
+try:
+    from rhetoric_tracker_south_korea import register_south_korea_rhetoric_endpoints
+    SOUTH_KOREA_RHETORIC_AVAILABLE = True
+    print("[Asia Backend] ✅ South Korea rhetoric tracker loaded")
+except Exception as e:
+    import traceback
+    SOUTH_KOREA_RHETORIC_AVAILABLE = False
+    print(f"[Asia Backend] ⚠️ South Korea rhetoric tracker not available — {type(e).__name__}: {e}")
+    traceback.print_exc()
+
 # DPRK Leverage Tracker (v1.0 -- Jul 13, 2026)
 # Instrument: LEVERAGE INTEGRITY, and the read is INVERTED -- the DPRK escalates
 # when its leverage DECAYS, not when it peaks. A test is a RELEVANCE signal.
@@ -455,6 +466,11 @@ def _redis_request(method, path, **kwargs):
 def _get_rhetoric_level(target):
     """Read rhetoric tracker level from Redis crosstheater fingerprint."""
     try:
+        if target == 'south_korea':       # Dec 24 2026: engine tracker, read from its own saved result
+            result = _redis_request('GET', '/get/rhetoric:south_korea:latest')
+            if result and result.get('result'):
+                return int(json.loads(result['result']).get('theatre_level') or 0)
+            return 0
         key = 'rhetoric:crosstheater:fingerprints'
         result = _redis_request('GET', f'/get/{key}')
         if result and result.get('result'):
@@ -787,7 +803,7 @@ TARGET_BASELINES = {
     'north_korea': {'base_adjustment': +25, 'description': 'Nuclear state; active provocations; no US embassy; chronic missile tests'},
     'pakistan':    {'base_adjustment': +18, 'description': 'Nuclear state; TTP insurgency; Iran border strikes; Afghan "open war"'},
     'taiwan':      {'base_adjustment': +10, 'description': 'Active PLA exercises; strait tensions'},
-    'south_korea': {'base_adjustment': +8,  'description': 'DPRK artillery/nuclear range; DMZ; Level 1 but active threat'},
+    'south_korea': {'base_adjustment': +8,  'description': 'In range of North Korean artillery and missiles; border the North now calls national; US troop presence tied to trade (Dec 2026)'},
     'china':       {'base_adjustment': +8,  'description': 'Regional power competition; SCS disputes'},
     'india':       {'base_adjustment': +6,  'description': 'Kashmir LoC; China LAC tensions'},
     'japan':       {'base_adjustment': +4,  'description': 'NK missile overflights; China ADIZ pressure; Level 1'},
@@ -1019,14 +1035,17 @@ TARGET_KEYWORDS = {
 
     'south_korea': {
         'keywords': [
-            'south korea military', 'rok military', 'roka',
-            'south korea north korea', 'inter-korean',
-            'korea us military', 'us forces korea', 'usfk',
-            'south korea missile', 'south korea nuclear',
-            'dmz incident', 'korean demilitarized zone',
-            'south korea japan defense', 'quad south korea',
-            'south korea ukraine', 'rok arms export',
-            'korea defense budget', 'korea rearmament',
+            # First 8 are the query the APIs see (Dec 24 2026: one per pressure,
+            # not eight ways of saying "military").
+            'south korea military', 'south korea north korea', 'us forces korea',
+            'south korea tariff', 'south korea china', 'south korea stocks',
+            'south korea missile', 'south korea japan',
+            # Relevance net (never queried)
+            'rok military', 'roka', 'inter-korean', 'usfk', 'camp humphreys',
+            'opcon', 'south korea nuclear', 'dmz incident',
+            'korean demilitarized zone', 'military demarcation line',
+            'northern limit line', 'yellow sea structure', 'kadiz',
+            'rok arms export', 'korea defense budget',
         ],
         'reddit_keywords': [
             'south korea military', 'korea', 'korean peninsula',
@@ -2648,6 +2667,10 @@ def _run_threat_scan(target, days=7):
             rss_articles.extend(fetch_google_news_rss(
                 'South Korea military OR Korea DPRK OR inter-Korean',
                 'South Korea News'))
+            # Dec 24 2026: markets and trade, the page's main thread
+            rss_articles.extend(fetch_google_news_rss(
+                'KOSPI OR "South Korea" tariff OR "SK hynix" when:7d',
+                'South Korea Markets'))
         except Exception as e:
             print(f"South Korea RSS error: {e}")
 
@@ -3502,6 +3525,9 @@ if VIETNAM_RHETORIC_AVAILABLE:
 
 if PHILIPPINES_RHETORIC_AVAILABLE:
     register_philippines_rhetoric_endpoints(app)
+
+if SOUTH_KOREA_RHETORIC_AVAILABLE:
+    register_south_korea_rhetoric_endpoints(app)
 
 # DPRK leverage tracker -- endpoints + 12h background scanner (cross-worker locked)
 if DPRK_RHETORIC_AVAILABLE:

@@ -45,7 +45,7 @@ HOW A CELL IS READ
 
   No tracker -> 'unread'. Tracker read but the actor/vector absent -> 'not
   sensed'. Neither is ever L0. No tracker yet for South Korea -- named in the
-  payload, not hidden. (v1.1: China -> India now reads the India tracker's
+  payload, not hidden (gap closed in v1.2). (v1.1: China -> India now reads the India tracker's
   china_lac VECTOR, so Pakistan voices no longer blend into the LAC row.)
 
 ENDPOINTS
@@ -53,7 +53,7 @@ ENDPOINTS
   /api/asia/actor-matrix?actor=taiwan     pairs touching one card
   /api/asia/actor-matrix/debug            per tracker: actors, vectors, which pairs read them
 
-Cost: Redis reads only (9 trackers), cached 15 min. No external fetch, ever.
+Cost: Redis reads only (10 trackers), cached 15 min. No external fetch, ever.
 """
 
 import os
@@ -63,7 +63,7 @@ from datetime import datetime, timezone
 
 import requests
 
-MATRIX_VERSION = '1.1.0'   # Nov 2 2026 (pm): Philippines + China->India (LAC) rows
+MATRIX_VERSION = '1.2.0'   # Dec 24 2026: South Korea rows (new tracker) | v1.1.0 Nov 2 2026 (pm): Philippines + China->India (LAC) rows
 CACHE_KEY = 'actor_matrix:asia:latest'
 PREV_KEY = 'actor_matrix:asia:previous_levels'
 CACHE_SEC = 15 * 60
@@ -86,6 +86,7 @@ DEFAULT_TRACKER_KEYS = {
     'india': 'rhetoric:india:latest', 'vietnam': 'rhetoric:vietnam:latest',
     'afghanistan': 'rhetoric:afghanistan:latest', 'dprk': 'rhetoric:dprk:latest',
     'philippines': 'rhetoric:philippines:latest',
+    'south_korea': 'rhetoric:south_korea:latest',
 }
 # Trackers whose ACTOR levels are article counts unless a tripwire fired.
 VOLUME_ACTOR_TRACKERS = {'japan', 'dprk', 'afghanistan'}
@@ -163,6 +164,17 @@ PAIRS = [
        note='The Asia-to-Middle-East bridge: what Beijing supplies Tehran.'),
 
     # ---------------- DYADS & OTHER PRESSURE ----------------
+    _P('dprk>south_korea', 'pressure', 'North Korea (missiles, border)', KP, 'South Korea', KR, ['north_korea', 'south_korea'],
+       [('vector', 'south_korea', 'dprk'), ('vector', 'south_korea', 'border')], 'south_korea',
+       note='Read from Seoul\'s side: tests, the DMZ and the sea line. A missile test alone tops out at L2.'),
+    _P('china>south_korea', 'pressure', 'China (trade, Yellow Sea, air zone)', CN, 'South Korea', KR, ['china', 'south_korea'],
+       [('vector', 'south_korea', 'china')], 'south_korea',
+       note='China is also South Korea\'s biggest export market, so this row can be busy with trade news.'),
+    _P('us>south_korea', 'patron', 'United States (treaty ally)', US, 'South Korea (troops · tariffs)', KR, ['south_korea'],
+       [('vector', 'south_korea', 'alliance'), ('vector', 'south_korea', 'trade')], 'south_korea',
+       note='A guarantor that is also pressing: in December 2026 President Trump tied US troops to the trade gap.'),
+    _P('south_korea<>japan', 'dyad', 'South Korea', KR, 'Japan', JP, ['south_korea', 'japan'],
+       [('vector', 'south_korea', 'japan')], 'south_korea', note='Security partners who still argue over Dokdo and the war.'),
     _P('dprk>rok_japan', 'pressure', 'North Korea', KP, 'South Korea & Japan', KR, ['north_korea', 'south_korea', 'japan'],
        [('pct', 'dprk', None), ('actor', 'japan', 'dprk_threat')], 'dprk',
        note='DPRK reads INVERTED: Pyongyang escalates when its leverage decays, so a quiet tracker is not a calm one.'),
@@ -177,9 +189,7 @@ PAIRS = [
        [('actor', 'afghanistan', 'iskp')], 'afghanistan'),
 ]
 
-COVERAGE_GAPS = [
-    'No tracker yet: South Korea (DPRK pressure on Seoul is read only through the DPRK tracker).',
-]
+COVERAGE_GAPS = []
 
 CARD_ALIASES = {'dprk': 'north_korea', 'northkorea': 'north_korea', 'southkorea': 'south_korea'}
 

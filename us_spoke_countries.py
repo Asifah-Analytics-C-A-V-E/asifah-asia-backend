@@ -9,7 +9,15 @@ tracker has already fetched.
 `why` is shown to the reader under the headline. Facts checked 24 December
 2026; a line that names a date should be read again when it ages.
 """
+import re
+
 import us_spokes
+
+# Korean papers write "Korea" and "S. Korea" where others write "South Korea".
+# Same dictionary, read on this backend only; "North Korea", the peninsula and
+# the Korean War stay out.
+us_spokes._RX['south_korea'] = re.compile(
+    us_spokes.WORDS['south_korea'] + r"|\bs\. ?korean?s?\b|(?<!north )(?<!n\. )(?<!n\.)\bkorean?s?\b(?!\s+(?:peninsula|war)\b)", re.I)
 
 COUNTRIES = {
     'taiwan': {
@@ -41,6 +49,11 @@ COUNTRIES = {
         'node_class': 'mediation',
         'why': ('Pakistan helped broker the US-Iran agreement in June 2026, which put Islamabad back in favor in '
                 'Washington. That worries India and tests Pakistan\u2019s reliance on China.'),
+    },
+    'south_korea': {
+        'node_class': 'guarantor_ally',
+        'why': ('About 28,500 US troops defend South Korea. In December 2026 President Trump said he could pull them over trade, '
+                'so allies from Tokyo to Warsaw are watching what protection costs.'),
     },
     'afghanistan': {
         'node_class': 'unrecognised_government',
