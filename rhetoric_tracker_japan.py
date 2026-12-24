@@ -1319,6 +1319,7 @@ def scan_japan_rhetoric(force=False, days=7):
         _why = sorted((e for r in ((cooccurrence_report or {}).get('actors') or {}).values()
                        for e in r.get('examples') or []), key=lambda e: -(e.get('level') or 0))
         _lg = level_gate.apply({'overall_level': overall_level, 'actor_levels': actor_levels,
+                                'total_articles': len(deduped),   # so a failed scan shows (scan_health.py)
                                 'top_headlines': [{'title': e.get('title'), 'outlet': e.get('outlet'),
                                                    'url': e.get('url')} for e in _why[:3]]},
                                'japan')
