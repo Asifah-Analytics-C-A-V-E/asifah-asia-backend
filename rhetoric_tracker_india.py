@@ -473,9 +473,12 @@ RSS_FEEDS = [
      'source': 'Times of India', 'weight': 0.75, 'language': 'en'},
     # Dec 21 2026: The Wire sends a web page instead of a feed, and The Print
     # refuses the server (403), so both go through Google News lanes.
-    {'url': 'https://news.google.com/rss/search?q=site:thewire.in+when:7d&hl=en-IN&gl=IN&ceid=IN:en',
+    # Dec 24 2026: the two lanes ask for border and neighbor news of the whole week.
+    # The other feeds list only their newest 20 stories, so the Dec 17 shooting on the
+    # Punjab border and the diplomats summoned on Dec 20 had already dropped off.
+    {'url': 'https://news.google.com/rss/search?q=site:thewire.in+(Pakistan+OR+China+OR+border+OR+BSF+OR+Kashmir)+when:7d&hl=en-IN&gl=IN&ceid=IN:en',
      'source': 'The Wire', 'weight': 0.85, 'language': 'en'},
-    {'url': 'https://news.google.com/rss/search?q=site:theprint.in+when:7d&hl=en-IN&gl=IN&ceid=IN:en',
+    {'url': 'https://news.google.com/rss/search?q=site:theprint.in+(Pakistan+OR+China+OR+border+OR+BSF+OR+Kashmir)+when:7d&hl=en-IN&gl=IN&ceid=IN:en',
      'source': 'The Print', 'weight': 0.85, 'language': 'en'},
     # Dec 21 2026: Scroll's own feed through Feedburner (scroll.in/feed.xml is 403)
     {'url': 'https://feeds.feedburner.com/ScrollinArticles.rss',
@@ -1150,14 +1153,6 @@ def _score_actor(actor_key, articles):
 # ============================================================================
 # DASHBOARD AGGREGATORS — outbound / inbound / internal maxes
 # ============================================================================
-
-# Plain words for the outside pressures that can lift India's level.
-_STRESSOR_WORDS = {
-    'iran_hormuz_oil': 'Gulf oil at risk from Iran', 'china_pla_lac_posture': "China's military posture",
-    'china_tech_economic_coercion': "China's trade curbs", 'us_tariff_pressure': 'US tariffs',
-    'us_h1b_pressure': 'US visa limits', 'us_executive_volatility': 'shifting US policy',
-}
-
 
 def _compute_dashboard_levels(actor_results):
     """
@@ -1894,31 +1889,6 @@ def _read_upstream_fingerprints():
     }
 
 
-def _apply_amplifier_deltas(actor_results, deltas):
-    """
-    Apply per-actor level boosts from the cross-theater read step.
-    Only boosts actors already firing at L1+ (no boosting silence).
-    Caps boosted level at 5. Mutates the input dict.
-    """
-    if not deltas:
-        return actor_results
-    for actor_key, delta in deltas.items():
-        if actor_key not in actor_results:
-            continue
-        cur = actor_results[actor_key].get('level', 0)
-        if cur >= 1:
-            new_level = min(5, cur + int(delta))
-            if new_level > 2:   # Dec 23 2026 level rule: a borrowed read can lift a level to L2 at most.
-                new_level = max(cur, 2)
-            if new_level != cur:
-                actor_results[actor_key]['level']         = new_level
-                actor_results[actor_key]['level_label']   = ESCALATION_LEVELS[new_level]['label']
-                actor_results[actor_key]['level_color']   = ESCALATION_LEVELS[new_level]['color']
-                actor_results[actor_key]['amplified_by']  = delta
-                actor_results[actor_key]['original_level'] = cur
-    return actor_results
-
-
 # ============================================================================
 # CROSS-THEATER WRITE (PATCH 6) — India fingerprint, dual-key persistence
 # ============================================================================
@@ -2096,8 +2066,8 @@ def _build_india_signal_text(theatre_level, theatre_label, theatre_score,
     if l5_gate.get('any'):
         long += f'At the top level because: {l5_gate["reason"]}. '
     long += (
-        "Much of India's reading is pressure that starts elsewhere: Iran, China, "
-        "Pakistan and the US."
+        "Pressure that starts elsewhere (Iran, China, Pakistan, the US) is background. "
+        "It does not set India's level."
     )
 
     return short[:120], long
@@ -2643,7 +2613,7 @@ def run_india_rhetoric_scan():
       1. Article fetching (all 5+ sources)
       2. Cross-theater upstream READ + amplifier deltas (Patch 5)
       3. Score 7 actors (Patch 4)
-      4. Apply amplifier deltas to actor results (Patch 5)
+      4. (Dec 24 2026) neighbors' levels stay context; nothing is lifted by them
       5. Compute dashboard levels + theatre score (Patch 4)
       6. Build own_signals + bidirectional_flags (Patch 4)
       7. CALL absorption proxy (Patch 7) — Butterfly fires here
@@ -2712,8 +2682,8 @@ def run_india_rhetoric_scan():
         except Exception as _e:
             print(f"[India Rhetoric] cooc error: {str(_e)[:80]}")
 
-    # ── Step 4: Apply amplifier deltas
-    _apply_amplifier_deltas(actor_results, reads['amplifier_actor_deltas'])
+    # ── Step 4 (Dec 24 2026, SCORING_NOTES.md): Iran's, China's, Pakistan's and the
+    # US's levels are context for India. They no longer lift an Indian actor.
 
     # ── Step 5a: Compute dashboard levels
     dashboard_levels = _compute_dashboard_levels(actor_results)
@@ -2741,24 +2711,18 @@ def run_india_rhetoric_scan():
     # attached to the payload as payload['level_gate'] before caching.
     _lg_info = None
     _lg_says = None
+    _lg_threats = None
     try:
         import level_gate
         _lg = level_gate.apply({'theatre_level': theatre['theatre_level'], 'actors': actor_results},
                                'india', ladder=ESCALATION_LEVELS)
+        # Threats aimed at India (SCORING_NOTES.md): a flag first, and L3 at most from a pattern.
+        import threat_pairs
+        _lg = threat_pairs.apply(_lg, 'india', articles, ladder=ESCALATION_LEVELS)
+        _lg_threats = _lg.get('rhetoric_pattern')
         theatre['theatre_level'] = _lg.get('theatre_level', theatre['theatre_level'])
         _lg_info = _lg.get('level_gate')
         _lg_says = _lg.get('level_explainer')
-        # India's level is often lifted by pressure from outside (Iran and oil, China,
-        # the US), not by an Indian headline. Say that, instead of quoting a headline
-        # that reads lower than the level.
-        _own = max([a.get('level', 0) for r in actor_results.values()
-                    for a in (r.get('top_articles') or [])[:3]] or [0])
-        _names = [_STRESSOR_WORDS.get(s) for s in reads['india_upstream_stressors'] if _STRESSOR_WORDS.get(s)]
-        if _lg_says and theatre['theatre_level'] >= 2 and _own < theatre['theatre_level'] and _names:
-            _lg_says['headline'] = _lg_says['outlet'] = ''
-            _lg_says['sentence'] = (_lg_says['sentence'].split(" It's at L")[0] +
-                " It's at L%d because of pressure from outside: %s. India's own headlines read L%d."
-                % (theatre['theatre_level'], ', '.join(dict.fromkeys(_names[:3])), _own))
     except Exception as _lg_err:
         print(f"[India Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
 
@@ -2865,6 +2829,8 @@ def run_india_rhetoric_scan():
 
     if _lg_says:
         payload['level_explainer'] = _lg_says   # Dec 24 2026: why it reads this level, in one line
+    if _lg_threats:
+        payload['rhetoric_pattern'] = _lg_threats   # threats aimed at this country, and the flag
     if _lg_info:
         payload['level_gate'] = _lg_info   # Dec 23 2026: gate record (raw level kept here)
 

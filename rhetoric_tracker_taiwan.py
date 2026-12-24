@@ -1060,29 +1060,12 @@ def _apply_japan_amplifier(actor_results, japan_fp):
     article9 = bool(japan_fp.get('article9_active', False))
     outbound = int(japan_fp.get('outbound_max_level', 0) or 0)
 
-    # When Japan publicly commits to Taiwan defense, Taiwan's US-alliance vector
-    # gets +1 (because the alliance is now visibly trilateral, not just bilateral)
-    if taiwan_def and 'us_partnership' in actor_results:
-        current = actor_results['us_partnership'].get('level', 0) or 0
-        # Dec 23 2026 level rule: a borrowed read can lift a level to L2 at most.
-        new_level = max(current, min(2, current + 1))
-        if new_level > current:
-            actor_results['us_partnership']['level'] = new_level
-            deltas['us_partnership'] = +1
-            print(f"[Taiwan Rhetoric] Japan amplifier: us_partnership L{current} → L{new_level} "
-                  f"(Japan Taiwan defense active)")
-
-    # When Japan Article 9 is in active legislative motion at L3+ outbound,
-    # Taiwan's defense rhetoric gets +1 (regional pivot, Taiwan reads it as supportive context)
-    if article9 and outbound >= 3 and 'roc_defense' in actor_results:
-        current = actor_results['roc_defense'].get('level', 0) or 0
-        # Dec 23 2026 level rule: a borrowed read can lift a level to L2 at most.
-        new_level = max(current, min(2, current + 1))
-        if new_level > current:
-            actor_results['roc_defense']['level'] = new_level
-            deltas['roc_defense'] = +1
-            print(f"[Taiwan Rhetoric] Japan amplifier: roc_defense L{current} → L{new_level} "
-                  f"(Japan Article 9 active + outbound L{outbound})")
+    # Dec 24 2026 (SCORING_NOTES.md): Japan's stance is context. It no longer lifts
+    # Taiwan's own actors; the page still says that it is active.
+    if taiwan_def:
+        deltas['us_partnership'] = 0
+    if article9 and outbound >= 3:
+        deltas['roc_defense'] = 0
 
     return deltas
 
@@ -1551,56 +1534,29 @@ def _compute_outbound_score(actor_results):
 
 def _compute_inbound_score_from_fingerprint(china_fp, actor_results):
     """
-    Compute Taiwan inbound score using China fingerprint as primary source.
-    Falls back to article scan if fingerprint unavailable.
+    Compute Taiwan's inbound score from what China does TO TAIWAN in this scan's
+    own articles. Dec 24 2026 (SCORING_NOTES.md): China's level used to be copied
+    in here, so any Chinese act anywhere raised Taiwan. It is context now.
     Returns (score 0-100, max_level 0-5, source_note).
     """
-    if china_fp:
-        # Primary: use China fingerprint directly
-        pla_level  = china_fp.get('pla_level', 0)
-        xi_level   = china_fp.get('xi_level', 0)
-        mfa_level  = china_fp.get('mfa_level', 0)
-        tao_level  = china_fp.get('tao_level', 0)
-        econ_level = china_fp.get('econ_level', 0)
+    weights = {
+        'pla_pressure':    3.0,
+        'beijing_coercion': 2.0,
+        'economic_pressure': 1.0,
+    }
+    total_weight = sum(weights.values())
+    weighted_sum = 0.0
+    max_level    = 0
 
-        # Weighted composite of China pressure vectors
-        # PLA and Xi get highest weight -- most dangerous signals
-        weighted = (
-            pla_level  * 3.0 +
-            xi_level   * 2.5 +
-            mfa_level  * 1.5 +
-            tao_level  * 1.5 +
-            econ_level * 1.0
-        )
-        total_weight = 3.0 + 2.5 + 1.5 + 1.5 + 1.0   # 10.0
-        score        = int((weighted / (total_weight * 5)) * 100)
-        max_level    = max(pla_level, xi_level, mfa_level, tao_level, econ_level)
-        source_note  = 'china_fingerprint'
+    for actor_key, weight in weights.items():
+        level         = actor_results.get(actor_key, {}).get('level', 0)
+        weighted_sum += level * weight
+        max_level     = max(max_level, level)
 
-        print(f"[Taiwan Rhetoric] Inbound from China fingerprint: "
-              f"PLA L{pla_level} Xi L{xi_level} MFA L{mfa_level} -> {score}/100")
-        return score, max_level, source_note
-
-    else:
-        # Fallback: use article scan inbound actors
-        weights = {
-            'pla_pressure':    3.0,
-            'beijing_coercion': 2.0,
-            'economic_pressure': 1.0,
-        }
-        total_weight = sum(weights.values())
-        weighted_sum = 0.0
-        max_level    = 0
-
-        for actor_key, weight in weights.items():
-            level         = actor_results.get(actor_key, {}).get('level', 0)
-            weighted_sum += level * weight
-            max_level     = max(max_level, level)
-
-        score       = int((weighted_sum / (total_weight * 5)) * 100)
-        source_note = 'article_scan_fallback'
-        print(f"[Taiwan Rhetoric] Inbound from article scan (China fingerprint unavailable): {score}/100")
-        return score, max_level, source_note
+    score = int((weighted_sum / (total_weight * 5)) * 100)
+    print(f"[Taiwan Rhetoric] Inbound from Taiwan's own scan: L{max_level}, {score}/100 "
+          f"(China reads L{(china_fp or {}).get('level', '?')}, context only)")
+    return score, max_level, 'article_scan'
 
 
 # ============================================
@@ -1770,24 +1726,14 @@ def run_taiwan_rhetoric_scan():
     # Compute outbound score
     outbound_score, outbound_max = _compute_outbound_score(actor_results)
 
-    # Compute inbound score (from China fingerprint or fallback)
+    # Compute inbound score (from this scan's own articles)
     inbound_score, inbound_max, inbound_source = _compute_inbound_score_from_fingerprint(
         china_fp, actor_results
     )
 
     # ── v1.3.0 — Apply Japan-alliance amplifier ──
-    # Japan committing to Taiwan defense or Article 9 reinterpretation amplifies
-    # Taiwan's us_partnership and roc_defense actors. This makes Taiwan tracker
-    # reflect trilateral alliance reality, not just bilateral US-Taiwan.
+    # Context only since Dec 24 2026: it lifts nothing.
     japan_amplifiers = _apply_japan_amplifier(actor_results, japan_fp)
-
-    # Recompute outbound_max if Japan amplifier changed any outbound actor levels
-    if japan_amplifiers:
-        outbound_max = max(
-            (actor_results[a].get('level', 0) for a in actor_results
-             if a in OUTBOUND_ACTOR_KEYS),
-            default=outbound_max
-        ) if 'OUTBOUND_ACTOR_KEYS' in dir() else outbound_max
 
     # Overall level = max of outbound and inbound max
     # (Taiwan's analytical question covers both its own posture AND what China is doing)
@@ -1800,10 +1746,15 @@ def run_taiwan_rhetoric_scan():
     # to the result as result['level_gate'] before caching.
     _lg_info = None
     _lg_says = None
+    _lg_threats = None
     try:
         import level_gate
         _lg = level_gate.apply({'overall_level': overall_level, 'actors': actor_results},
                                'taiwan', ladder=ESCALATION_LEVELS)
+        # Threats aimed at Taiwan (SCORING_NOTES.md): a flag first, and L3 at most from a pattern.
+        import threat_pairs
+        _lg = threat_pairs.apply(_lg, 'taiwan', all_articles, ladder=ESCALATION_LEVELS)
+        _lg_threats = _lg.get('rhetoric_pattern')
         overall_level = _lg.get('overall_level', overall_level)
         overall_label = ESCALATION_LEVELS[overall_level]['label']
         _lg_info = _lg.get('level_gate')
@@ -1928,6 +1879,8 @@ def run_taiwan_rhetoric_scan():
     result['top_signals'] = top_signals
     if _lg_says:
         result['level_explainer'] = _lg_says   # Dec 24 2026: why it reads this level, in one line
+    if _lg_threats:
+        result['rhetoric_pattern'] = _lg_threats   # threats aimed at this country, and the flag
     if _lg_info:
         result['level_gate'] = _lg_info   # Dec 23 2026: gate record (raw level kept here)
 
