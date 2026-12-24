@@ -821,11 +821,17 @@ class CountryRhetoricTracker:
         names = {vid: v.get('plain') or v['name'].lower() for vid, v in self.vectors.items()}
         busy = [names[v] for v, lv in vector_levels.items() if lv in ESCALATORY]
         hot = [names[v] for v, lv in vector_levels.items() if lv in ('high', 'surge')]
+        known = [self.tw_plain(t['id'])[0]
+                 for t in sorted(ctx['tw_by_id'].values(), key=lambda t: -self.weight_of(t['id']))
+                 if t['grade'] == 'corroborated' and t['id'] not in ctx['green_ids']]
         if hot:
             short = '%s: confirmed high-impact reporting on %s' % (self.name, ' and '.join(hot[:2]))
+        elif known:
+            short = '%s: %s, confirmed by more than one outlet -- short of a confrontation' % (
+                self.name, ' and '.join(known[:2]))
         elif busy:
             short = '%s: busier than usual on %s -- more news, nothing high-impact confirmed' % (
-                self.name, ' and '.join(busy[:2]))
+                self.name, busy[0])
         elif ctx['articles'] < 15:
             short = '%s: thin coverage this cycle -- unread, not calm' % self.name
         else:
@@ -834,6 +840,7 @@ class CountryRhetoricTracker:
         if busy:
             parts.append('Reporting is above its usual level on ' + ', '.join(busy) + '.')
         parts.append('At least one high-impact event is confirmed by more than one outlet.' if hot else
+                     'Confirmed by more than one outlet: %s. None of it is a confrontation (L3).' % '; '.join(known) if known else
                      'Volume alone never lifts %s above "elevated"; nothing high-impact is confirmed.' % self.name)
         return short[:230], ' '.join(parts)
 
