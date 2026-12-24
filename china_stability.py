@@ -62,6 +62,7 @@ except ImportError:
 import urllib.parse
 from datetime import datetime, timezone, timedelta
 from flask import jsonify, request
+from market_day_change import previous_close as _previous_close
 
 # ============================================
 # CONFIG
@@ -512,7 +513,7 @@ def _fetch_hkex_index():
                 result = data.get('chart', {}).get('result', [{}])[0]
                 meta = result.get('meta', {})
                 price = meta.get('regularMarketPrice')
-                prev = meta.get('previousClose') or meta.get('chartPreviousClose')
+                prev = _previous_close(result, ticker)   # Dec 24 2026: one day, not the start of the chart (market_day_change.py)
 
                 # Build sparkline from 5-day daily closes
                 sparkline = []
@@ -608,7 +609,7 @@ def _fetch_sse_composite():
             result = (data.get('chart', {}).get('result') or [{}])[0]
             meta = result.get('meta', {})
             price = meta.get('regularMarketPrice')
-            prev_close = meta.get('chartPreviousClose') or meta.get('previousClose')
+            prev_close = _previous_close(result)   # Dec 24 2026: one day, not the start of the chart (market_day_change.py)
             if price is not None and prev_close not in (None, 0):
                 change_pct = ((price - prev_close) / prev_close) * 100
                 # 5-day sparkline
@@ -692,7 +693,7 @@ def _fetch_cny_usd_full():
             result = (data.get('chart', {}).get('result') or [{}])[0]
             meta = result.get('meta', {})
             price = meta.get('regularMarketPrice')
-            prev_close = meta.get('chartPreviousClose') or meta.get('previousClose')
+            prev_close = _previous_close(result)   # Dec 24 2026: one day, not the start of the chart (market_day_change.py)
             if price is not None and prev_close not in (None, 0):
                 change_pct = ((price - prev_close) / prev_close) * 100
                 sparkline = []

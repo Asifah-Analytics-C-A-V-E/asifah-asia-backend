@@ -88,6 +88,7 @@ import json
 import requests
 from datetime import datetime, timezone, timedelta
 from flask import jsonify, request
+from market_day_change import previous_close as _previous_close
 
 __version__ = '1.2.0'
 
@@ -208,10 +209,11 @@ def _fetch_quote(symbol):
                 continue
             last = meta.get('regularMarketPrice') or closes[-1]
             prev, as_of = _prev_close(meta, points)
-            if prev is None:
-                prev = closes[-2] if len(closes) > 1 else None
-            # Yahoo can hand back a single daily bar (Manila's index, 24 Dec 2026).
-            # With nothing to compare against, the change is unknown, not 0%.
+            # market_day_change.py: a future compares within one contract month, and
+            # a chart with a single bar (Manila's index, 24 Dec 2026) compares with
+            # the session before it. With neither, the change is unknown, not 0%.
+            if prev is None or symbol.endswith('=F'):
+                prev = _previous_close(res, symbol) or prev
             one = len(closes) < 2
             first = closes[0]
             return {
