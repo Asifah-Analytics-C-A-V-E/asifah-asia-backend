@@ -136,6 +136,7 @@ UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN', '')
 
 CACHE_KEY                 = 'rhetoric:japan:latest'
 ARTICLES_KEY              = 'rhetoric:japan:articles'
+HISTORY_KEY               = 'rhetoric:japan:history'   # Dec 24 2026: first saved history
 CROSSTHEATER_KEY          = 'rhetoric:crosstheater:fingerprints'
 CACHE_TTL_HOURS           = 14
 BACKGROUND_REFRESH_HOURS  = 12
@@ -641,6 +642,37 @@ def _redis_set(key, value, ttl_hours=CACHE_TTL_HOURS):
     except Exception as e:
         print(f"[Japan Rhetoric] Redis SET error ({key}): {str(e)[:120]}")
         return False
+
+
+def _redis_command(*parts):
+    """One Upstash command. (ok, result)."""
+    if not UPSTASH_REDIS_URL or not UPSTASH_REDIS_TOKEN:
+        return False, None
+    try:
+        r = requests.post(UPSTASH_REDIS_URL,
+                          headers={"Authorization": f"Bearer {UPSTASH_REDIS_TOKEN}",
+                                   "Content-Type": "application/json"},
+                          json=list(parts), timeout=8)
+        return r.ok, (r.json().get('result') if r.ok else None)
+    except Exception as e:
+        print(f"[Japan Rhetoric] Redis {parts[0]} error: {str(e)[:120]}")
+        return False, None
+
+
+def _save_history(payload):
+    """Dec 24 2026: Japan was the one Asia tracker with no saved history. One
+    line per scan, newest first, 336 kept, no expiry."""
+    ok, _ = _redis_command('LPUSH', HISTORY_KEY, json.dumps({
+        'ts': datetime.now(timezone.utc).isoformat(),
+        'level': payload.get('overall_level'),
+        'theatre_level': payload.get('overall_level'),
+        'theatre_score': payload.get('theatre_score'),
+        'inbound_max_level': payload.get('inbound_max_level'),
+        'outbound_max_level': payload.get('outbound_max_level'),
+        'raw_level': (payload.get('level_gate') or {}).get('raw_level'),
+    }))
+    if ok:
+        _redis_command('LTRIM', HISTORY_KEY, 0, 335)
 
 
 # ============================================
@@ -1403,6 +1435,7 @@ def scan_japan_rhetoric(force=False, days=7):
     # ── Cache result ──
     _redis_set(CACHE_KEY, payload, ttl_hours=CACHE_TTL_HOURS)
     _redis_set(ARTICLES_KEY, top_articles, ttl_hours=CACHE_TTL_HOURS)
+    _save_history(payload)
 
     print(f"[Japan Rhetoric] Scan complete — score={theatre_score}, overall={overall_level}, inbound={inbound_max}, outbound={outbound_max}")
     return payload
@@ -1501,6 +1534,12 @@ def register_japan_rhetoric_endpoints(app):
             })
         except Exception as e:
             return jsonify({'error': str(e)[:200]}), 500
+
+    @app.route('/api/rhetoric/japan/history', methods=['GET'])
+    def api_rhetoric_japan_history():
+        ok, rows = _redis_command('LRANGE', HISTORY_KEY, 0, 119)
+        history = [json.loads(x) for x in (rows or [])][::-1]      # oldest first
+        return jsonify({'success': bool(ok), 'count': len(history), 'history': history})
 
     @app.route('/api/rhetoric/japan/articles', methods=['GET'])
     def api_rhetoric_japan_articles():
