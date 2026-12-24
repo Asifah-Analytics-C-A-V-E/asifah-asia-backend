@@ -97,23 +97,6 @@ THEATRE_DISPLAY = {
     'australia': 'AUSTRALIA',
 }
 
-# v2.5 (Jun 2026): one-clause "why this theatre matters regionally" -- used as the
-# plain-language So-What tail when a tracker is quiet, so every live theatre
-# (China, Taiwan, Pakistan, Japan, India, Vietnam) still carries context at baseline.
-THEATRE_ROLE = {
-    'china':    'the primary driver of regional military and economic pressure',
-    'taiwan':   'the central cross-strait flashpoint and the bellwether for US credibility in Asia',
-    'pakistan': 'a western-front pressure valve that pulls Indian attention away from the China frontier',
-    'japan':    'the alliance anchor whose posture signals how far US-led deterrence extends',
-    'india':    'an absorber-class swing state whose alignment tilts the wider regional balance',
-    'vietnam':  'a South China Sea claimant tied to the Hormuz energy-import chain, where shocks land as input-cost and sovereignty pressure',
-    'afghanistan': 'a four-wheel contested node (Iran friction, Pakistan kinetic, Russia normalization, China extraction) whose instability exports terror risk, refugees, and narcotics pressure across the region',
-    'dprk':     'a combatant-tier client of Russia whose leverage decays as the Ukraine war winds down -- and which escalates when sidelined, not when courted, making a quiet Pyongyang a signal rather than a reassurance',
-    'philippines': 'the South China Sea claimant with a US treaty trip-wire built in, where a gray-zone incident at a shoal can become an alliance test for Washington',
-    'south_korea': 'the US ally pressed from four sides at once, by Pyongyang, Washington, Beijing and its own politics, whose chipmakers and share market carry a shock in Seoul to the rest of Asia',
-    'australia': 'the US ally that sells to China, competes with it for the Pacific islands, and supplies much of the iron ore, gas and lithium that Asian industry runs on'
-}
-
 # Top-N signals emitted to GPI (matches ME pattern)
 TOP_SIGNALS_COUNT = 12      # v2.4.0 May 21 2026 — bumped from 5; supports per-theatre quota
 MAX_PER_THEATRE   = 3       # v2.4.0 May 21 2026 — per-tracker quota during selection
@@ -799,106 +782,78 @@ def _determine_regional_posture(trackers):
 # ============================================================
 # BLUF PROSE SYNTHESIS
 # ============================================================
-def _country_line(theatre, data):
-    """One plain-language sentence for a single tracker (v2.5, Jun 2026).
-    Active theatres (level >= 2 or a breached red line) speak in their own voice
-    -- the tracker's own bluf or top-signal long_text. Quiet theatres fall back to
-    a static regional-role clause, so every live theatre still carries a 'why it
-    matters' tail (this is what guarantees India / Japan are never silent)."""
+PLAIN_NAME = {'dprk': 'North Korea', 'south_korea': 'South Korea', 'philippines': 'The Philippines'}
+
+
+def _plain_name(theatre):
+    return PLAIN_NAME.get(theatre) or theatre.replace('_', ' ').title()
+
+
+def _level_reason(theatre, data):
+    """Why the country is at its level (level_reasons.py): the news that set it,
+    in plain words. The map panel, the country card and this summary all read it."""
     data = _safe_dict(data)
-    name = THEATRE_DISPLAY.get(theatre, theatre.upper())
-    flag = THEATRE_FLAGS.get(theatre, '')
-    lvl  = _safe_int(_safe_dict(data.get('levels')).get('threat'))
-    lvl_label = ESCALATION_LABELS.get(lvl, 'Monitoring').lower()
-    raw  = _safe_dict(data.get('raw'))
-    sigs = _safe_list(data.get('top_signals'))
-    breached = sum(
-        1 for r in _safe_list(data.get('red_lines'))
-        if _safe_dict(r).get('status') == 'BREACHED'
-    )
-    # The theatre's own plain-language line, if it publishes one. v2.6 (Nov
-    # 2026): a tracker's plain-language top_indicator outranks its bluf (the
-    # bluf is a level readout; the top indicator is the sentence a reader needs).
-    own = _safe_str(raw.get('top_indicator')).strip() or _safe_str(raw.get('bluf')).strip()
-    # Dec 24 2026: the headline behind the level says more to a reader than the
-    # tracker's stock sentence ("composite coercion posture").
-    ex = _safe_dict(raw.get('level_explainer'))
-    if lvl >= 2 and not _safe_str(raw.get('top_indicator')).strip():
-        outlet = _safe_str(ex.get('outlet')).strip()
-        if outlet.lower().startswith(('googlenews', 'gnews', 'gdelt', 'rss')):
-            outlet = ''
-        if ex.get('headline'):
-            own = '"%s"%s' % (_safe_str(ex['headline']).strip(), ' (%s)' % outlet if outlet else '')
-        elif " because " in _safe_str(ex.get('sentence')) and 'of the reporting' not in ex['sentence']:
-            own = ex['sentence'].split(' because ', 1)[1].strip()
-            own = own[3:] if own.startswith('of ') else own
-    if not own and sigs:
-        own = _safe_str(_safe_dict(sigs[0]).get('long_text')).strip()
-    role = THEATRE_ROLE.get(theatre, '')
-    top_sig_lvl = _safe_int(_safe_dict(sigs[0]).get('level')) if sigs else 0
-    # Active (own voice) if escalated, breached, OR carrying a high-level signal
-    # (e.g. a cross-theater convergence) even while the headline level is low.
-    active = (lvl >= 2 or breached or top_sig_lvl >= 3)
-    tail = own if (active and own) else (role or own)
-    lead = f"{flag} {name}: {lvl_label}"
-    line = f"{lead} -- {tail}" if tail else f"{lead}."
-    if line[-1] not in '.!?':
-        line += '.'
-    return line
+    lvl = _safe_int(_safe_dict(data.get('levels')).get('threat'))
+    try:
+        import level_reasons
+        why = level_reasons.build(theatre, _safe_dict(data.get('raw')), lvl, _plain_name(theatre))
+    except Exception as e:
+        print('[Asia BLUF] level reasons unavailable: %s' % str(e)[:120])
+        why = None
+    if why:
+        return why
+    word = ESCALATION_LABELS.get(lvl, 'Monitoring').lower()
+    return {'level': lvl, 'label': word, 'lead': '%s is at L%d, %s %s posture.' % (
+        _plain_name(theatre), lvl, 'an' if word[0] in 'aeiou' else 'a', word), 'reason': '', 'source': '',
+        'headline': '', 'outlet': '', 'url': '', 'text': ''}
+
+
+def _names(theatres):
+    n = [_plain_name(t) for t in theatres]
+    n = [n[0]] + [x.replace('The Phil', 'the Phil') for x in n[1:]] if n else n
+    return n[0] if len(n) == 1 else ', '.join(n[:-1]) + ' and ' + n[-1]
+
+
+def _bottom_line(posture, order, levels):
+    """The answer first: how high the region reads, and where."""
+    peak = _safe_int(posture.get('peak_level'))
+    if peak < 1:
+        return 'Asia-Pacific is quiet. No country reads above normal this week.'
+    word = ESCALATION_LABELS.get(min(peak, 5), '').lower()
+    top = [t for t in order if _safe_int(levels.get(t)) == peak]
+    line = 'The highest level in Asia-Pacific is L%d, %s %s posture.' % (peak, 'an' if word[0] in 'aeiou' else 'a', word)
+    return line + (' %s %s at that level.' % (_names(top), 'is' if len(top) == 1 else 'are') if top else '')
+
+
+def _watch_line(posture, order, levels):
+    """What to watch next, when more than one country is high at once."""
+    cn_l, tw_l = _safe_int(levels.get('china')), _safe_int(levels.get('taiwan'))
+    high = [t for t in order if _safe_int(levels.get(t)) >= 3]
+    if cn_l >= 3 and tw_l >= 3:
+        return ('China and Taiwan are both at L%d%s. Watch how closely the US, Taiwan and Japan act together.'
+                % (min(cn_l, tw_l), '' if cn_l == tw_l else ' or higher'))
+    if len(high) >= 2:
+        return '%s are at L3 or higher at the same time. Watch for one crisis to feed another.' % _names(high)
+    n = _safe_int(posture.get('breached_count'))
+    if n >= 1:
+        return '%d red line%s breached. The country page names %s.' % (n, ' is' if n == 1 else 's are', 'it' if n == 1 else 'them')
+    return ''
 
 
 def _build_bluf_prose(posture, trackers):
-    """Generate the regional prose paragraph in plain language (v2.5, Jun 2026).
-    Multi-country: every live tracker contributes a sentence (was China + Taiwan
-    only). The So-What pops because each theatre speaks in its own voice when
-    active and carries a regional-role clause when quiet. Ordered most-active first.
-    """
+    """The regional summary as one string: the answer, then each country's level
+    and its reason (highest first), then what to watch. Dec 24 2026: short
+    sentences, active voice, and no level without the news behind it."""
     trackers = _safe_dict(trackers)
-    date_str = datetime.now(timezone.utc).strftime('%b %d, %Y')
-    parts = [f"Asia-Pacific Rhetoric Monitor ({date_str}):"]
-
-    # Plain posture line, naming the peak theatre
-    plain_posture = posture['label'].split('--')[0].strip().title() or 'Baseline'
-    peak      = posture.get('peak_theatre')
-    peak_name = THEATRE_DISPLAY.get(peak, '')
-    peak_flag = THEATRE_FLAGS.get(peak, '')
-    peak_lvl  = _safe_int(posture.get('peak_level'))
-    if peak_lvl >= 1 and peak_name:
-        parts.append(
-            f"Regional posture {plain_posture} -- the sharpest signal is "
-            f"{peak_flag} {peak_name} at {ESCALATION_LABELS.get(peak_lvl, '').lower()} (L{peak_lvl})."
-        )
-    else:
-        parts.append(f"Regional posture {plain_posture} -- all Asia-Pacific trackers at or near baseline.")
-
-    # One sentence per live tracker, most active first
     levels = _safe_dict(posture.get('levels_by_theatre'))
     order  = sorted(trackers.keys(), key=lambda t: -_safe_int(levels.get(t)))
+    parts = ['Asia-Pacific Rhetoric Monitor (%s):' % datetime.now(timezone.utc).strftime('%b %d, %Y'),
+             _bottom_line(posture, order, levels)]
     for theatre in order:
-        parts.append(_country_line(theatre, trackers[theatre]))
-
-    # Cross-country convergence -- most specific first
-    cn_l   = _safe_int(levels.get('china'))
-    tw_l   = _safe_int(levels.get('taiwan'))
-    l3plus = [THEATRE_DISPLAY.get(t, t.upper()) for t in trackers
-              if _safe_int(levels.get(t)) >= 3]
-    if cn_l >= 3 and tw_l >= 3:
-        parts.append(
-            "China and Taiwan are both at L%d or higher at once. What to watch next is how closely "
-            "the US, Taiwan and Japan act together." % min(cn_l, tw_l)
-        )
-    elif len(l3plus) >= 2:
-        parts.append(
-            f"Multiple theaters elevated at once ({', '.join(l3plus)}) -- the combination compounds "
-            f"risk beyond any single front; watch for cross-theater coordination."
-        )
-    elif _safe_int(posture.get('breached_count')) >= 1:
-        parts.append(
-            f"{posture['breached_count']} red line(s) breached across Asia-Pacific -- "
-            f"adjacent categories warrant elevated monitoring for cascade."
-        )
-
-    return ' '.join(parts)
+        why = _level_reason(theatre, trackers[theatre])
+        parts += [why['lead'], why['reason']]
+    parts.append(_watch_line(posture, order, levels))
+    return ' '.join(p for p in parts if p)
 
 
 # ============================================================
@@ -938,8 +893,8 @@ def _build_signals(posture, trackers):
             'level':      max(cn_level, tw_level),
             'icon':       '🌀',
             'color':      '#dc2626',
-            'short_text': 'CROSS-STRAIT: Mutual escalation L3+',
-            'long_text':  'CROSS-STRAIT MUTUAL ESCALATION: Both sides simultaneously at L3+ — coordination window compressed; US/Taiwan/Japan tempo decisive.',
+            'short_text': 'China and Taiwan are both at L3 or higher at the same time.',
+            'long_text':  'China and Taiwan are both at L3 or higher at the same time. Watch how closely the US, Taiwan and Japan act together.',
         })
 
     # Global sort
@@ -1032,56 +987,27 @@ def _tag_signal_axes(signals):
     return out
 
 def _build_bluf_blocks(posture, trackers):
-    """Structured paragraph blocks for the front-end (approach B).
-    Returns a list of {label, text} dicts. label='' renders as a plain
-    paragraph; a non-empty label renders bold/highlighted (e.g. the header).
-    Built from the same parts as _build_bluf_prose so the two stay in sync."""
+    """The same summary as paragraphs for the page: a list of {label, text}. The
+    page draws the label in bold with a colon after it. The answer comes first,
+    then one paragraph for each country at L2 or higher, then the quiet ones."""
     trackers = _safe_dict(trackers)
-    date_str = datetime.now(timezone.utc).strftime('%b %d, %Y')
-    plain_posture = posture['label'].split('--')[0].strip().title() or 'Baseline'
-    peak      = posture.get('peak_theatre')
-    peak_name = THEATRE_DISPLAY.get(peak, '')
-    peak_flag = THEATRE_FLAGS.get(peak, '')
-    peak_lvl  = _safe_int(posture.get('peak_level'))
-
-    blocks = []
-    # Block 1: header (highlighted label, no body)
-    blocks.append({'label': f'Asia-Pacific Rhetoric Monitor ({date_str})', 'text': ''})
-
-    # Block 2: Regional posture (highlighted)
-    if peak_lvl >= 1 and peak_name:
-        posture_txt = (f"{plain_posture} -- the sharpest signal is {peak_flag} "
-                       f"{peak_name} at {ESCALATION_LABELS.get(peak_lvl, '').lower()} (L{peak_lvl}).")
-    else:
-        posture_txt = f"{plain_posture} -- all Asia-Pacific trackers at or near baseline."
-    blocks.append({'label': 'Regional Posture', 'text': posture_txt})
-
-    # Block 3: Theatre Reads -- one sentence per live tracker, most active first
     levels = _safe_dict(posture.get('levels_by_theatre'))
     order  = sorted(trackers.keys(), key=lambda t: -_safe_int(levels.get(t)))
-    country_lines = [_country_line(theatre, trackers[theatre]) for theatre in order]
-    if country_lines:
-        blocks.append({'label': 'Theatre Reads', 'text': ' '.join(country_lines)})
-
-    # Block 4: Convergence closer (highlighted) -- same logic as prose builder
-    cn_l   = _safe_int(levels.get('china'))
-    tw_l   = _safe_int(levels.get('taiwan'))
-    l3plus = [THEATRE_DISPLAY.get(t, t.upper()) for t in trackers
-              if _safe_int(levels.get(t)) >= 3]
-    closer = None
-    if cn_l >= 3 and tw_l >= 3:
-        closer = ("Mutual cross-strait escalation -- China and Taiwan are both at Direct-Threat "
-                  "level or higher at the same time; the US / Taiwan / Japan coordination tempo "
-                  "becomes the decisive variable.")
-    elif len(l3plus) >= 2:
-        closer = (f"Multiple theaters elevated at once ({', '.join(l3plus)}) -- the combination "
-                  f"compounds risk beyond any single front; watch for cross-theater coordination.")
-    elif _safe_int(posture.get('breached_count')) >= 1:
-        closer = (f"{posture['breached_count']} red line(s) breached across Asia-Pacific -- "
-                  f"adjacent categories warrant elevated monitoring for cascade.")
-    if closer:
-        blocks.append({'label': 'Convergence Watch', 'text': closer})
-
+    blocks = [{'label': 'Asia-Pacific Rhetoric Monitor (%s)' % datetime.now(timezone.utc).strftime('%b %d, %Y'), 'text': ''},
+              {'label': 'Bottom line', 'text': _bottom_line(posture, order, levels)}]
+    quiet = []
+    for theatre in order:
+        why = _level_reason(theatre, trackers[theatre])
+        if why['level'] >= 2:
+            blocks.append({'label': why['lead'].rstrip('.'),
+                           'text': ' '.join(x for x in (why['reason'], why['source']) if x) or 'The country page has the detail.'})
+        else:
+            quiet.append(theatre)
+    if quiet:
+        blocks.append({'label': 'Quiet this week', 'text': '%s %s at L1 or lower.' % (_names(quiet), 'is' if len(quiet) == 1 else 'are')})
+    watch = _watch_line(posture, order, levels)
+    if watch:
+        blocks.append({'label': 'What to watch', 'text': watch})
     return blocks
 
 
@@ -1492,6 +1418,9 @@ def _build_fresh_impl(force=False):
                 'article_count':    _extract_article_count(data.get('raw', {}) or {}),
                 'vector_levels':    _extract_vector_levels(data.get('raw', {}) or {}),
                 'tracker_label':    _extract_display_label(data.get('raw', {}) or {}),
+                # Dec 24 2026: why the country is at this level. The map panel and the
+                # card face show 'reason'; the opened card shows all of it.
+                'level_reason':     _level_reason(t, data),
                 # Dual-axis fields:
                 'threat_level':     threat_lvl,
                 'influence_level':  infl_lvl,
