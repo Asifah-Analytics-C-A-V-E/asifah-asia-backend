@@ -648,7 +648,7 @@ class CountryRhetoricTracker:
                     continue
                 sev = sev_of.get((aid, tw_id), 3)
                 tripwires_global.append({
-                    'id': tw_id, 'actor': aid, 'severity': LEVEL_NAMES[max(0, min(4, sev))],
+                    'id': tw_id, 'plain': self.tw_plain(tw_id)[0], 'actor': aid, 'severity': LEVEL_NAMES[max(0, min(4, sev))],
                     'grade': r['grade'], 'grade_text': r.get('grade_text', ''),
                     'outlets': r.get('outlets', []), 'rumint_outlets': r.get('rumint_outlets', []),
                     'items': r.get('items', [])})
