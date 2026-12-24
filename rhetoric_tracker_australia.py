@@ -128,7 +128,7 @@ ACTORS = {
         'role': 'Beijing as the customer that buys close to a third of what Australia sells, and as a source of pressure: a state '
                 'buyer that bargains for all the steel mills at once, beef quotas, curbs on rare earths, and a legal fight over the '
                 'port of Darwin',
-        'baseline': 55,
+        'baseline': 40,
         'keywords': ['trade', 'tariff*', 'quota', 'quotas', 'exports', 'imports', 'exporters', 'iron ore', 'beef', 'wine', 'barley',
                      'lobster*', 'coal', 'rare earth*', 'critical minerals', 'steelmakers', 'steel mills', 'cmrg',
                      'china mineral resources', 'landbridge', 'darwin port', 'port of darwin', 'investment', 'sanction*',
@@ -174,7 +174,7 @@ ACTORS = {
         'name': 'China: Ships, Aircraft & Spying', 'flag': '🇨🇳', 'icon': '⚓', 'vector': 'military',
         'role': 'Chinese warships in the waters around Australia, close calls with Australian ships and aircraft, missile tests into '
                 'the Pacific, and spying and hacking cases',
-        'baseline': 35,
+        'baseline': 15,
         'keywords': ['warship*', 'navy', 'naval', 'flotilla', 'task group', 'frigate', 'destroyer', 'submarine*', 'aircraft carrier',
                      'helicopter', 'flares', 'sonar', 'intercept*', 'unsafe', 'live-fire', 'live fire', 'missile*', 'research ship',
                      'spy ship', 'coast guard', 'military', 'south china sea', 'taiwan strait', 'cyber*', 'hack*', 'espionage',
@@ -212,7 +212,7 @@ ACTORS = {
         'name': 'The Contest for the Pacific Islands', 'flag': '🏝️', 'icon': '🏝️', 'vector': 'pacific',
         'role': 'Security treaties with Papua New Guinea, Fiji, Vanuatu, Solomon Islands, Tuvalu and Naoero, the money and policing that '
                 'come with them, and what China offers the same governments',
-        'baseline': 45,
+        'baseline': 15,
         'keywords': ['treaty', 'treaties', 'pact', 'security', 'police', 'policing', 'agreement', 'deal', 'aid', 'funding', 'base',
                      'bases', 'alliance', 'china', 'chinese', 'beijing', 'influence', 'election', 'minister', 'visit*', 'troops',
                      'navy', 'patrol*', 'port', 'wharf', 'undersea cable*', 'submarine cable*', 'recogni*', 'taiwan', 'climate',
@@ -246,7 +246,7 @@ ACTORS = {
         'name': 'US Alliance: Submarines, Bases & Tariffs', 'flag': '🇺🇸', 'icon': '🛡️', 'vector': 'alliance',
         'role': 'The plan to buy nuclear-powered submarines (AUKUS), the submarine base at HMAS Stirling, US Marines in Darwin, the '
                 'Pine Gap listening post, and the US tariffs that sit awkwardly beside all of it',
-        'baseline': 55,
+        'baseline': 45,
         'keywords': ['aukus', 'submarine*', 'virginia-class', 'virginia class', 'hmas stirling', 'marines', 'darwin', 'pine gap',
                      'tindal', 'b-52', 'bombers', 'alliance', 'anzus', 'tariff*', 'defence spending', 'defense spending',
                      'section 301', 'section 232', 'troops', 'missiles', 'quad', 'hormuz', 'force posture', 'trade deal',
@@ -264,7 +264,8 @@ ACTORS = {
                           'virginia class'],
                          ['delay*', 'shortfall', 'doubt*', 'behind schedule', 'warn*', 'weaken*', 'blowout', 'shrink*', 'at risk',
                           'not enough', 'may never', 'gap', 'under review', 'worsen']],
-                 'not': _PAST + ['korea could', 'china warns', 'beijing warns']}]),
+                 'not': _PAST + ['korea could', 'china warns', 'beijing warns', 'insists', 'vows', 'easily', 'fulfil', 'fulfill', 'will be met',
+                                 'keep promise', 'reassur*', 'on track', 'dismiss*', 'plays down', 'rejects']}]),
             ('us_war_ask_au', 2, [
                 {'all': [_US, ['asks', 'asked', 'urges', 'urged', 'demands', 'demanded', 'presses', 'pressed', 'calls on', 'requests',
                                'tells', 'told'],
@@ -295,7 +296,7 @@ ACTORS = {
         'name': 'Iron Ore, Gas, Lithium & Rare Earths', 'flag': '⛏️', 'icon': '⛏️', 'vector': 'resources',
         'role': 'What Australia digs up and ships: about half of the world\'s traded iron ore, gas for Japan, South Korea and China, a large '
                 'share of the world\'s lithium, and one of the few rare earth supply chains outside China',
-        'baseline': 80,
+        'baseline': 105,
         'keywords': ['iron ore', 'lng', 'gas exports', 'gas reservation', 'gas', 'lithium', 'spodumene', 'rare earth*',
                      'critical minerals', 'uranium', 'coal', 'copper', 'bauxite', 'gold miners', 'miners', 'mining', 'bhp', 'rio tinto',
                      'fortescue', 'lynas', 'iluka', 'woodside', 'santos', 'pilbara', 'asx', 'asx 200', 'australian shares',
@@ -303,9 +304,10 @@ ACTORS = {
         'tripwires': [
             ('lng_supply_au', 2, [
                 {'all': [['lng', 'gas plant', 'gas export*', 'gorgon', 'wheatstone', 'north west shelf', 'ichthys', 'gladstone', 'woodside', 'santos'],
-                         ['outage*', 'strike', 'strikes', 'halt', 'halts', 'halted', 'shut', 'shuts', 'shutdown', 'force majeure', 'evacuat*',
+                         ['outage*', 'strike action', 'strike halts', 'strike at', 'strikes at', 'strike disrupts', 'strike threat*', 'strike vote*',
+                          'workers strike', 'go on strike', 'to strike', 'on strike', 'industrial action', 'walkout*', 'halt', 'halts', 'halted', 'shut', 'shuts', 'shutdown', 'force majeure', 'evacuat*',
                           'export ban', 'export curb*', 'export control*', 'export limit*']],
-                 'not': _PAST + ['strikes deal', 'strike deal', 'strike price', 'averted', 'called off', 'in march', 'iran*', 'qatar*']}]),
+                 'not': _PAST + ['strikes deal', 'strike deal', 'to strike a', 'to strike deal', 'strike price', 'averted', 'called off', 'in march', 'iran*', 'qatar*']}]),
             ('ore_shock_au', 2, [
                 {'all': [['iron ore', 'lithium', 'spodumene'],
                          ['plunge*', 'slump*', 'tumbl*', 'crash*', 'collaps*', 'sinks', 'lowest', 'halts exports', 'port closure',
@@ -321,7 +323,7 @@ ACTORS = {
         'name': 'Migration: Naoero, Boats & the Numbers', 'flag': '🧳', 'icon': '🧳', 'vector': 'migration',
         'role': 'People sent to Naoero (Nauru), boats turned back at sea, court rulings on detention, how many people move to Australia '
                 'each year, and the governments in Europe that study its model',
-        'baseline': 45,
+        'baseline': 18,
         'keywords': ['migration', 'migrant*', 'immigration', 'asylum*', 'refugee*', 'nzyq', 'nauru', 'naoero', 'offshore processing',
                      'offshore detention', 'detention', 'deport*', 'border force', 'boat arrivals', 'people smuggl*', 'visa', 'visas',
                      'international students', 'christmas island', 'manus', 'return hub*', 'rwanda', 'third country'],
@@ -361,7 +363,7 @@ ACTORS = {
         'name': 'Politics & Security at Home', 'flag': '🇦🇺', 'icon': '🏛️', 'vector': 'governance',
         'role': 'Prime Minister Anthony Albanese\'s Labor government, the Coalition under Angus Taylor, the rise of Pauline Hanson\'s One '
                 'Nation, and the terrorism threat since the Bondi attack',
-        'baseline': 65,
+        'baseline': 45,
         'keywords': ['albanese', 'labor', 'coalition', 'liberal party', 'liberals', 'nationals', 'one nation', 'hanson', 'angus taylor',
                      'newspoll', 'poll', 'polls', 'polling', 'by-election', 'federal election', 'prime minister', 'parliament',
                      'leadership', 'terror*', 'asio', 'extremis*', 'antisemit*', 'royal commission', 'neo-nazi*', 'protest*'],
@@ -606,7 +608,7 @@ VECTOR_SO_WHAT = {
     'alliance': (3.3, 'Reporting on the US alliance is up. ' + MEANINGS['alliance']['global']),
     'pacific': (3.2, 'Reporting on the Pacific islands is up. ' + MEANINGS['pacific']['global']),
     'military': (3.1, 'Reporting on Chinese forces is up. ' + MEANINGS['military']['not_implied']),
-    'resources': (3.0, 'Reporting on mining and gas is up. ' + MEANINGS['resources']['not_implied']),
+    'resources': (3.0, 'Reporting on mining and gas is up. ' + MEANINGS['resources']['global']),
     'migration': (3.0, 'Migration reporting is up. ' + MEANINGS['migration']['not_implied']),
     'governance': (2.8, 'Reporting on politics and security at home is up. ' + MEANINGS['governance']['not_implied']),
 }
@@ -681,7 +683,16 @@ CONFIG = {
     'exclusions': {},
     # Sport carries the country's name all summer and says nothing this page is about.
     'not_news': ('cricket', 'the ashes', 'boxing day test', 'big bash', 'socceroos', 'matildas', 'australian open', 'grand prix',
-                 'sydney to hobart', 'darts', 'horoscope'),
+                 'sydney to hobart', 'darts', 'horoscope', 'australian western', 'box office', 'film festival'),
+    # Google News carries some papers under a second, longer name.
+    'outlet_names': {
+        'abc news & headlines – australian broadcasting corporation': 'ABC News',
+        'australian broadcasting corporation': 'ABC News', 'abc.net.au': 'ABC News', 'abc news (australia)': 'ABC News',
+        'smh.com.au': 'The Sydney Morning Herald', 'sydney morning herald': 'The Sydney Morning Herald',
+        'afr': 'Australian Financial Review', 'afr.com': 'Australian Financial Review',
+        'theaustralian.com.au': 'The Australian', 'rti 中央廣播電臺': 'Radio Taiwan International',
+    },
+    'roundups_last': True,
     'red_lines': RED_LINES, 'green_lines': GREEN_LINES,
     'meanings': MEANINGS, 'tripwire_plain': TRIPWIRE_PLAIN, 'tripwire_meaning': TRIPWIRE_MEANING,
     'actor_meaning': {a: c['vector'] for a, c in ACTORS.items()},

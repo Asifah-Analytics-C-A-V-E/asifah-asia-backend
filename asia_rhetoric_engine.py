@@ -102,6 +102,9 @@ UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN')
 NEWSAPI_KEY = os.environ.get('NEWSAPI_KEY')
 BRAVE_API_KEY = os.environ.get('BRAVE_API_KEY')
 
+# A market wrap or digest lists many stories in one headline.
+_ROUNDUP_RX = re.compile(r';.+;|\b(?:digest|wrap|roundup|morning briefing)\b', re.I)
+
 CACHE_TTL_HOURS = 13
 LASTGOOD_TTL_HOURS = 24 * 7
 SCAN_INTERVAL_HOURS = 12
@@ -682,17 +685,26 @@ class CountryRhetoricTracker:
             enrich_thin_articles(fresh, label=self.name, max_items=6)
         except Exception as e:
             self.log('article reader skipped: %s' % str(e)[:80])
+        # 'outlet_names' (opt-in): one paper under two names is one outlet, so it
+        # cannot confirm itself, and readers see the name they know.
+        names = self.c.get('outlet_names') or {}
         kept, off = [], 0
         for a in fresh:
             text = self.scrub(article_text(a))
             if self.is_about_country(a, text):
                 a['_text'] = text
+                known = names.get(outlet_of(a))
+                if known:
+                    a['source'] = a['outlet'] = known
                 a['outlet'] = outlet_of(a)
                 kept.append(a)
             else:
                 off += 1
         self.log('%d fetched, %d stale, %d not about %s, %d kept'
                  % (len(dedup), stale, off, self.name, len(kept)))
+
+        if self.c.get('roundups_last'):                    # opt-in: a headline about one thing leads
+            kept.sort(key=lambda a: bool(_ROUNDUP_RX.search(str(a.get('title') or ''))))
 
         by_actor = {a: [] for a in self.actors}
         ledgers = {a: TripwireLedger() for a in self.actors}
