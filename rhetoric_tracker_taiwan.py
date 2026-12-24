@@ -890,6 +890,30 @@ def _redis_set(key, value):
     return False
 
 
+def _redis_lrange(key, count=168):
+    """Newest `count` entries of a saved list, oldest first (charts read left to
+    right). Dec 24 2026: the history is a Redis LIST, and reading it with GET
+    always came back empty."""
+    if not UPSTASH_REDIS_URL or not UPSTASH_REDIS_TOKEN:
+        return []
+    try:
+        resp = requests.post(
+            UPSTASH_REDIS_URL,
+            headers={'Authorization': f'Bearer {UPSTASH_REDIS_TOKEN}',
+                     'Content-Type': 'application/json'},
+            json=['LRANGE', key, 0, max(0, int(count) - 1)], timeout=5)
+        rows = []
+        for item in (resp.json() or {}).get('result') or []:
+            try:
+                rows.append(json.loads(item) if isinstance(item, str) else item)
+            except ValueError:
+                continue
+        return rows[::-1]
+    except Exception as e:
+        print(f"[Taiwan Rhetoric] Redis LRANGE error: {str(e)[:80]}")
+        return []
+
+
 def _redis_lpush_trim(key, value, max_len=336):
     if not UPSTASH_REDIS_URL or not UPSTASH_REDIS_TOKEN:
         return
@@ -2022,13 +2046,11 @@ def register_taiwan_rhetoric_endpoints(app):
     @app.route('/api/rhetoric/taiwan/history', methods=['GET'])
     def api_taiwan_rhetoric_history():
         """Return rhetoric history for chart rendering."""
-        history = _redis_get(HISTORY_KEY)
-        if not isinstance(history, list):
-            history = []
+        history = _redis_lrange(HISTORY_KEY, 120)
         return jsonify({
             'success': True,
             'count':   len(history),
-            'history': history[:120],
+            'history': history,  # newest 120 scans, oldest first
         })
 
     # Start background refresh thread -- staggered after China (180s delay)
