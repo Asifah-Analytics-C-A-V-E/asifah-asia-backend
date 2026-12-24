@@ -351,7 +351,7 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
     # ── BAND E: historical echo at low intensity ──
     top_match = historical_matches[0] if historical_matches else None
     if top_match:
-        sim_pct = int(top_match.get('similarity', 0) * 100)
+        sim_pct = int(top_match.get('similarity', 0))   # already a percentage (it printed 3500%)
         if sim_pct >= 25:
             implications.append(
                 f'Historical echo: pattern resembles {top_match.get("name", "prior precedent")} '

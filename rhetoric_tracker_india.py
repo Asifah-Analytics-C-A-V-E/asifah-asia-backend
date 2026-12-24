@@ -62,6 +62,7 @@ except Exception as _e:  # never let a missing helper break the scan
     _asia_vec = None
 import requests
 import xml.etree.ElementTree as ET
+import asia_signal_matcher as _ASM   # Dec 24 2026: fresh, on-topic, two outlets (shared rules)
 import urllib.parse
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
@@ -1019,7 +1020,7 @@ def _score_actor(actor_key, articles):
 
         # Stage 1: actor keyword filter (only consider articles that mention
         # this actor at all)
-        if not any(kw in text for kw in actor_keywords_lower[:25]):
+        if not any(_ASM.phrase_in(kw, text) for kw in actor_keywords_lower[:25]):
             continue
 
         # Stage 2: time decay (more recent = more weight)
@@ -1054,7 +1055,7 @@ def _score_actor(actor_key, articles):
         for level in [5, 4, 3, 2, 1]:
             triggers = trigger_ladder.get(level, [])
             for trigger in triggers:
-                if trigger in text:
+                if _ASM.phrase_in(trigger, text):
                     article_level   = level
                     matched_trigger = trigger
                     if trigger not in matched_triggers:
@@ -1107,20 +1108,16 @@ def _score_actor(actor_key, articles):
     else:
         level = 5
 
-    # Stage 6: tripwire override — any tripwire match auto-escalates to L4 minimum
+    # Dec 24 2026, the shared evidence rule: volume tops out at L2, L3+ needs two
+    # outlets at that level, and a tripwire needs two outlets this week.
+    level = _ASM.hold_to_evidence(level, top_articles)
     for tripwire in actor.get('tripwires', []):
-        tw_lower = tripwire.lower()
-        for article in articles:
-            text = (
-                (article.get('title') or '') + ' ' +
-                (article.get('description') or '')
-            ).lower()
-            if tw_lower in text:
-                level = max(level, 4)
-                if f"TRIPWIRE: {tripwire}" not in matched_triggers:
-                    matched_triggers.append(f"TRIPWIRE: {tripwire}")
-                print(f"[India Rhetoric] TRIPWIRE: {actor_key} -> {tripwire}")
-                break
+        outlets = _ASM.tripwire_outlets(tripwire, articles)
+        if len(outlets) >= 2:
+            level = max(level, 4)
+            if f"TRIPWIRE: {tripwire}" not in matched_triggers:
+                matched_triggers.append(f"TRIPWIRE: {tripwire}")
+            print(f"[India Rhetoric] TRIPWIRE: {actor_key} -> {tripwire} ({len(outlets)} outlets)")
 
     top_articles.sort(key=lambda x: x['contribution'], reverse=True)
 
@@ -2284,7 +2281,7 @@ def _fetch_rss(url, source_name, weight=0.85, max_items=20, language='en'):
     """Pull and parse a single RSS feed. Returns normalized article dicts."""
     articles = []
     try:
-        resp = requests.get(url, timeout=12, headers={'User-Agent': 'Mozilla/5.0'})
+        resp = requests.get(_ASM.fresh_url(url), timeout=12, headers={'User-Agent': 'Mozilla/5.0'})
         if resp.status_code != 200:
             print(f"[India RSS] {source_name}: HTTP {resp.status_code}")
             return []
@@ -2481,7 +2478,7 @@ def _fetch_reddit(subreddits, keywords, days=3, max_per_sub=8):
                 title = pd.get('title') or ''
                 body  = pd.get('selftext') or ''
                 text  = f"{title} {body}".lower()
-                if keywords_lower and not any(kw in text for kw in keywords_lower):
+                if keywords_lower and not any(_ASM.phrase_in(kw, text) for kw in keywords_lower):
                     continue
                 articles.append({
                     'title':       title,
@@ -2591,7 +2588,7 @@ def fetch_india_rhetoric_articles(days=3):
             tg_count = 0
             for msg in (tg_msgs or []):
                 text = ((msg.get('text') or '') + ' ' + (msg.get('title') or '')).lower()
-                if not any(kw in text for kw in india_kws):
+                if not any(_ASM.phrase_in(kw, text) for kw in india_kws):
                     continue
                 all_articles.append({
                     'title':       msg.get('title') or (msg.get('text') or '')[:140],
@@ -2625,6 +2622,9 @@ def fetch_india_rhetoric_articles(days=3):
     print(f"[India Rhetoric] Total articles: {len(deduped)} "
           f"(was {len(all_articles)} before dedupe)  "
           f"breakdown={source_breakdown}")
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa).
+    deduped, _recency = _ASM.fresh(deduped, 'India Rhetoric')
+    source_breakdown['too_old'] = _recency.get('dropped_stale', 0)
     return deduped, source_breakdown
 
 

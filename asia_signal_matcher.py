@@ -1,6 +1,17 @@
 """
-Asifah Analytics -- Asia Signal Matcher v1.0.0
-November 2, 2026   (Asia backend; used by the Japan, China, Taiwan, Vietnam, Philippines and India trackers)
+Asifah Analytics -- Asia Signal Matcher v1.1.0
+November 2, 2026; v1.1.0 December 24, 2026   (Asia backend; used by every Asia tracker)
+
+v1.1.0 (Dec 24 2026) -- ONLY FRESH, ON-TOPIC NEWS SETS A LEVEL
+  China sat at L4 on stories up to a year old, and Taiwan on the words "Han
+  Kuang exercise". One phrase in one story, of any age, forced L4. The rules
+  that stop this already run on the Africa backend; Asia now uses the same
+  files (recency_gate.py and tracker_discipline.py, copied unchanged):
+    fresh()            drops stories older than the scan window
+    tripwire_outlets() a tripwire needs two outlets, and last year's named
+                       drill does not count as this year's
+    hold_to_evidence() volume tops out at L2; L3+ needs two outlets at that level
+    phrase_in()        whole words: "lac" is not in "Lachit", "isi" is not in "Irish"
 
 WHY THIS EXISTS
   Same defect the Africa trackers had (see africa_signal_matcher.py, Nov 2):
@@ -40,7 +51,7 @@ import re
 import unicodedata
 from urllib.parse import urlparse
 
-MATCHER_VERSION = '1.0.2'
+MATCHER_VERSION = '1.1.0'
 
 
 # ----------------------------------------------------------------------------
@@ -50,7 +61,7 @@ def norm(text):
     t = str(text or '').replace('’', "'").replace('‘', "'").replace('ʼ', "'")
     t = unicodedata.normalize('NFKD', t)
     t = ''.join(c for c in t if not unicodedata.combining(c))
-    t = t.lower()
+    t = unicodedata.normalize('NFC', t).lower()      # v1.1.0: put Korean syllables back together
     # 'South China Sea' / 'East China Sea' are places, not the actor China.
     t = t.replace('south china sea', 'southchinasea').replace('east china sea', 'eastchinasea')
     return t
@@ -81,6 +92,152 @@ def has_any(ntext, terms):
     return None
 
 
+# ----------------------------------------------------------------------------
+# THE SHARED DISCIPLINE (v1.1.0) -- same rules as the Africa backend
+# ----------------------------------------------------------------------------
+SCAN_WINDOW_DAYS = 7
+_ASCII_ONLY = re.compile(r'^[\x00-\x7f]+$')
+_PHRASE_RX = {}
+
+
+def phrase_in(phrase, text):
+    """True when `phrase` appears in lower-cased `text` as words, not as a
+    fragment. The last word may carry an ending when it is long enough to be
+    safe ('pakistan' finds 'pakistani'); a short one must stand alone ('pla'
+    does not find 'place'). Other scripts match as written."""
+    if not phrase:
+        return False
+    if not _ASCII_ONLY.match(phrase):
+        return phrase in text
+    rx = _PHRASE_RX.get(phrase)
+    if rx is None:
+        last = re.split(r'[^a-z0-9]+', phrase.strip())[-1]
+        tail = '' if len(last) >= 5 else r"(?:s|ian|ians)?(?![a-z0-9])" if len(last) == 4 else r'(?![a-z0-9])'
+        rx = re.compile(r'(?<![a-z0-9])' + re.escape(phrase) + tail)
+        _PHRASE_RX[phrase] = rx
+    return bool(rx.search(text))
+
+
+# A tracker's phrase list ('north korea fired', 'pakistan airstrike afghan') was
+# read letter for letter, and headlines are never written that way. loose_in()
+# asks for the same words, in any order and with their usual endings, inside ONE
+# headline or sentence. Phrases that turn on a small word (no, not, without)
+# stay literal.
+_UNITS = [(re.compile(r'\b(?:n\.? ?korean?s?|north koreans?|north korea|dprk|pyongyang)\b'), 'NKOREA'),
+          (re.compile(r'\b(?:s\.? ?koreans?|s\.? ?korea|south koreans?|south korea|seoul)\b'), 'SKOREA'),
+          (re.compile(r'\b(?:china|chinese|beijing)\b'), 'CHINA'), (re.compile(r'\b(?:russian?s?|moscow|kremlin)\b'), 'RUSSIA'),
+          (re.compile(r'\b(?:japan|japanese|tokyo)\b'), 'JAPAN'),
+          (re.compile(r'\bpakistani?s?\b'), 'PAKISTAN'), (re.compile(r'\bafghans?\b|\bafghanistan\b'), 'AFGHAN'),
+          (re.compile(r'\biranians?\b|\biran\b|\btehran\b'), 'IRAN'),
+          (re.compile(r'\bair ?strikes?\b'), 'airstrike'), (re.compile(r'\bkim jong[ -]un\b'), 'kim jong un'),
+          (re.compile(r'\bkim yo[ -]jong\b'), 'kim yo jong')]
+_LITERAL = re.compile(r'\b(?:no|not|without|with|by|a|of|to|has|did|out|up)\b')
+_LOOSE = {}
+
+
+def units_of(title, body=''):
+    """The headline and each sentence of the text, ready for loose_in()."""
+    t = re.sub(r'<[^>]+>', ' ', str(body or ''))[:900]
+    raw = [str(title or '')] + re.split(r'(?<=[.!?])\s+|\n+', t)
+    out = []
+    for u in raw:
+        u = norm(u)
+        if len(u) < 8:
+            continue
+        for rx, word in _UNITS:
+            u = rx.sub(word, u)
+        out.append(u)
+    return out
+
+
+def loose_in(phrase, units):
+    rxs = _LOOSE.get(phrase)
+    if rxs is None:
+        p = norm(phrase)
+        for rx, word in _UNITS:
+            p = rx.sub(word, p)
+        words = [p] if (_NONLATIN.search(p) or _LITERAL.search(p)) else re.split(r"[^A-Za-z0-9'\-]+", p)
+        rxs = []
+        for w in [w for w in words if w]:
+            if _NONLATIN.search(w):
+                rxs.append(re.compile(re.escape(w)))
+                continue
+            root = re.sub(r'(?:ing|ed|es|s)$', '', w) if (len(w) > 4 and w.islower() and ' ' not in w) else w
+            tail = r"(?:e|es|ed|ing|s|er|ers|ment)?" if root != w or (w.islower() and len(w) > 3) else ''
+            rxs.append(re.compile(r'(?<![A-Za-z0-9])' + re.escape(root) + tail + r'(?![A-Za-z0-9])'))
+        _LOOSE[phrase] = rxs
+    return bool(rxs) and any(all(rx.search(u) for rx in rxs) for u in units)
+
+
+def fresh_url(url, days=SCAN_WINDOW_DAYS):
+    """A Google News search URL that asks for this week only. Google sorts by
+    relevance, so without it most of the 15 to 20 items read are months old.
+    Same number of fetches."""
+    m = re.match(r'(https?://news\.google\.com/rss/search\?(?:[^#]*&)?q=)([^&#]*)(.*)$', str(url or ''))
+    if not m or 'when:' in m.group(2) or 'when%3A' in m.group(2):
+        return url
+    return '%s%s+when:%dd%s' % (m.group(1), m.group(2), days, m.group(3))
+
+
+def fresh(articles, tracker, days=SCAN_WINDOW_DAYS):
+    """(articles inside the window, stats). recency_gate.filter_recent, the
+    shared rule: older than the window plus a day is dropped, undated is kept
+    and counted. Fails open."""
+    try:
+        from recency_gate import filter_recent
+        for a in articles:
+            if not a.get('published'):
+                a['published'] = str(a.get('publishedAt') or '')
+        kept, stats = filter_recent(articles, days)
+        print('[%s] recency gate: %d kept, %d too old, %d undated' % (
+            tracker, stats['kept'], stats['dropped_stale'], stats['undated_kept']))
+        return kept, stats
+    except Exception as e:
+        return articles, {'error': 'recency gate failed open: %s' % str(e)[:100]}
+
+
+def _past_event(phrase, text, now=None):
+    """The text tells of an earlier year: an anniversary, or a named drill with
+    last year's date on it ('Justice Mission 2025')."""
+    from datetime import datetime, timezone
+    year = (now or datetime.now(timezone.utc)).year
+    try:
+        from tracker_discipline import historical
+        if historical(text):
+            return True
+    except Exception:
+        pass
+    for m in re.finditer(re.escape(phrase) + r"[\s\-'\u2019\u201d\"]*(?:exercises?|drills?)?[\s\-]*(20\d\d)", text):
+        if int(m.group(1)) < year:
+            return True
+    return bool(re.search(r'\b%d\s+%s' % (year - 1, re.escape(phrase)), text))
+
+
+def tripwire_outlets(phrase, articles, fold=None):
+    """The outlets carrying a tripwire phrase as this week's news. The phrase
+    may force a level only when there are two or more of them."""
+    fold = fold or (lambda t: (t or '').lower())
+    want, out = fold(phrase), set()
+    for a in articles:
+        text = fold('%s %s' % (a.get('title') or '', a.get('description') or ''))
+        if phrase_in(want, text) and not _past_event(want, text):
+            out.add(outlet_of(a))
+    out.discard('unknown')
+    return out
+
+
+def hold_to_evidence(level, hits, tripwire=False):
+    """Hold a summed level to what the stories say (the house rule: volume tops
+    out at L2, and L3 or higher needs two outlets at that level).
+    hits: every scored story, each with 'level', 'title' and 'source'."""
+    if level <= 2:
+        return min(level, max([h.get('level') or 0 for h in hits] + [0])) if hits else level
+    for lv in range(level, 2, -1):
+        if len({outlet_of(h) for h in hits if (h.get('level') or 0) >= lv}) >= 2:
+            return lv
+    return max(4 if tripwire else 0, min(2, max([h.get('level') or 0 for h in hits] + [0])))
+
+
 def outlet_of(a):
     title = str(a.get('title') or '')
     if ' - ' in title:
@@ -98,7 +255,8 @@ def outlet_of(a):
 
 
 def _text(a):
-    return f"{a.get('title', '') or ''} {a.get('description', '') or ''} {a.get('content', '') or ''}"
+    t = f"{a.get('title', '') or ''} {a.get('description', '') or ''} {a.get('content', '') or ''}"
+    return re.sub(r'<[^>]+>|https?://\S+', ' ', t)
 
 
 def _R(name, level, groups, exclude=None):
@@ -174,8 +332,20 @@ AIR = ['aircraft carrier', 'carrier', 'bomber*', 'drone*', 'fighter*', 'jets', '
        'airspace', 'scramble*', 'radar lock', 'lock-on', 'transit*', 'passage']
 WORDS = ['warn*', 'condemn*', 'protest*', 'summon*', 'threat*', 'retaliat*', 'demand*', 'oppose*', 'provocat*',
          'slam*', 'accus*', 'vow*', 'rebuk*', 'lodg*']
-ECON = ['ban*', 'restrict*', 'tariff*', 'sanction*', 'export control*', 'export ban', 'rare earth*', 'halt*',
+ECON = ['ban', 'bans', 'banned', 'banning', 'restrict*', 'tariff*', 'sanction*', 'export control*', 'export ban', 'rare earth*', 'halt*',
         'suspend*', 'boycott*', 'travel advisory', 'customs', 'anti-dumping', 'unreliable entity', 'import*']
+
+# v1.1.0: a suspended SENTENCE, a tariff truce and a virus notice are not economic pressure.
+NOT_ECON = ['suspended sentence', 'suspended jail', 'suspended prison', 'suspended term', 'jail term', 'prison term',
+            'truce', 'lifts ban', 'lifted ban', 'lifts tariff*', 'eases', 'eased', 'resumes imports', 'mers', 'virus',
+            'outbreak', 'comicomment']
+# v1.1.0: Beijing announcing an operation around Taiwan is pressure in itself (Dec 24 2026).
+CN_ACT = CN_ACT + ['beijing launches', 'beijing sends', 'beijing stages', 'beijing conducts', 'beijing deploys',
+                   'beijing holds', 'china has launched', 'china launched', 'china begins', 'china starts']
+_OPERATION = ['maritime operation', 'maritime operations', 'enforcement operation*', 'maritime enforcement',
+              'law enforcement operation*', 'special operation', 'special maritime operation', 'maritime drill*',
+              '海上专项行动', '海上專項行動', '专项执法行动', '專項執法行動']
+_FEWER = ['sorties down', 'taiwan down', 'fewer', 'decreas*', 'declin*', 'lowest']
 
 # ----------------------------------------------------------------------------
 # PROFILES -- keyed by the tracker's own actor ids
@@ -245,27 +415,46 @@ PROFILES['japan'] = {
     ],
 }
 
-_PLA_HEAVY = ['blockade*', 'live-fire', 'encircl*', 'joint sword', 'strait thunder', 'combat readiness patrol',
+_PLA_HEAVY = ['blockade*', 'live-fire', 'encircl*', 'joint sword', 'strait thunder', 'justice mission', 'combat readiness patrol',
               'quarantine', 'decapitation']
 _PLA_MED = ['drill*', 'exercise*', 'aircraft carrier', 'carrier', 'warship*', 'incursion*', 'median line', 'adiz',
             'sortie*', 'military aircraft', 'warplane*', 'balloon*', 'drone*', 'naval vessels']
+_NAMED_DRILLS = ('joint sword', 'strait thunder', 'justice mission')
 _TW_OWN = ['han kuang', 'taiwan military holds', "taiwan's military holds", 'taiwanese military drill*',
            'taiwan army', 'taiwan navy', 'taiwan holds drill*', 'taiwan stages', 'taiwan conducts']
 _TAO = ['taiwan affairs office', 'tao', 'chen binhua', 'zhu fenglian', 'song tao', '国台办', '國台辦']
 
 PROFILES['china'] = {
     'pla_operational': [
+        _R('declared_operation', 4, [CN_ACT, _OPERATION, TW], exclude=_TW_OWN),
         _R('pla_heavy', 4, [CN_ACT, _PLA_HEAVY, TW + ['taiwan strait']], exclude=_TW_OWN),
-        _R('pla_presence', 3, [CN_ACT, _PLA_MED, TW + JP + PH + VN + ['south china sea', 'taiwan strait']], exclude=_TW_OWN + JOINT),
+        _R('pla_presence', 3, [CN_ACT, _PLA_MED, TW + JP + PH + VN + ['south china sea', 'taiwan strait']], exclude=_TW_OWN + JOINT + _FEWER),
     ],
     'tao': [
         _R('tao_threat', 3, [_TAO, ['separatis*', 'punish*', 'sanction*', 'die-hard', 'independence', 'bounty',
                                     'wanted', 'warn*']]),
         _R('tao_statement', 2, [_TAO, TW]),
     ],
+    # v1.1.0: Beijing's own words. These two actors had only exact phrases, so
+    # "China protests to Japan" read as nothing.
+    'mfa_globaltimes': [
+        _R('threat_of_force', 3, [CN, ['use of force', 'crushing blow', 'heavy price', 'pay the price', 'grave consequences',
+                                       'serious consequences', 'countermeasures', 'play with fire', 'playing with fire'],
+                                  TW + JP + PH + VN + US + IND]),
+        _R('mfa_words', 2, [['china', 'beijing', "china's foreign ministry", 'chinese foreign ministry', 'chinese embassy', '外交部'],
+                            ['warns', 'warned', 'condemn*', 'protests', 'protested', 'summon*', 'slam*', 'demands', 'demanded',
+                             'vows', 'lodged', 'lodges', 'accuses', 'rebuk*'],
+                            TW + JP + PH + VN + US + IND + ['australia', 'south korea', 'lithuania']], exclude=JOINT),
+    ],
+    'xi_cmc': [
+        _R('xi_on_force', 3, [['xi jinping', 'xi', 'central military commission', '习近平'],
+                              ['combat readiness', 'prepare for war', 'reunification', 'use of force', 'war preparation*'],
+                              TW + ['pla', 'army', 'troops', 'military']], exclude=['trump-xi', 'xi-trump']),
+        _R('xi_on_taiwan', 2, [['xi jinping', '习近平'], TW + ['pla', 'military commission']], exclude=['barely discussed']),
+    ],
     'economic_coercion': [
         _R('econ_measure', 3, [CN, ECON, ['japan', 'taiwan', 'philippines', 'vietnam', 'united states', 'u.s.',
-                                          'eu', 'europe', 'lithuania', 'australia', 'india', 'korea', 'netherlands']]),
+                                          'eu', 'europe', 'lithuania', 'australia', 'india', 'korea', 'netherlands']], exclude=NOT_ECON),
         _R('econ_pressure', 2, [CN, ['trade', 'export*', 'import*'], ['retaliat*', 'pressure', 'coerc*', 'weaponi*']]),
     ],
     'us_commitment': [
@@ -302,7 +491,7 @@ PROFILES['taiwan'] = {
         _R('beijing_words', 2, [CN + _TAO, WORDS, TW]),
     ],
     'economic_pressure': [
-        _R('econ_on_taiwan', 3, [CN, ECON + ['ecfa'], TW]),
+        _R('econ_on_taiwan', 3, [CN, ECON + ['ecfa'], TW], exclude=NOT_ECON),
     ],
     'us_partnership': PROFILES['china']['us_commitment'],
     'roc_defense': PROFILES['china']['taiwan_defense'],
@@ -325,7 +514,7 @@ PROFILES['vietnam'] = {
         _R('beijing_words', 2, [CN, WORDS, VN]),
     ],
     'economic_pressure': [
-        _R('econ_measure', 3, [CN, ECON + ['border gate*', 'durian*'], VN]),
+        _R('econ_measure', 3, [CN, ECON + ['border gate*', 'durian*'], VN], exclude=NOT_ECON),
     ],
     'maritime_posture': [
         _R('vn_maritime_action', 3, [VN, ['coast guard', 'navy', 'naval', 'fisheries surveillance', 'militia'],
@@ -366,7 +555,7 @@ PROFILES['philippines'] = {
         _R('beijing_words', 2, [CN, WORDS, PH]),
     ],
     'economic_pressure': [
-        _R('econ_measure', 3, [CN, ECON + ['banana*', 'tourism', 'pogo'], PH]),
+        _R('econ_measure', 3, [CN, ECON + ['banana*', 'tourism', 'pogo'], PH], exclude=NOT_ECON),
         _R('econ_link', 2, [CN, PH, ['trade', 'investment*', 'loan*', 'belt and road']]),
     ],
     'marcos_state': [
@@ -458,6 +647,129 @@ INDIA_VECTORS = {
 
 
 # ----------------------------------------------------------------------------
+# NORTH KOREA and AFGHANISTAN (v1.1.0). Both trackers read 0 signals for most
+# actors, because their phrase lists never matched a real headline.
+# ----------------------------------------------------------------------------
+NKR = NK + ['n. korea', 'n. korean', 'n.korea', 'n korea', 'kim jong-un', 'kim yo-jong', 'kcna']
+SKR = ['south korea', 'south korean', 's. korea', 's. korean', 'seoul', 'rok', 'lee jae-myung', 'lee jae myung', '한국']
+RETOLD = ['anniversary', 'years ago', 'memorial', 'film', 'movie', 'documentary', 'book review']
+MISSILE = ['missile*', 'ballistic', 'rocket*', 'icbm', 'hwasong*', 'projectile*', 'warhead*', '미사일', '탄도미사일']
+FIRE = ['fires', 'fired', 'fire', 'firing', 'launch*', 'test-fire*', 'tests', 'tested', 'lobs', 'shoots', '발사']
+KP_WAR = ['troop*', 'soldier*', 'shells', 'shell', 'munition*', 'artillery', 'missile*', 'drone*', 'weapon*', 'arms',
+          'ammunition', 'kursk', 'deploy*', 'casualt*', 'sapper*', 'combat']
+
+PROFILES['dprk'] = {
+    'kpa_missile_forces': [
+        _R('nuclear_test', 5, [NKR, ['nuclear test'], ['conducts', 'conducted', 'carried out', 'carries out', 'detonat*']],
+           exclude=RETOLD + ['could', 'may', 'possible', 'prepar*', 'ready', 'would', 'not', 'never', 'no', 'since', 'last']),
+        _R('long_range_launch', 4, [NKR, FIRE, ['icbm', 'intercontinental', 'satellite', 'over japan', 'hypersonic']],
+           exclude=RETOLD + ['ukraine', 'kyiv']),
+        _R('missile_launch', 3, [NKR, FIRE, MISSILE], exclude=RETOLD + ['ukraine', 'ukrainian', 'kyiv', 'kharkiv', 'moscow']),
+        _R('build_up', 2, [NKR, MISSILE + ['nuclear', 'enrichment', 'uranium', 'destroyer', 'submarine', 'parade', 'drills',
+                                           'artillery', 'munitions factory', '핵']], exclude=RETOLD + ['has not', 'have not', 'kyiv', 'ukraine']),
+    ],
+    'kim_jong_un': [
+        _R('kim_orders', 2, [['kim jong un', 'kim jong-un', '김정은', 'north korean leader', "north korea's kim"],
+                             WORDS + ['order*', 'call* for', 'nuclear', 'war', 'inspect*', 'chair*']], exclude=RETOLD),
+    ],
+    'kim_yo_jong': [_R('yo_jong_speaks', 2, [['kim yo jong', 'kim yo-jong', '김여정'], WORDS + ['says', 'said', 'reject*']])],
+    'kcna_state_media': [
+        _R('state_media_threat', 2, [NKR, ['kcna', 'state media', 'rodong sinmun', 'foreign ministry', '조선중앙통신', '로동신문'],
+                                     WORDS + ['denounc*', 'danger*', 'blast*', 'war']]),
+    ],
+    'russia_axis': [
+        _R('fighting_for_russia', 3, [NKR, RU + ['ukraine', 'ukrainian', 'kursk'], KP_WAR], exclude=RETOLD),
+        _R('russia_ties', 2, [NKR, RU + ['putin', 'lavrov', 'shoigu'], ['treaty', 'worker*', 'labo*', 'oil', 'fuel', 'visit*',
+                              'trade', 'summit', 'talks', 'cooperation', 'partnership', 'halt*', 'suspend*', 'flight*', 'bridge']]),
+    ],
+    'china_axis': [
+        _R('china_ties', 2, [NKR, CN, ['trade', 'bridge', 'border', 'coke', 'coal', 'fuel', 'oil', 'import*', 'export*', 'touris*',
+                             'visit*', 'summit', 'talks', 'aid', 'yuan', 'exchange rate*', 'worker*', 'repatriat*', 'sanction*',
+                             'smuggl*', 'yalu', 'dandong']]),
+    ],
+    'rok_us_alliance': [
+        _R('border_incident', 3, [NKR, SKR, ['landmine*', 'land mine*', 'warning shots', 'crossed the border', 'crosses border',
+                                  'exchange of fire', 'shelled', 'gps jamming', 'incursion*']], exclude=RETOLD),
+        _R('alliance_posture', 2, [NKR + ['korean peninsula'], SKR + US, ['drill*', 'exercise*', 'deploy*', 'deterrence', 'troops',
+                                   'missile*', 'talks', 'meet*', 'summit', 'sanction*', 'unification', 'dmz', 'nuclear']]),
+    ],
+}
+
+AFG = ['afghan', 'afghans', 'afghanistan', 'taliban', 'kabul', 'kandahar', 'nangarhar', 'kunar', 'khost', 'paktika', 'nimroz',
+       'spin boldak', 'torkham', 'chaman', 'durand line', 'islamic emirate', 'افغانستان', 'طالبان']
+_NOT_AFG_TALIBAN = RETOLD + ['1971', 'cricket', 'asia cup']
+PROFILES['afghanistan'] = {
+    'pakistan_state': [
+        _R('pakistan_strikes', 4, [PAK, ['airstrike*', 'air strike*', 'air raid*', 'drone strike*', 'strikes', 'bombs', 'bombed',
+                                   'bombing', 'jets', 'shelling', 'shelled', 'hits', 'targets', 'retaliat*'], AFG,
+                                   ['airstrike*', 'air strike*', 'strike', 'strikes', 'killed', 'bomb*', 'shell*', 'raid*']],
+           exclude=_NOT_AFG_TALIBAN),
+        _R('border_clash', 3, [PAK, ['clash*', 'exchange* fire', 'exchang* fire', 'closes border', 'border closure', 'border closed',
+                               'shuts border', 'ceasefire', 'offensive'], AFG], exclude=_NOT_AFG_TALIBAN),
+        _R('pakistan_pressure', 2, [PAK, ['deport*', 'expel*', 'refugee*', 'border', 'talks'] + WORDS, AFG], exclude=_NOT_AFG_TALIBAN),
+    ],
+    'iran_afghanistan': [
+        _R('border_clash', 3, [['iran', 'iranian', 'tehran'], ['clash*', 'opened fire', 'border guard*', 'shot dead'], AFG]),
+        _R('iran_pressure', 2, [['iran', 'iranian', 'tehran'], AFG + ['helmand', 'hirmand'], ['deport*', 'migrant*', 'refugee*', 'return*',
+                                'water', 'dam', 'border', 'trade', 'transit', 'embassy', 'talks']]),
+    ],
+    'russia_engagement': [
+        _R('russia_ties', 2, [RU + ['kabulov', 'lavrov'], AFG, ['recogni*', 'embassy', 'ambassador', 'trade', 'security', 'talks',
+                              'visit*', 'cooperation', 'military', 'agreement', 'envoy']]),
+    ],
+    'china_engagement': [
+        _R('attack_on_chinese', 3, [CN, AFG, ['workers', 'nationals', 'citizens', 'restaurant', 'miners'], ['attack*', 'killed', 'bomb*']]),
+        _R('china_ties', 2, [CN, AFG, ['mine', 'mining', 'copper', 'oil', 'lithium', 'trade', 'wakhan', 'corridor', 'invest*',
+                             'embassy', 'ambassador', 'talks', 'visit*', 'security', 'etim', 'uyghur*']]),
+    ],
+    'iskp': [
+        _R('iskp_attack', 4, [['iskp', 'isis-k', 'is-k', 'isis khorasan', 'islamic state khorasan', 'islamic state in khorasan', 'داعش'],
+                              ['attack*', 'bomb*', 'killed', 'claim*', 'blast']], exclude=RETOLD),
+        _R('iskp_activity', 2, [['iskp', 'isis-k', 'is-k', 'isis khorasan', 'islamic state khorasan', 'داعش']]),
+    ],
+    'ttp': [
+        _R('ttp_attack', 3, [['ttp', 'pakistani taliban', 'tehreek-e-taliban', 'tehrik-e-taliban', 'tehrik-i-taliban'],
+                             ['attack*', 'bomb*', 'killed', 'claim*', 'blast', 'ambush*']], exclude=RETOLD),
+        _R('ttp_activity', 2, [['ttp', 'pakistani taliban', 'tehreek-e-taliban', 'tehrik-e-taliban', 'tehrik-i-taliban']]),
+    ],
+    'un_rights': [
+        _R('un_report', 2, [['unama', 'united nations', 'un', 'ohchr', 'human rights watch', 'amnesty', 'special rapporteur'], AFG,
+                            ['report*', 'civilian*', 'women', 'girls', 'rights', 'killed', 'apartheid', 'flog*', 'detain*']]),
+    ],
+    'taliban_kandahar': [
+        _R('repression', 2, [AFG, ['women', 'girls', 'flog*', 'execution', 'executed', 'stoning', 'morality', 'decree*', 'akhundzada'],
+                             ['ban', 'bans', 'banned', 'public*', 'decree*', 'restrict*', 'law', 'order*', 'detain*', 'flog*']]),
+    ],
+    'drug_economy': [
+        _R('drugs', 2, [AFG, ['methamphetamine', 'meth', 'opium', 'heroin', 'poppy', 'narcotic*', 'drug trafficking', 'unodc']]),
+    ],
+}
+# 'TTP' inside a feed's web address is not the group, so _text() drops links and HTML.
+
+# Pakistan: VECTORS its phrase ladders miss (the Khyber funeral bombing of Dec 24 2026 read as nothing).
+MILITANT = ['ttp', 'pakistani taliban', 'tehreek-e-taliban', 'tehrik-i-taliban', 'militant*', 'suicide bomb*', 'suicide attack*',
+            'terrorist*', 'gunmen', 'insurgent*', 'bla', 'baloch liberation army']
+KPK = ['khyber', 'pakhtunkhwa', 'peshawar', 'waziristan', 'bannu', 'bajaur', 'kurram', 'dera ismail khan', 'lakki marwat', 'swat',
+       'tank district', 'kohat', 'hangu']
+VIOLENCE = ['killed', 'kills', 'dead', 'bomb*', 'blast*', 'attack*', 'ambush*', 'gun battle', 'raid*']
+BALOCH = ['balochistan', 'baloch', 'quetta', 'gwadar', 'reko diq', 'nushki', 'noshki', 'turbat', 'panjgur']
+PAKISTAN_VECTORS = {
+    'afghanistan_border': [
+        PROFILES['afghanistan']['pakistan_state'][0],
+        _R('militant_attack', 3, [KPK, MILITANT + ['funeral', 'mosque', 'checkpost', 'police', 'convoy'], VIOLENCE], exclude=HISTORY),
+        PROFILES['afghanistan']['pakistan_state'][1],
+    ],
+    'balochistan': [
+        _R('baloch_attack', 3, [BALOCH, ['killed', 'kills', 'dead', 'attack*', 'bomb*', 'blast*', 'ambush*', 'hijack*', 'siege'],
+                                MILITANT + ['separatist*', 'security forces', 'soldiers', 'mine', 'train', 'workers', 'police']], exclude=HISTORY),
+        _R('baloch_unrest', 2, [BALOCH, ['protest*', 'insurgen*', 'separatist*', 'security forces', 'shutdown', 'missing persons']],
+           exclude=HISTORY),
+    ],
+    'kashmir': INDIA_VECTORS['pakistan_loc'],
+}
+
+
+# ----------------------------------------------------------------------------
 # ENTRY POINTS
 # ----------------------------------------------------------------------------
 def _scan(articles, ladders):
@@ -471,10 +783,12 @@ def _scan(articles, ladders):
             lvl, rname, ev = fire_rules(nt, rules)
             if not lvl:
                 continue
+            if lvl >= 4 and ev and any(_past_event(norm(e).rstrip('*'), nt) for e in ev if e in _NAMED_DRILLS):
+                lvl = 1                     # last year's named drill, retold
             if lvl > per[k].get(outlet, 0):
                 per[k][outlet] = lvl
             rule_at[k].setdefault(lvl, rname)
-            if len(examples[k]) < 5 and lvl >= 2:
+            if lvl >= 2:
                 src = a.get('source')
                 examples[k].append({'level': lvl, 'rule': rname, 'evidence': ev,
                                     'title': str(a.get('title', ''))[:150], 'outlet': outlet,
@@ -484,6 +798,8 @@ def _scan(articles, ladders):
     out = {}
     for k in ladders:
         L = corroborated_level(per[k])
+        # v1.1.0: the strongest stories first, not the first five read.
+        examples[k] = sorted(examples[k], key=lambda e: -e['level'])[:5]
         peak = max(per[k].values()) if per[k] else 0
         out[k] = {'level': L, 'raw_peak': peak, 'outlets': len(per[k]), 'rule': rule_at[k].get(L) or '',
                   'held_back_for_corroboration': peak > L, 'examples': examples[k]}
@@ -516,6 +832,7 @@ def apply_actor_cooccurrence(tracker, articles, actor_results, level_labels=None
                                   'publishedAt': ex['publishedAt'], 'level': ex['level'],
                                   'trigger': f"cooc:{ex['rule']}", 'via': 'cooccurrence'})
         ar['cooc_level'] = r['level']
+        ar['cooc_outlets'] = r['outlets']
         report['actors'][aid] = {'before': before, 'after': after, 'cooc_level': r['level'],
                                  'raw_peak': r['raw_peak'], 'outlets': r['outlets'],
                                  'held_back_for_corroboration': r['held_back_for_corroboration'],
@@ -532,9 +849,20 @@ def apply_levels_dict(tracker, articles, actor_levels):
     return report
 
 
+def read_actors(tracker, articles):
+    """What the headlines say about each actor: {id: {'level', 'outlets', 'examples'}}."""
+    return _scan(articles, PROFILES.get(tracker, {}))
+
+
+def actors_named(tracker, article):
+    """The actor ids whose co-occurrence rules this one article fires."""
+    nt = norm(_text(article))
+    return [k for k, rules in PROFILES.get(tracker, {}).items() if fire_rules(nt, rules)[0]]
+
+
 def vector_cooccurrence(tracker, articles):
-    """-> (vector_levels {name: level}, report). Currently 'india'."""
-    ladders = INDIA_VECTORS if tracker == 'india' else {}
+    """-> (vector_levels {name: level}, report). 'india' and 'pakistan'."""
+    ladders = {'india': INDIA_VECTORS, 'pakistan': PAKISTAN_VECTORS}.get(tracker, {})
     reads = _scan(articles, ladders)
     levels = {k: r['level'] for k, r in reads.items()}
     return levels, {'version': MATCHER_VERSION, 'tracker': tracker, 'vectors': reads}

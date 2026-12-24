@@ -109,6 +109,7 @@ except Exception as _e:  # never let a missing helper break the scan
 import hashlib
 import requests
 import feedparser
+import asia_signal_matcher as _ASM   # Dec 24 2026: fresh, on-topic, two outlets (shared rules)
 import re
 import threading
 from datetime import datetime, timezone, timedelta
@@ -717,7 +718,7 @@ RSS_FEEDS = {
 def fetch_rss_articles(feed_id, feed_config, max_articles=30):
     """Fetch articles from a single RSS feed."""
     try:
-        resp = requests.get(feed_config['url'], timeout=RSS_TIMEOUT,
+        resp = requests.get(_ASM.fresh_url(feed_config['url']), timeout=RSS_TIMEOUT,
                            headers={'User-Agent': 'AsifahAnalytics-Japan/1.0'})
         if resp.status_code != 200:
             print(f"[Japan Rhetoric RSS] {feed_id}: HTTP {resp.status_code}")
@@ -1001,7 +1002,7 @@ def _classify_article_actor(article):
     for actor_key, keywords in ACTOR_KEYWORDS.items():
         match_count = 0
         for kw in keywords:
-            if kw.lower() in text_norm:
+            if _ASM.phrase_in(kw.lower(), text_norm):
                 match_count += 1
         if match_count > best_match_count:
             best_match_count = match_count
@@ -1014,16 +1015,16 @@ def _check_tripwires(text):
     Returns dict of which tripwires fired."""
     text_norm = _normalize_text(text)
     return {
-        'article9_l2': any(t in text_norm for t in ARTICLE9_L2_TRIGGERS),
-        'article9_l3': any(t in text_norm for t in ARTICLE9_L3_TRIGGERS),
-        'article9_l4': any(t in text_norm for t in ARTICLE9_L4_TRIGGERS),
-        'article9_l5': any(t in text_norm for t in ARTICLE9_L5_TRIGGERS),
-        'taiwan_defense_l3': any(t in text_norm for t in TAIWAN_DEFENSE_L3_TRIGGERS),
-        'taiwan_defense_l4': any(t in text_norm for t in TAIWAN_DEFENSE_L4_TRIGGERS),
-        'strike_capability': any(t in text_norm for t in STRIKE_CAPABILITY_TRIGGERS),
-        'reporting_language': any(t in text_norm for t in REPORTING_LANGUAGE),
-        'brake_language':     any(t in text_norm for t in BRAKE_LANGUAGE),
-        'greenlight_language': any(t in text_norm for t in GREENLIGHT_LANGUAGE),
+        'article9_l2': any(_ASM.phrase_in(t, text_norm) for t in ARTICLE9_L2_TRIGGERS),
+        'article9_l3': any(_ASM.phrase_in(t, text_norm) for t in ARTICLE9_L3_TRIGGERS),
+        'article9_l4': any(_ASM.phrase_in(t, text_norm) for t in ARTICLE9_L4_TRIGGERS),
+        'article9_l5': any(_ASM.phrase_in(t, text_norm) for t in ARTICLE9_L5_TRIGGERS),
+        'taiwan_defense_l3': any(_ASM.phrase_in(t, text_norm) for t in TAIWAN_DEFENSE_L3_TRIGGERS),
+        'taiwan_defense_l4': any(_ASM.phrase_in(t, text_norm) for t in TAIWAN_DEFENSE_L4_TRIGGERS),
+        'strike_capability': any(_ASM.phrase_in(t, text_norm) for t in STRIKE_CAPABILITY_TRIGGERS),
+        'reporting_language': any(_ASM.phrase_in(t, text_norm) for t in REPORTING_LANGUAGE),
+        'brake_language':     any(_ASM.phrase_in(t, text_norm) for t in BRAKE_LANGUAGE),
+        'greenlight_language': any(_ASM.phrase_in(t, text_norm) for t in GREENLIGHT_LANGUAGE),
     }
 
 
@@ -1040,12 +1041,17 @@ def _score_actor_articles(articles_for_actor, is_reporting=False):
         'strike_capability': False,
         'reporting_language': False, 'brake_language': False, 'greenlight_language': False,
     }
+    # Dec 24 2026, the shared evidence rule: a phrase that sets L3+ needs two outlets.
+    carried = {k: set() for k in aggregate_tripwires}
     for art in articles_for_actor:
-        text = ' '.join([art.get('title', ''), art.get('description', ''), art.get('content', '')])
+        text = ' '.join([str(art.get(k) or '') for k in ('title', 'description', 'content')])
         tw = _check_tripwires(text)
         for k, v in tw.items():
             if v:
-                aggregate_tripwires[k] = True
+                carried[k].add(_ASM.outlet_of(art))
+    for k, outlets in carried.items():
+        need = 2 if k.endswith(('_l3', '_l4', '_l5')) or k == 'strike_capability' else 1
+        aggregate_tripwires[k] = len(outlets) >= need
 
     article_count = len(articles_for_actor)
 
@@ -1059,12 +1065,8 @@ def _score_actor_articles(articles_for_actor, is_reporting=False):
     elif aggregate_tripwires['article9_l2']:
         level = 2
     else:
-        # Volume-driven escalation
-        if article_count >= 25:
-            level = 4
-        elif article_count >= 15:
-            level = 3
-        elif article_count >= 8:
+        # Volume tops out at L2 (the house rule; it used to reach L4 at 25 articles)
+        if article_count >= 8:
             level = 2
         elif article_count >= 3:
             level = 1
@@ -1231,6 +1233,8 @@ def scan_japan_rhetoric(force=False, days=7):
             seen_urls.add(url)
             deduped.append(art)
     print(f"[Japan Rhetoric] After dedup: {len(deduped)} articles")
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa).
+    deduped, _recency = _ASM.fresh(deduped, 'Japan Rhetoric')
     # Dec 24 2026: the US line, from the articles above (us_spokes.py, shared). No fetch of its own.
     try:
         import us_spoke_countries

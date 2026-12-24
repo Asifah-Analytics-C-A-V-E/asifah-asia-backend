@@ -96,6 +96,7 @@ except Exception as _e:  # never let a missing helper break the scan
     _asia_cooc = None
 import requests
 import xml.etree.ElementTree as ET
+import asia_signal_matcher as _ASM   # Dec 24 2026: fresh, on-topic, two outlets (shared rules)
 import urllib.parse
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
@@ -1468,7 +1469,7 @@ def _parse_pub_date(pub_str):
 def _fetch_rss(url, source_name, weight=0.85, max_items=20, language='en'):
     articles = []
     try:
-        resp = requests.get(url, timeout=12, headers={'User-Agent': 'Mozilla/5.0'})
+        resp = requests.get(_ASM.fresh_url(url), timeout=12, headers={'User-Agent': 'Mozilla/5.0'})
         if resp.status_code != 200:
             print(f"[China RSS] {source_name}: HTTP {resp.status_code}")
             return []
@@ -1615,7 +1616,7 @@ def _fetch_google_news_rss(query, label, lang='en', gl='US', max_items=15):
     try:
         encoded = urllib.parse.quote(query)
         url = f"https://news.google.com/rss/search?q={encoded}&hl={lang}&gl={gl}&ceid={lang.upper()}-{gl}"
-        resp = requests.get(url, timeout=12, headers={'User-Agent': 'Mozilla/5.0'})
+        resp = requests.get(_ASM.fresh_url(url), timeout=12, headers={'User-Agent': 'Mozilla/5.0'})
         if resp.status_code == 200:
             root = ET.fromstring(resp.content)
             for item in root.findall('.//item')[:max_items]:
@@ -1759,7 +1760,7 @@ def _score_actor(actor_key, articles):
         text    = _zh(f"{title} {desc} {content}")
 
         actor_kws = [_zh(kw) for kw in actor['keywords']]
-        if not any(kw in text for kw in actor_kws[:20]):
+        if not any(_ASM.phrase_in(kw, text) for kw in actor_kws[:20]):
             continue
 
         # Time decay
@@ -1796,7 +1797,7 @@ def _score_actor(actor_key, articles):
         for level in [5, 4, 3, 2, 1]:
             triggers = trigger_map.get(level, [])
             for trigger in triggers:
-                if _zh(trigger) in text:
+                if _ASM.phrase_in(_zh(trigger), text):
                     article_level   = level
                     matched_trigger = trigger
                     if trigger not in matched_triggers:
@@ -1837,20 +1838,16 @@ def _score_actor(actor_key, articles):
     else:
         level = 5
 
-    # Tripwire override -- any match auto-escalates to minimum L4
+    # Dec 24 2026, the shared evidence rule: volume tops out at L2, L3+ needs two
+    # outlets at that level, and a tripwire needs two outlets this week.
+    level = _ASM.hold_to_evidence(level, top_articles)
     for tripwire in actor.get('tripwires', []):
-        for article in articles:
-            text = (
-                (article.get('title', '') or '') + ' ' +
-                (article.get('description', '') or '')
-            )
-            text = _zh(text)
-            if _zh(tripwire) in text:
-                level = max(level, 4)
-                if tripwire not in matched_triggers:
-                    matched_triggers.append(f"TRIPWIRE: {tripwire}")
-                print(f"[China Rhetoric] TRIPWIRE: {actor_key} -> {tripwire}")
-                break
+        outlets = _ASM.tripwire_outlets(tripwire, articles, fold=_zh)
+        if len(outlets) >= 2:
+            level = max(level, 4)
+            if f"TRIPWIRE: {tripwire}" not in matched_triggers:
+                matched_triggers.append(f"TRIPWIRE: {tripwire}")
+            print(f"[China Rhetoric] TRIPWIRE: {actor_key} -> {tripwire} ({len(outlets)} outlets)")
 
     top_articles.sort(key=lambda x: x['contribution'], reverse=True)
 
@@ -1903,7 +1900,7 @@ def _score_china_iran_axis_subscores(articles):
         for dim, ladder in dimensions.items():
             for level in range(5, 0, -1):
                 for phrase in ladder.get(level, []):
-                    if _zh(phrase) in text:
+                    if _ASM.phrase_in(_zh(phrase), text):
                         if level > scores[dim]:
                             scores[dim] = level
                         break
@@ -1957,7 +1954,7 @@ def _score_china_regime_signals(articles):
             # Find highest level matched in this article for this dimension
             for level in range(5, 0, -1):
                 phrases = ladder.get(level, [])
-                if any(_zh(phrase) in text for phrase in phrases):
+                if any(_ASM.phrase_in(_zh(phrase), text) for phrase in phrases):
                     if level > scores[dim]:
                         scores[dim] = level
                     break
@@ -2485,7 +2482,8 @@ def run_china_rhetoric_scan():
         if url:
             seen_urls.add(url)
         deduped.append(a)
-    all_articles = deduped
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa).
+    all_articles, _recency = _ASM.fresh(deduped, 'China Rhetoric')
 
     print(f"[China Rhetoric] Total articles after dedup: {len(all_articles)}")
 
@@ -2571,12 +2569,10 @@ def run_china_rhetoric_scan():
 
     # Recompute outbound_max after amplification
     outbound_max = max(
-        (actor_results[a].get('level', 0) for a in actor_results if a in OUTBOUND_ACTORS),
+        (a.get('level', 0) for a in actor_results.values() if a.get('dashboard') == 'outbound'),
         default=outbound_max
-    ) if 'OUTBOUND_ACTORS' in dir() else max(
-        (a.get('level', 0) for a in actor_results.values()),
-        default=outbound_max
-    )
+    )   # Dec 24 2026: China's level is what China does. Taiwan's own drills and US arms sales
+        # used to count here too, because the list this looked for was never defined.
     overall_level = outbound_max
     overall_label = ESCALATION_LEVELS[overall_level]['label']
 

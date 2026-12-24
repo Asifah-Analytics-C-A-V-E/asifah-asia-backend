@@ -86,6 +86,7 @@ except Exception as _e:  # never let a missing helper break the scan
     _asia_cooc = None
 import requests
 import xml.etree.ElementTree as ET
+import asia_signal_matcher as _ASM   # Dec 24 2026: fresh, on-topic, two outlets (shared rules)
 import urllib.parse
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
@@ -962,7 +963,7 @@ def _parse_pub_date(pub_str):
 def _fetch_rss(url, source_name, weight=0.85, max_items=20):
     articles = []
     try:
-        resp = requests.get(url, timeout=12, headers=_UA)
+        resp = requests.get(_ASM.fresh_url(url), timeout=12, headers=_UA)
         if resp.status_code != 200:
             print(f"[Vietnam RSS] {source_name}: HTTP {resp.status_code}")
             return []
@@ -1050,7 +1051,7 @@ def _fetch_google_news_rss(query, label, lang='en', gl='US', max_items=15):
     try:
         encoded = urllib.parse.quote(query)
         url = f"https://news.google.com/rss/search?q={encoded}&hl={lang}&gl={gl}&ceid={gl}:{lang}"
-        resp = requests.get(url, timeout=12, headers=_UA)
+        resp = requests.get(_ASM.fresh_url(url), timeout=12, headers=_UA)
         if resp.status_code == 200:
             root = ET.fromstring(resp.content)
             for item in root.findall('.//item')[:max_items]:
@@ -1197,7 +1198,7 @@ def _score_actor(actor_key, articles):
         text    = f"{title} {desc} {content}"
 
         actor_kws = [kw.lower() for kw in actor['keywords']]
-        if not any(kw in text for kw in actor_kws[:20]):
+        if not any(_ASM.phrase_in(kw, text) for kw in actor_kws[:20]):
             continue
 
         # Time decay
@@ -1230,7 +1231,7 @@ def _score_actor(actor_key, articles):
         matched_trigger = None
         for level in [5, 4, 3, 2, 1]:
             for trigger in trigger_map.get(level, []):
-                if trigger in text:
+                if _ASM.phrase_in(trigger, text):
                     article_level   = level
                     matched_trigger = trigger
                     if trigger not in matched_triggers:
@@ -1279,10 +1280,7 @@ def _score_actor(actor_key, articles):
     # Tripwire override -- v1.2.0: only when 2+ outlets carry it
     tripwire_hit = False
     for tripwire in actor.get('tripwires', []):
-        outlets = {(a.get('source') or {}).get('name', '') for a in articles
-                   if tripwire in ((a.get('title', '') or '') + ' ' +
-                                   (a.get('description', '') or '')).lower()}
-        outlets.discard('')
+        outlets = _ASM.tripwire_outlets(tripwire, articles)
         if len(outlets) >= 2:
             level = max(level, 4)
             tripwire_hit = True
@@ -1565,7 +1563,8 @@ def run_vietnam_rhetoric_scan():
         if url:
             seen_urls.add(url)
         deduped.append(a)
-    all_articles = deduped
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa).
+    all_articles, _recency = _ASM.fresh(deduped, 'Vietnam Rhetoric')
     print(f"[Vietnam Rhetoric] Total articles after dedup: {len(all_articles)}")
     # Dec 24 2026: the US line, from the articles above (us_spokes.py, shared). No fetch of its own.
     try:

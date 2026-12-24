@@ -52,6 +52,7 @@ import json
 import time
 import threading
 import requests
+import asia_signal_matcher as _ASM   # Dec 24 2026: fresh, on-topic, two outlets (shared rules)
 import re
 from datetime import datetime, timezone, timedelta
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -1172,6 +1173,7 @@ def _score_actor(actor_key, articles):
     weighted_score   = 0.0
     statement_count  = 0
     max_level        = 0
+    mine             = []
 
     actor_kws = [kw.lower() for kw in actor.get('keywords', [])]
     if not actor_kws:
@@ -1184,8 +1186,9 @@ def _score_actor(actor_key, articles):
         text    = f'{title} {desc} {content}'
 
         # Filter: must mention at least one of this actor's keywords
-        if not any(kw in text for kw in actor_kws[:25]):
+        if not any(_ASM.phrase_in(kw, text) for kw in actor_kws[:25]):
             continue
+        mine.append(article)
 
         # ── Time decay ──
         pub_dt    = _parse_pub_date(article.get('publishedAt', ''))
@@ -1224,7 +1227,7 @@ def _score_actor(actor_key, articles):
             for trigger_dict in all_triggers:
                 triggers = trigger_dict.get(level, [])
                 for trigger in triggers:
-                    if trigger in text:
+                    if _ASM.phrase_in(trigger, text):
                         article_level   = level
                         matched_trigger = trigger
                         if trigger not in matched_triggers:
@@ -1271,19 +1274,17 @@ def _score_actor(actor_key, articles):
     else:
         level = 5
 
-    # ── Tripwire override: any tripwire phrase auto-escalates to L4+ ──
+    # Dec 24 2026, the shared evidence rule: volume tops out at L2, L3+ needs two
+    # outlets at that level, and a tripwire needs two outlets this week,
+    # in stories about this actor.
+    level = _ASM.hold_to_evidence(level, top_articles)
     for tripwire in PAKISTAN_TRIPWIRES:
-        for article in articles:
-            text = (
-                (article.get('title', '') or '') + ' ' +
-                (article.get('description', '') or '')
-            ).lower()
-            if tripwire in text:
-                level = max(level, 4)
-                if f'TRIPWIRE: {tripwire}' not in matched_triggers:
-                    matched_triggers.append(f'TRIPWIRE: {tripwire}')
-                print(f'[Pakistan Rhetoric] TRIPWIRE: {actor_key} → {tripwire}')
-                break
+        outlets = _ASM.tripwire_outlets(tripwire, mine)
+        if len(outlets) >= 2:
+            level = max(level, 4)
+            if f"TRIPWIRE: {tripwire}" not in matched_triggers:
+                matched_triggers.append(f"TRIPWIRE: {tripwire}")
+            print(f"[Pakistan Rhetoric] TRIPWIRE: {actor_key} -> {tripwire} ({len(outlets)} outlets)")
 
     top_articles.sort(key=lambda x: x['contribution'], reverse=True)
 
@@ -1331,7 +1332,6 @@ def _score_vector_level(articles, trigger_ladder):
     Returns max level matched (0-5) across all articles in the scan window.
     Independent of which actor the article was attributed to.
     """
-    max_level = 0
     matched   = []
     for article in articles:
         text = (
@@ -1341,18 +1341,18 @@ def _score_vector_level(articles, trigger_ladder):
         ).lower()
         for level in [5, 4, 3, 2, 1]:
             for trigger in trigger_ladder.get(level, []):
-                if trigger in text:
-                    if level > max_level:
-                        max_level = level
-                    matched.append({'level': level, 'trigger': trigger,
-                                    'title': (article.get('title', '') or '')[:120]})
+                if _ASM.phrase_in(trigger, text):
+                    matched.append({'level': level, 'trigger': trigger, 'source': article.get('source'),
+                                    'url': article.get('url', ''),
+                                    'title': (article.get('title', '') or '')})
                     break
             else:
                 continue
             break
-        if max_level >= 5:
-            break    # can't go higher
-    return max_level, matched[:5]
+    # Dec 24 2026, the shared evidence rule: L3+ needs two outlets at that level.
+    matched.sort(key=lambda m: -m['level'])
+    max_level = _ASM.hold_to_evidence(matched[0]['level'], matched) if matched else 0
+    return max_level, [{'level': m['level'], 'trigger': m['trigger'], 'title': m['title'][:120]} for m in matched[:5]]
 
 
 # ============================================
@@ -1709,7 +1709,8 @@ def run_pakistan_rhetoric_scan():
         if url:
             seen_urls.add(url)
         deduped.append(a)
-    all_articles = deduped
+    # Dec 24 2026: old stories never set a level (recency_gate.py, shared with Africa).
+    all_articles, _recency = _ASM.fresh(deduped, 'Pakistan Rhetoric')
     print(f'[Pakistan Rhetoric] Total articles after dedup: {len(all_articles)}')
     # Dec 24 2026: the US line, from the articles above (us_spokes.py, shared). No fetch of its own.
     try:
@@ -1742,6 +1743,22 @@ def run_pakistan_rhetoric_scan():
     baloch_lvl,   baloch_matches   = _score_vector_level(all_articles, BALOCHISTAN_INSURGENCY_TRIGGERS)
     civmil_lvl,   civmil_matches   = _score_vector_level(all_articles, CIVIL_MILITARY_FRICTION_TRIGGERS)
     economic_lvl, economic_matches = _score_vector_level(all_articles, ECONOMIC_STRESS_TRIGGERS)
+
+    # Dec 24 2026: what the headlines say, in case no ladder phrase matched word
+    # for word. Two outlets for L3+, and it only ever raises a vector.
+    try:
+        _said, _said_report = _ASM.vector_cooccurrence('pakistan', all_articles)
+        def _raise(lvl, matches, key):
+            new = _said.get(key, 0)
+            ex = [{'level': e['level'], 'trigger': e['rule'], 'title': e['title'][:120]}
+                  for e in _said_report['vectors'][key]['examples']]
+            return (new, (ex + matches)[:5]) if new > lvl else (lvl, matches)
+        kashmir_lvl, kashmir_matches = _raise(kashmir_lvl, kashmir_matches, 'kashmir')
+        afghan_lvl,  afghan_matches  = _raise(afghan_lvl,  afghan_matches,  'afghanistan_border')
+        baloch_lvl,  baloch_matches  = _raise(baloch_lvl,  baloch_matches,  'balochistan')
+    except Exception as _e:
+        _said_report = None
+        print(f'[Pakistan Rhetoric] headline rules skipped: {str(_e)[:80]}')
 
     print(f'[Pakistan Rhetoric] Vector levels: kashmir L{kashmir_lvl}, '
           f'afghan L{afghan_lvl}, nuclear L{nuclear_lvl}, proxy L{proxy_lvl}, '

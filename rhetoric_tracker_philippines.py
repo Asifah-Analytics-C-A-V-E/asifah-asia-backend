@@ -86,6 +86,7 @@ import threading
 import time
 import requests
 import xml.etree.ElementTree as ET
+import asia_signal_matcher as _ASM   # Dec 24 2026: fresh, on-topic, two outlets (shared rules)
 import urllib.parse
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
@@ -592,7 +593,7 @@ def _parse_pub_date(pub_str):
 def _fetch_rss(url, source_name, weight=0.85, max_items=25, language='en'):
     articles = []
     try:
-        resp = requests.get(url, timeout=12, headers=_UA)
+        resp = requests.get(_ASM.fresh_url(url), timeout=12, headers=_UA)
         if resp.status_code != 200:
             print(f"[Philippines RSS] {source_name}: HTTP {resp.status_code}")
             return [], f'http_{resp.status_code}'
@@ -626,7 +627,7 @@ def _fetch_google_news_rss(query, label, lang='en', gl='PH', max_items=20):
     try:
         url = (f"https://news.google.com/rss/search?q={urllib.parse.quote(query)}"
                f"&hl={lang}&gl={gl}&ceid={gl}:{lang.split('-')[0] if lang != 'zh-CN' else 'zh-Hans'}")
-        resp = requests.get(url, timeout=12, headers=_UA)
+        resp = requests.get(_ASM.fresh_url(url), timeout=12, headers=_UA)
         if resp.status_code != 200:
             return [], f'http_{resp.status_code}'
         root = ET.fromstring(resp.content)
