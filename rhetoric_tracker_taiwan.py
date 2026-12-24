@@ -1723,6 +1723,8 @@ def run_taiwan_rhetoric_scan():
     try:
         import us_spoke_countries
         us_spoke_countries.run('taiwan', all_articles)
+        import hub_spoke_countries
+        hub_spoke_countries.run('china', 'taiwan', all_articles)
     except Exception as _us_err:
         print(f"[US spokes] taiwan skipped: {str(_us_err)[:80]}")
 

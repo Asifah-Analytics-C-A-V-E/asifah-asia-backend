@@ -1239,6 +1239,8 @@ def scan_japan_rhetoric(force=False, days=7):
     try:
         import us_spoke_countries
         us_spoke_countries.run('japan', deduped)
+        import hub_spoke_countries
+        hub_spoke_countries.run('china', 'japan', deduped)
     except Exception as _us_err:
         print(f"[US spokes] japan skipped: {str(_us_err)[:80]}")
 

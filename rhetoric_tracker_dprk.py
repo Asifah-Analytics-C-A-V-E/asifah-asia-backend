@@ -39,10 +39,9 @@ WHAT IT WRITES
         node_class: 'peer'  on the Russia wheel (COMBATANT, not supplier --
                             troops in Kursk, a memorial wall with 2,288 names)
         node_class: 'client' on the China wheel (the dependency)
-    THE CHINA SPOKE IS THE POINT. `spoke:china:kazakhstan` has been sitting in
-    Redis written-but-unread because a reader for a one-spoke rim is premature.
-    DPRK makes it TWO. Two spokes justify the reader, and China's tracker
-    becomes a hub -- exactly the way Russia's did.
+  - spoke:dprk:{russia,china,south_korea,japan,us,iran}  (Dec 24 2026: the
+        North Korea wheel) plus spoke:china:dprk and spoke:russia:dprk, all
+        through hub_spokes.py on this tracker's own articles
   - tempo:dprk:counts:{date}  (statements — the KCNA cadence)
 
 CONTRACT (do not rename these three; the Korea Market Watch card reads them):
@@ -492,10 +491,7 @@ def _write_crosstheater_fingerprint(result, interp):
     shipping shells. It is now a COMBATANT -- troops in Kursk, a memorial wall
     with 2,288 names. Peers are read wheel-to-wheel, not counted as spokes.
 
-    CHINA WHEEL: node_class 'client'. THIS IS THE ONE THAT MATTERS ARCHITECTURALLY.
-    `spoke:china:kazakhstan` has been sitting in Redis written-but-unread, because
-    building a reader for a one-spoke rim is premature. This is spoke #2. Two
-    spokes justify the reader -- and China's tracker gets to become a hub.
+    CHINA WHEEL: node_class 'client', written by _write_hub_lines.
     """
     try:
         lev  = interp.get('leverage_integrity') or {}
@@ -547,36 +543,41 @@ def _write_crosstheater_fingerprint(result, interp):
             'spokes': {
                 'russia': {
                     'node_class': 'peer',
-                    'note': ('COMBATANT, not supplier. Troops committed to Kursk; '
-                             'casualties in the thousands. Read wheel-to-wheel; do NOT '
-                             'count toward any proxy-activation ladder.'),
+                    'note': 'North Korean troops and weapons are in Russia\u2019s war.',
                 },
                 'china': {
                     'node_class': 'client',
-                    'note': ('Economic lifeline and dependency. SPOKE #2 on the China '
-                             'rim -- with Kazakhstan, this is the pair that justifies '
-                             'building the China wheel reader.'),
+                    'note': 'China is North Korea\u2019s economic lifeline.',
                 },
                 'iran': {
                     'node_class': 'dyad',
-                    'note': 'Missile-technology dyad, historical. Thin; surface only.',
+                    'note': 'An old missile-technology tie.',
                 },
             },
         }
         _redis_set('crosstheater:dprk:fingerprint', fingerprint, ttl=30 * 3600)
-        # The China-rim spoke key, in the same shape Kazakhstan writes.
-        _redis_set('spoke:china:dprk', {
-            'ts': fingerprint['ts'], 'spoke': 'dprk', 'node_class': 'client',
-            'level': level,                          # Dec 23 2026: 0-6, not the 0-100 score
-            'score': result.get('theatre_score', 0),
-            'leverage_integrity': lev.get('integrity'),
-            'dependency_note': 'China controls the oxygen: trade, oil, the Yalu-Tumen border.',
-        }, ttl=30 * 3600)
-        print(f"[DPRK Rhetoric] ✅ Fingerprint written (leverage "
-              f"{lev.get('integrity')}/100 {lev.get('state')}) + spoke:china:dprk "
-              f"[SPOKE #2 — the China wheel reader is now justified]")
+        # Dec 24 2026: spoke:china:dprk is written with the other lines now
+        # (_write_hub_lines). It used to repeat this country's own level.
+        print(f"[DPRK Rhetoric] Fingerprint written (leverage "
+              f"{lev.get('integrity')}/100 {lev.get('state')})")
     except Exception as e:
         print(f'[DPRK Rhetoric] Fingerprint write error: {str(e)[:110]}')
+
+
+def _write_hub_lines(articles, interp):
+    """North Korea's own wheel, and its place on China's and Russia's.
+    Reads the articles this scan already has; no fetch of its own."""
+    try:
+        import hub_spoke_countries as lines
+        for other in ('russia', 'china', 'south_korea', 'japan', 'us', 'iran'):
+            lines.run('dprk', other, articles)
+        # The China tracker's page reads leverage_integrity and dependency_note.
+        lines.run('china', 'dprk', articles,
+                  leverage_integrity=(interp.get('leverage_integrity') or {}).get('integrity'),
+                  dependency_note='China controls the oxygen: trade, oil, the Yalu and Tumen border.')
+        lines.run('russia', 'dprk', articles)
+    except Exception as e:
+        print(f'[DPRK Rhetoric] Hub lines skipped: {str(e)[:110]}')
 
 
 # ════════════════════════════════════════════════════════════
@@ -790,6 +791,7 @@ def run_dprk_rhetoric_scan(force=False):
 
     _redis_set(REDIS_KEY_LATEST, result)
     _write_crosstheater_fingerprint(result, interp)
+    _write_hub_lines(articles, interp)
     _redis_lpush_trim(REDIS_KEY_HISTORY, {
         'cached_at': result['cached_at'], 'theatre_score': score, 'alert_level': alert,
         'theatre_level': result['theatre_level'],

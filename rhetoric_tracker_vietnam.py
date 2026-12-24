@@ -1570,6 +1570,8 @@ def run_vietnam_rhetoric_scan():
     try:
         import us_spoke_countries
         us_spoke_countries.run('vietnam', all_articles)
+        import hub_spoke_countries
+        hub_spoke_countries.run('china', 'vietnam', all_articles)
     except Exception as _us_err:
         print(f"[US spokes] vietnam skipped: {str(_us_err)[:80]}")
 

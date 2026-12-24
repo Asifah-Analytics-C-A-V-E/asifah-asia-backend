@@ -1119,16 +1119,15 @@ def _write_spokes(result, articles=None):
     hinge = {'duterte_pull_level': pp['duterte_pull'], 'manila_posture_level': pp['manila_posture'],
              'note': 'Duterte camp = the domestic pull toward Beijing (2016 "separation", Beijing pivot).'}
     a = result['actors']
-    china_top = max(INBOUND_ACTOR_KEYS, key=lambda k: a[k]['level'])
-    _redis_setex('spoke:china:philippines', {
-        'ts': ts, 'spoke': 'philippines', 'hub': 'china', 'node_class': 'adversary',
-        'level': pp['china_push'],
-        'relationship': 'First-island-chain claimant under coast guard / militia pressure; US treaty ally.',
-        'top_signal': _actor_sentence(china_top, a[china_top]) if pp['china_push'] >= 2 else '',
-        'trajectory': pp['trajectories']['china'],
-        'domestic_hinge': hinge, 'push_pull_state': pp['state'],
-        'source': 'rhetoric_tracker_philippines', 'version': TRACKER_VERSION,
-    }, SPOKE_TTL)
+    # Dec 24 2026: read like every other China line (hub_spokes.py): the level and
+    # the headline come from stories naming both sides, English ones first.
+    try:
+        import hub_spoke_countries
+        hub_spoke_countries.run('china', 'philippines', articles or [], domestic_hinge=hinge,
+                                push_pull_state=pp['state'], tracker_level=pp['china_push'],
+                                version=TRACKER_VERSION)
+    except Exception as e:
+        print(f"[Philippines Rhetoric] China spoke skipped: {str(e)[:80]}")
     us_payload = {
         'ts': ts, 'spoke': 'philippines', 'hub': 'us', 'node_class': 'guarantor_ally',
         'level': pp['us_anchor'],

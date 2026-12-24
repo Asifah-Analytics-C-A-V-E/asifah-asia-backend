@@ -2079,20 +2079,17 @@ def _build_india_signal_text(theatre_level, theatre_label, theatre_score,
     # ── LONG TEXT (the full so-what) ──────────────────────────────────────
     long = (
         f'{flag} INDIA at L{theatre_level} {theatre_label} '
-        f'({lit_dashboards}/3 dashboards lit). '
+        f'({lit_dashboards} of its 3 readings active: what India does, what presses on it, and its politics at home). '
     )
     if upstream_stressors:
         long += f'Upstream pressure: {stressors_long}. '
     if absorption_count > 0:
-        long += f'{absorption_count} absorption signature(s) firing. '
+        long += f'{absorption_count} sign(s) that outside shocks are reaching India at home. '
     if l5_gate.get('any'):
-        long += f'L5 gate: {l5_gate["reason"]}. '
-    else:
-        long += 'No L5 axis gate fired — absorber-class posture without kinetic/humanitarian/economic/diplomatic L5 trigger. '
+        long += f'At the top level because: {l5_gate["reason"]}. '
     long += (
-        "India is the platform's first absorber-class tracker; readings reflect "
-        "absorbed pressure from Iran/China/Pakistan/US theaters, not autonomous "
-        "Indian initiation."
+        "Much of India's reading is pressure that starts elsewhere: Iran, China, "
+        "Pakistan and the US."
     )
 
     return short[:120], long
@@ -2658,6 +2655,9 @@ def run_india_rhetoric_scan():
     try:
         import us_spoke_countries
         us_spoke_countries.run('india', articles)
+        import hub_spoke_countries
+        hub_spoke_countries.run('china', 'india', articles)
+        hub_spoke_countries.run('russia', 'india', articles)
     except Exception as _us_err:
         print(f"[US spokes] india skipped: {str(_us_err)[:80]}")
 
@@ -2692,6 +2692,14 @@ def run_india_rhetoric_scan():
                 _adv['level_color'] = ESCALATION_LEVELS[_peak]['color']
                 if isinstance(_adv.get('matched_triggers'), list):
                     _adv['matched_triggers'].insert(0, f"cooc:L{_peak}:vector")
+                # Dec 24 2026: a raised level shows the headlines that raised it.
+                _why = max(('china_lac', 'pakistan_loc'), key=lambda v: vector_levels.get(v, 0))
+                _ex = cooccurrence_report.get('vectors', {}).get(_why, {}).get('examples', [])
+                if isinstance(_adv.get('top_articles'), list):
+                    _adv['top_articles'][:0] = [
+                        {'title': e['title'], 'url': e['url'], 'source': e['source'] or e['outlet'],
+                         'publishedAt': e['publishedAt'], 'level': e['level'], 'trigger': 'cooc:' + e['rule']}
+                        for e in _ex if e['level'] >= 2][:3]
             print(f"[India Rhetoric] cooc vectors: {vector_levels}")
         except Exception as _e:
             print(f"[India Rhetoric] cooc error: {str(_e)[:80]}")
