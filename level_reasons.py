@@ -170,14 +170,23 @@ _SAY = {
     'routine_response': 'Japan\u2019s forces watched or answered foreign forces this week.',
 }
 _ORDER = {r: i for i, r in enumerate(_SAY)}
+# A tie, a talk or a mention explains a level only when no threat or act does.
+_SOFT = set(list(_SAY)[_ORDER['tao_statement']:]) | {'court_case', 'faction'}
+_LEADS = re.compile(r"^\s*(?:[(\[](?:\d+\w* )?(?:LEAD|LD|URGENT|BREAKING|EDITORIAL|WATCH|VIDEO|UPDATED?)[)\]]|(?:BREAKING|WATCH|VIDEO|EXCLUSIVE|UPDATED?)\s*[:|])\s*", re.I)
 
 # A more exact first sentence, used only when a saved headline says it.
 _EXACT = {
+    'build_up': [(re.compile(r"\b(?:vow\w*|pledg\w*|call\w*|order\w*)\b.{0,60}\b(?:nuclear expansion|expand\w* (?:its )?nuclear|more nuke\w*|more nuclear)\b", re.I),
+                  'Kim Jong Un\u2019s government said it will expand its nuclear weapons.')],
     'fracture': [(re.compile(r"\bduterte\b.*\bimpeach\w*\b.*\b(?:convict\w*|verdict)\b|\bconvict\w*\b.*\bduterte\b.*\bimpeach", re.I),
                   'Sara Duterte, who was vice president, was convicted in her impeachment trial.')],
 }
 # A second sentence, used only when a saved headline says it.
 _ALSO = {
+    'build_up': [
+        (re.compile(r"\bn(?:orth|\.) korea\b.{0,40}\b(?:accus\w*|warn\w*|threaten\w*)\b.{0,60}\bjapan\b"
+                    r"|\bn(?:orth|\.) korea\b.{0,80}\bthreaten\w*\b.{0,30}\bjapan\b", re.I), 'It also made threats about Japan.'),
+    ],
     'pakistan_strikes': [
         (re.compile(r"\b(?:afghan\w*|taliban|kabul)\b.{0,60}\b(?:retaliat\w*|hits? back|struck back|strikes? back|claims?)\b.{0,60}"
                     r"\b(?:strikes?|airstrikes?|attacks?)\b", re.I), 'The Taliban say they struck back.'),
@@ -289,7 +298,7 @@ def _find(theatre, raw, level):
     if not groups:
         return None
     # The rule at the country's own level comes first, then the one most outlets carry.
-    (lv, rule), g = min(groups.items(), key=lambda kv: (-kv[0][0], all(_DOUBT.search(a['title']) for a in kv[1].values()),
+    (lv, rule), g = min(groups.items(), key=lambda kv: (-kv[0][0], kv[0][1] in _SOFT, all(_DOUBT.search(a['title']) for a in kv[1].values()),
                                                        -min(2, len(kv[1])), -len(kv[1]) if kv[0][0] < 3 else 0,
                                                        _ORDER[kv[0][1]]))
     if lv < min(level, 2):
@@ -374,7 +383,7 @@ def _build(theatre, raw, level, name):
         reason = 'This week\u2019s reports together set the level. No single event stands out.'
         if ex.get('headline'):
             item = {'title': ex['headline'], 'outlet': ex.get('outlet')}
-    head = _m.headline_of(item).strip() if item else ''
+    head = _LEADS.sub('', _m.headline_of(item).strip()) if item else ''
     first = re.match(r"(.{40,}?[a-z)]{3})\. [A-Z]", head)          # a post: its first sentence is the headline
     head = _cut(first.group(1) if first else head)
     paper = outlet(item) if item else ''
