@@ -1296,7 +1296,8 @@ RSS_SOURCES = {
     # that Asia-regional feeds don't prioritize.
     # ============================================
     'jpost': {
-        'url': 'https://rss.jpost.com/rss/rssfeedsheadlines.aspx',
+        # Dec 24 2026: rss.jpost.com's headlines feed stopped in June 2025; this one is current.
+        'url': 'https://www.jpost.com/rss/rssfeedsfrontpage.aspx',
         'name': 'Jerusalem Post',
         'weight': 0.90,
         'note': 'Breaks China-Iran cooperation stories; Mossad-adjacent sourcing',
@@ -1466,6 +1467,14 @@ def _parse_pub_date(pub_str):
     return None
 
 
+def _drop_pictures(text):
+    """Dec 24 2026: some feeds (Jerusalem Post) open the summary with a picture tag
+    whose caption fills the characters we keep. Drop it, so the summary is read
+    and an old photo's caption is not."""
+    import re
+    return re.sub(r'<img\b[^>]*>', ' ', text).strip()
+
+
 def _fetch_rss(url, source_name, weight=0.85, max_items=20, language='en'):
     articles = []
     try:
@@ -1495,7 +1504,7 @@ def _fetch_rss(url, source_name, weight=0.85, max_items=20, language='en'):
                 continue
             articles.append({
                 'title':       title_el.text.strip(),
-                'description': (desc_el.text or title_el.text or '')[:500] if desc_el is not None else '',
+                'description': _drop_pictures(desc_el.text or title_el.text or '')[:500] if desc_el is not None else '',
                 'url':         link_el.text.strip() if link_el is not None and link_el.text else '',
                 'publishedAt': pub_el.text if pub_el is not None else '',
                 'source':      {'name': source_name},
