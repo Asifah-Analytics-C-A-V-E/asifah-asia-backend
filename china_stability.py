@@ -82,6 +82,9 @@ _stability_running = False
 # ============================================
 # LEADERSHIP — static reference data
 # ============================================
+# Verified Dec 24 2026 (Jamestown Foundation, 3 Nov 2026; China MFA, 13 Dec 2026; Reuters, 24 Dec 2026).
+# Re-verify after the 21st Party Congress (autumn 2027) or any CMC change.
+CHINA_LEADERSHIP_AS_OF = '2026-12-24'
 CHINA_LEADERSHIP = [
     {
         'role':      'General Secretary / President / CMC Chairman',
@@ -102,10 +105,10 @@ CHINA_LEADERSHIP = [
         'risk_note': 'Oversees property crisis response and trade war management',
     },
     {
-        'role':      'Director, Central Foreign Affairs Commission',
+        'role':      'Foreign Minister / Director, Office of the Central Commission for Foreign Affairs',
         'name':      'Wang Yi',
         'since':     '2023',
-        'note':      'Foreign policy chief; also State Councilor; key interlocutor with US',
+        'note':      'Politburo member and foreign policy chief; back as Foreign Minister since July 2023; key interlocutor with US',
         'status':    'active',
         'flag':      '🇨🇳',
         'risk_note': 'Manages Taiwan Strait and South China Sea diplomatic escalation',
@@ -113,11 +116,11 @@ CHINA_LEADERSHIP = [
     {
         'role':      'Minister of National Defense',
         'name':      'Dong Jun',
-        'since':     '2024',
-        'note':      'PLAN admiral; replaced Dong Jun after predecessor removed for corruption',
+        'since':     'Dec 2023',
+        'note':      'Navy admiral; replaced Li Shangfu, who was removed after seven months. Not a member of the Central Military Commission',
         'status':    'active',
         'flag':      '🇨🇳',
-        'risk_note': 'PLA purges of Rocket Force (2023) and defense ministry signal Xi control concerns',
+        'risk_note': 'The purge has reached the top command: only Xi and Zhang Shengmin remain on the Central Military Commission, and 25 of the Central Committee\'s 44 military members are confirmed expelled (Nov 2026)',
     },
     {
         'role':      'Governor, People\'s Bank of China',
@@ -1266,6 +1269,7 @@ def run_china_stability_scan():
 
         # Leadership reference data
         'leadership':      CHINA_LEADERSHIP,
+        'leadership_as_of': CHINA_LEADERSHIP_AS_OF,
 
         # Shorthand for frontend card
         'econ_level':      econ_level,
