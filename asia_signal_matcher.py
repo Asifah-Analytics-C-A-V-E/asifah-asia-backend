@@ -36,7 +36,7 @@ WHAT IT DOES
   * CORROBORATION: L3+ needs 2+ different outlets at that level; one outlet
     alone tops out at L2. Same rule as the ME and Africa trackers.
   * It only ever RAISES an actor (or vector) level -- max(old, co-occurrence).
-    Every raise is recorded: 'cooc:L<n>:<rule>' in matched_triggers, the
+    Every raise is recorded: the rule, in plain words, in matched_triggers, the
     headlines in top_articles (marked via='cooccurrence'), and a
     `cooccurrence` report on the payload.
 
@@ -846,6 +846,7 @@ def _scan(articles, ladders):
     per = {k: {} for k in ladders}
     rule_at = {k: {} for k in ladders}
     examples = {k: [] for k in ladders}
+    fired = {k: 0 for k in ladders}
     for a in articles:
         nt = norm(_text(a))
         outlet = outlet_of(a)
@@ -857,6 +858,7 @@ def _scan(articles, ladders):
                 lvl = 2                     # an article that asks a question isn't an event
             if lvl >= 4 and ev and any(_past_event(norm(e).rstrip('*'), nt) for e in ev if e in _NAMED_DRILLS):
                 lvl = 1                     # last year's named drill, retold
+            fired[k] += 1
             if lvl > per[k].get(outlet, 0):
                 per[k][outlet] = lvl
             rule_at[k].setdefault(lvl, rname)
@@ -874,9 +876,35 @@ def _scan(articles, ladders):
         # the same level, a headline an English reader can read goes first.
         examples[k] = sorted(examples[k], key=lambda e: (-e['level'], bool(_NONLATIN.search(e['title']))))[:5]
         peak = max(per[k].values()) if per[k] else 0
-        out[k] = {'level': L, 'raw_peak': peak, 'outlets': len(per[k]), 'rule': rule_at[k].get(L) or '',
+        out[k] = {'level': L, 'raw_peak': peak, 'outlets': len(per[k]), 'articles': fired[k], 'rule': rule_at[k].get(L) or '',
                   'held_back_for_corroboration': peak > L, 'examples': examples[k]}
     return out
+
+
+_PLAIN = {
+    'beijing_words': 'statement from Beijing', 'mfa_words': 'foreign ministry statement',
+    'pla_heavy': 'major military activity', 'pla_presence': 'military presence near Taiwan',
+    'tao_statement': 'Taiwan Affairs Office statement', 'tao_threat': 'Taiwan Affairs Office threat',
+    'xi_on_taiwan': 'Xi on Taiwan', 'xi_on_force': 'Xi on the use of force',
+    'econ_measure': 'economic measure', 'econ_link': 'economic tie', 'econ_pressure': 'economic pressure',
+    'econ_on_taiwan': 'economic pressure on Taiwan', 'us_arms_taiwan': 'US arms for Taiwan',
+    'us_taiwan': 'US and Taiwan', 'us_vn': 'US and Vietnam', 'us_vn_security': 'US and Vietnam security ties',
+    'us_india_trade': 'US and India trade', 'us_trade_coercion': 'US trade pressure',
+    'taiwan_military': 'Taiwan military', 'japan_on_taiwan': 'Japan on Taiwan',
+    'japan_china_friction': 'Japan and China at odds', 'pm_on_china_taiwan': 'prime minister on China and Taiwan',
+    'vn_sovereignty': 'Vietnam sovereignty claim', 'vn_maritime_action': 'Vietnam action at sea',
+    'loc_fire': 'fire across the Line of Control', 'lac_clash': 'clash on the China border',
+    'lac_buildup': 'build-up on the China border', 'india_pak_tension': 'India and Pakistan tension',
+    'india_pak_threat': 'India and Pakistan threats', 'china_india_tension': 'China and India tension',
+    'mdt_invoked': 'defense treaty invoked', 'process': 'talks', 'process_strain': 'talks under strain',
+    'scs_presence': 'presence in the South China Sea', 'wps_presence': 'presence in the West Philippine Sea',
+    'ttp_activity': 'Pakistani Taliban activity', 'ttp_attack': 'Pakistani Taliban attack',
+}
+
+
+def plain(rule):
+    """A rule's name as the reader sees it on a tracker page."""
+    return _PLAIN.get(rule) or str(rule or '').replace('_', ' ') or 'reported'
 
 
 def apply_actor_cooccurrence(tracker, articles, actor_results, level_labels=None):
@@ -897,13 +925,15 @@ def apply_actor_cooccurrence(tracker, articles, actor_results, level_labels=None
                 ar['level_color'] = level_labels[after].get('color', ar.get('level_color'))
             mt = ar.setdefault('matched_triggers', [])
             if isinstance(mt, list):
-                mt.insert(0, f"cooc:L{after}:{r['rule']}")
+                mt.insert(0, plain(r['rule'] or (r['examples'][0]['rule'] if r['examples'] else '')))
             ta = ar.setdefault('top_articles', [])
             if isinstance(ta, list):
                 ta[:0] = [{'title': ex['title'], 'url': ex['url'], 'source': ex['source'],
                            'publishedAt': ex['publishedAt'], 'level': ex['level'],
-                           'trigger': f"cooc:{ex['rule']}", 'via': 'cooccurrence'}
+                           'trigger': plain(ex['rule']), 'via': 'cooccurrence'}
                           for ex in r['examples'][:3]]
+        if after and 'article_count' in ar:     # the card's count covers the headlines behind the level
+            ar['article_count'] = max(int(ar.get('article_count') or 0), r['articles'])
         ar['cooc_level'] = r['level']
         ar['cooc_outlets'] = r['outlets']
         report['actors'][aid] = {'before': before, 'after': after, 'cooc_level': r['level'],
