@@ -53,7 +53,7 @@ ENDPOINTS
   /api/asia/actor-matrix?actor=taiwan     pairs touching one card
   /api/asia/actor-matrix/debug            per tracker: actors, vectors, which pairs read them
 
-Cost: Redis reads only (10 trackers), cached 15 min. No external fetch, ever.
+Cost: Redis reads only (11 trackers), cached 15 min. No external fetch, ever.
 """
 
 import os
@@ -63,7 +63,7 @@ from datetime import datetime, timezone
 
 import requests
 
-MATRIX_VERSION = '1.2.0'   # Dec 24 2026: South Korea rows (new tracker) | v1.1.0 Nov 2 2026 (pm): Philippines + China->India (LAC) rows
+MATRIX_VERSION = '1.3.0'   # Dec 24 2026: Australia rows (new tracker) | v1.2.0 Dec 24 2026: South Korea rows | v1.1.0 Nov 2 2026 (pm): Philippines + China->India (LAC) rows
 CACHE_KEY = 'actor_matrix:asia:latest'
 PREV_KEY = 'actor_matrix:asia:previous_levels'
 CACHE_SEC = 15 * 60
@@ -87,6 +87,7 @@ DEFAULT_TRACKER_KEYS = {
     'afghanistan': 'rhetoric:afghanistan:latest', 'dprk': 'rhetoric:dprk:latest',
     'philippines': 'rhetoric:philippines:latest',
     'south_korea': 'rhetoric:south_korea:latest',
+    'australia': 'rhetoric:australia:latest',
 }
 # Trackers whose ACTOR levels are article counts unless a tripwire fired.
 VOLUME_ACTOR_TRACKERS = {'japan', 'dprk', 'afghanistan'}
@@ -95,6 +96,7 @@ CN, TW, JP, VN, US, IN, PK, AF, KP, KR, RU, IR = (
     '🇨🇳', '🇹🇼', '🇯🇵', '🇻🇳', '🇺🇸', '🇮🇳', '🇵🇰', '🇦🇫', '🇰🇵', '🇰🇷', '🇷🇺', '🇮🇷')
 GULF, GROUP = '🌐', '🏴'
 PH = '🇵🇭'
+AU = '🇦🇺'
 
 
 def _P(pid, kind, actor, a_flag, target, t_flag, keys, sources, theatre, note=''):
@@ -175,6 +177,18 @@ PAIRS = [
        note='A guarantor that is also pressing: in December 2026 President Trump tied US troops to the trade gap.'),
     _P('south_korea<>japan', 'dyad', 'South Korea', KR, 'Japan', JP, ['south_korea', 'japan'],
        [('vector', 'south_korea', 'japan')], 'south_korea', note='Security partners who still argue over Dokdo and the war.'),
+    _P('china>australia', 'pressure', 'China (trade, ships, spying)', CN, 'Australia', AU, ['china', 'australia'],
+       [('vector', 'australia', 'china'), ('vector', 'australia', 'military')], 'australia',
+       note='China is also Australia\'s biggest customer, so this row can be busy with ordinary trade news.'),
+    _P('china>pacific', 'pressure', 'China & Australia, competing', CN, 'Pacific islands', '🏝️', ['china', 'australia'],
+       [('vector', 'australia', 'pacific')], 'australia',
+       note='Read from Canberra\'s side: treaties, police, money and ports. Busy does not mean China is winning.'),
+    _P('us>australia', 'patron', 'United States (treaty ally)', US, 'Australia (submarines · bases · tariffs)', AU, ['australia'],
+       [('vector', 'australia', 'alliance')], 'australia',
+       note='A protector that also sets tariffs: both sides of the tie are read here.'),
+    _P('australia>naoero', 'patron', 'Australia (pays, sends migrants)', AU, 'Naoero (Nauru)', '🇳🇷', ['australia'],
+       [('vector', 'australia', 'migration')], 'australia',
+       note='Naoero is Nauru\'s official name since July 2026. The row reads all Australian migration news, not the island alone.'),
     _P('dprk>rok_japan', 'pressure', 'North Korea', KP, 'South Korea & Japan', KR, ['north_korea', 'south_korea', 'japan'],
        [('pct', 'dprk', None), ('actor', 'japan', 'dprk_threat')], 'dprk',
        note='DPRK reads INVERTED: Pyongyang escalates when its leverage decays, so a quiet tracker is not a calm one.'),

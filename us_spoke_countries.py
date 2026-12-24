@@ -1,6 +1,6 @@
 """
 us_spoke_countries.py -- Asifah Analytics -- Asia backend
-v1.0.0 -- 24 December 2026
+v1.1.0 -- 24 December 2026 (South Korea and Australia added)
 
 US lines for the Asia trackers: what kind of tie each one is, and why it
 matters. us_spokes.py (shared) does the reading and grading, on articles each
@@ -18,6 +18,10 @@ import us_spokes
 # the Korean War stay out.
 us_spokes._RX['south_korea'] = re.compile(
     us_spokes.WORDS['south_korea'] + r"|\bs\. ?korean?s?\b|(?<!north )(?<!n\. )(?<!n\.)\bkorean?s?\b(?!\s+(?:peninsula|war)\b)", re.I)
+
+# Not in the shared word list yet. The UN rapporteur Francesca Albanese is not the prime minister.
+AU_WORDS = r"\baustralia(?:n|ns)?\b|\baussies?\b|\bcanberra\b|\baukus\b|\bpine gap\b|\bhmas\b|(?<!francesca )\balbanese\b"
+us_spokes._RX['australia'] = re.compile(AU_WORDS, re.I)
 
 COUNTRIES = {
     'taiwan': {
@@ -54,6 +58,11 @@ COUNTRIES = {
         'node_class': 'guarantor_ally',
         'why': ('About 28,500 US troops defend South Korea. In December 2026 President Trump said he could pull them over trade, '
                 'so allies from Tokyo to Warsaw are watching what protection costs.'),
+    },
+    'australia': {
+        'node_class': 'guarantor_ally',
+        'why': ('Australia plans to buy US nuclear-powered submarines and hosts US Marines and the Pine Gap listening post. '
+                'A war over Taiwan would lean on its bases, so doubts on either side reach all of Asia.'),
     },
     'afghanistan': {
         'node_class': 'unrecognised_government',
