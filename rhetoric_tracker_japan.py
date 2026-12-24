@@ -1231,6 +1231,12 @@ def scan_japan_rhetoric(force=False, days=7):
             seen_urls.add(url)
             deduped.append(art)
     print(f"[Japan Rhetoric] After dedup: {len(deduped)} articles")
+    # Dec 24 2026: the US line, from the articles above (us_spokes.py, shared). No fetch of its own.
+    try:
+        import us_spoke_countries
+        us_spoke_countries.run('japan', deduped)
+    except Exception as _us_err:
+        print(f"[US spokes] japan skipped: {str(_us_err)[:80]}")
 
     # ── Classify each article by actor ──
     by_actor = {k: [] for k in ACTORS.keys()}

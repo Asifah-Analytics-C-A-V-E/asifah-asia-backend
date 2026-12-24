@@ -1719,6 +1719,12 @@ def run_taiwan_rhetoric_scan():
     all_articles = deduped
 
     print(f"[Taiwan Rhetoric] Total articles after dedup: {len(all_articles)}")
+    # Dec 24 2026: the US line, from the articles above (us_spokes.py, shared). No fetch of its own.
+    try:
+        import us_spoke_countries
+        us_spoke_countries.run('taiwan', all_articles)
+    except Exception as _us_err:
+        print(f"[US spokes] taiwan skipped: {str(_us_err)[:80]}")
 
     # Score all actors
     actor_results = {}

@@ -1110,7 +1110,7 @@ def _build_push_pull(result, history):
     }
 
 
-def _write_spokes(result):
+def _write_spokes(result, articles=None):
     """spoke:china:philippines + spoke:us:philippines (spoke_wheel_reader convention 1).
     Each carries the hinge, so either wheel's reader sees the domestic pull."""
     pp = result['push_pull']
@@ -1128,7 +1128,7 @@ def _write_spokes(result):
         'domestic_hinge': hinge, 'push_pull_state': pp['state'],
         'source': 'rhetoric_tracker_philippines', 'version': TRACKER_VERSION,
     }, SPOKE_TTL)
-    _redis_setex('spoke:us:philippines', {
+    us_payload = {
         'ts': ts, 'spoke': 'philippines', 'hub': 'us', 'node_class': 'guarantor_ally',
         'level': pp['us_anchor'],
         'relationship': '1951 Mutual Defense Treaty; EDCA sites; Typhon / NMESIS on Luzon.',
@@ -1136,7 +1136,18 @@ def _write_spokes(result):
         'trajectory': pp['trajectories']['us'],
         'domestic_hinge': hinge, 'push_pull_state': pp['state'],
         'source': 'rhetoric_tracker_philippines', 'version': TRACKER_VERSION,
-    }, SPOKE_TTL)
+    }
+    # Dec 24 2026: a sourced headline, a plain sentence and why it matters
+    # (us_spokes.py, shared). Support for an ally tops out at L2.
+    try:
+        import us_spokes
+        import us_spoke_countries
+        us_payload['why'] = us_spoke_countries.COUNTRIES['philippines']['why']
+        us_payload['country'] = 'philippines'
+        us_payload = us_spokes.enrich(us_payload, 'philippines', articles or [])
+    except Exception as e:
+        print(f"[Philippines Rhetoric] US spoke headline skipped: {str(e)[:80]}")
+    _redis_setex('spoke:us:philippines', us_payload, SPOKE_TTL)
 
 
 # ============================================
@@ -1264,7 +1275,7 @@ def run_philippines_rhetoric_scan():
 
     _write_philippines_fingerprint(result)
     try:
-        _write_spokes(result)
+        _write_spokes(result, articles)
     except Exception as e:
         print(f"[Philippines Rhetoric] spoke write error: {str(e)[:100]}")
     _redis_set(RHETORIC_CACHE_KEY, result)
