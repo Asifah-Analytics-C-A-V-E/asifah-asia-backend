@@ -117,7 +117,7 @@ except ImportError:
     print("[Asia RSS] feed_health not available -- feed deaths will stay silent")
 
 # v1.2.0 — the ONE place the backend version lives. Bump this, nothing else.
-ASIA_BACKEND_VERSION = '1.8.2'   # Dec 24 2026 (b): headline lists show news outlets only (saved reads too) | 1.8.1 Dec 24 2026: on-topic article list; Dec 23 2026: twice-daily per-country refresh, per-window force gate, cards read stored scans | Nov 5 2026: source census -- 12 blocked/dead feeds via Google News site: queries, lenient XML parsing (Ariana) | Nov 2 2026 (pm): Philippines tracker + co-occurrence sensors | Nov 2 2026: Asia Actor Matrix | Nov 1 2026: Flight Watch
+ASIA_BACKEND_VERSION = '1.8.3'   # Dec 24 2026 (c): a card with few scored news stories fills from the news list | 1.8.2 Dec 24 2026 (b): headline lists show news outlets only (saved reads too) | 1.8.1 Dec 24 2026: on-topic article list; Dec 23 2026: twice-daily per-country refresh, per-window force gate, cards read stored scans | Nov 5 2026: source census -- 12 blocked/dead feeds via Google News site: queries, lenient XML parsing (Ariana) | Nov 2 2026 (pm): Philippines tracker + co-occurrence sensors | Nov 2 2026: Asia Actor Matrix | Nov 1 2026: Flight Watch
 
 try:
     from telegram_signals_asia import fetch_asia_telegram_signals
@@ -2090,6 +2090,30 @@ from headline_sources import news_items, news_only  # Dec 24 2026: headline list
 HEADLINE_LISTS = ('top_scoring_articles', 'articles_en', 'articles_zh', 'articles_ko',
                   'articles_ur', 'articles_fa', 'articles_ja')
 
+
+def _page_reply(read, limit=10):
+    """A read for a page: headline lists without social posts. When most of the
+    scored items were posts, the landing card's list would be empty, so it is
+    filled from the country's own news list. The score is not touched."""
+    out = news_only(read, HEADLINE_LISTS)
+    top = list(out.get('top_scoring_articles') or [])
+    seen = {a.get('url') for a in top if isinstance(a, dict)}
+    for a in out.get('articles_en') or []:
+        if len(top) >= limit:
+            break
+        if not isinstance(a, dict) or a.get('url') in seen:
+            continue
+        seen.add(a.get('url'))
+        source = a.get('source')
+        top.append({'title': a.get('title') or 'No title',
+                    'source': (source.get('name') if isinstance(source, dict) else source) or 'Unknown',
+                    'url': a.get('url', ''), 'publishedAt': a.get('publishedAt', ''),
+                    'contribution': 0, 'severity': 0, 'source_weight': 0, 'time_decay': 0,
+                    'deescalation': False})
+    if top:
+        out['top_scoring_articles'] = top
+    return out
+
 PI_BASE = 25.0
 _pi_rx_cache = {}
 
@@ -3109,7 +3133,7 @@ def api_asia_threat(target):
                 cached['cache_age_human'] = f"{int(age / 60)}m ago" if age else 'unknown'
                 cached['days'] = days
                 cached['force_refused'] = force_refused
-                return jsonify(news_only(cached, HEADLINE_LISTS))
+                return jsonify(_page_reply(cached))
 
             stored = load_threat_cache_redis(target, days)
             if isinstance(stored, dict) and stored:
@@ -3126,7 +3150,7 @@ def api_asia_threat(target):
                 stored['stale'] = not is_fresh
                 stored['days'] = days
                 stored['force_refused'] = force_refused
-                return jsonify(news_only(stored, HEADLINE_LISTS))
+                return jsonify(_page_reply(stored))
 
             # Nothing stored anywhere. A page load must not start a scan.
             return jsonify({
@@ -3176,7 +3200,7 @@ def api_asia_threat(target):
             cache_set(cache_key, response_data)
             save_threat_cache_redis(target, response_data, days)
             executor.shutdown(wait=False)
-            return jsonify(news_only(response_data, HEADLINE_LISTS))
+            return jsonify(_page_reply(response_data))
         except FuturesTimeout:
             print(f"[{target}] Scan >25s — returning cached, scan continues in background")
             executor.shutdown(wait=False)
@@ -3187,7 +3211,7 @@ def api_asia_threat(target):
                 cached['scan_in_progress'] = True
                 cached['days'] = days
                 cached['message'] = 'Fresh scan in progress — refresh in 60s for updated data'
-                return jsonify(news_only(cached, HEADLINE_LISTS))
+                return jsonify(_page_reply(cached))
             return jsonify({
                 'success': True,
                 'target': target,
