@@ -77,6 +77,8 @@ UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN')
 NEWSAPI_KEY         = os.environ.get('NEWSAPI_KEY')
 BRAVE_API_KEY       = os.environ.get('BRAVE_API_KEY')
 
+import asia_signal_matcher as _ASM   # Dec 24 2026: fresh, on-topic, two outlets (shared rules)
+
 CACHE_TTL_HOURS                = 12
 BACKGROUND_REFRESH_HOURS       = 12
 INITIAL_SCAN_DELAY_SECONDS     = 90
@@ -664,26 +666,34 @@ def _classify_article_actor(article):
     """
     title = _normalize_text(article.get('title', ''))
     desc  = _normalize_text(article.get('description', ''))
-    text  = title + ' ' + desc
+    # Dec 24 2026: read without HTML ("ttp" was matching "http" in every link, so
+    # TOLOnews bulletins counted as Pakistani Taliban activity), whole words only,
+    # and by what the headline says (asia_signal_matcher 'afghanistan' rules).
+    text  = re.sub(r'<[^>]+>|https?://\S+', ' ', title + ' ' + desc)
+    named = set(_ASM.actors_named('afghanistan', article))
 
     matches = []
     for actor_id, actor_data in ACTORS.items():
-        hit_count = 0
+        hit_count = 1 if actor_id in named else 0
         for kw in actor_data['keywords']:
-            if kw.lower() in text:
+            if _ASM.phrase_in(kw.lower(), text):
                 hit_count += 1
         if hit_count > 0:
             matches.append((actor_id, hit_count))
     return matches
 
 
+# A tripwire is something that happened, not something expected, urged or remembered.
+_MAYBE = re.compile(r'\b(?:expects?|soon|could|may|might|would|will|urges?|calls? (?:on|for)|if|should|anniversary|years ago|not|never)\b')
+
+
 def _check_tripwires(text):
     """Check article text against TRIPWIRES patterns. Returns list of (tripwire_id, severity)."""
-    text_lower = _normalize_text(text)
+    units = _ASM.units_of('', text)
     triggered = []
     for tw_id, tw_data in TRIPWIRES.items():
         for pattern in tw_data['patterns']:
-            if pattern.lower() in text_lower:
+            if _ASM.loose_in(pattern.lower(), [u for u in units if not _MAYBE.search(u)]):
                 triggered.append((tw_id, tw_data['severity']))
                 break  # only count each tripwire once per article
     return triggered
@@ -707,7 +717,7 @@ def _score_actor_articles(articles_for_actor, actor_id):
     score = 0
     lang_count = {}
     src_count = {}
-    tripwires_seen = set()
+    tripwires_seen = {}
 
     for art in articles_for_actor:
         feed_w = art.get('feed_weight', 1.0)
@@ -724,7 +734,7 @@ def _score_actor_articles(articles_for_actor, actor_id):
         # Tripwire check
         full_text = f"{art.get('title', '')} {art.get('description', '')}"
         for tw_id, severity in _check_tripwires(full_text):
-            tripwires_seen.add((tw_id, severity))
+            tripwires_seen.setdefault((tw_id, severity), set()).add(_ASM.outlet_of(art))
 
     # Sort articles by article_score descending
     sorted_articles = sorted(
@@ -751,7 +761,7 @@ def _score_actor_articles(articles_for_actor, actor_id):
         'language_breakdown': lang_count,
         'sources':            [{'source': s, 'count': c} for s, c in sources],
         'top_articles':       top_articles,
-        'tripwires':          [{'id': tw_id, 'severity': sev} for tw_id, sev in tripwires_seen],
+        'tripwires':          [{'id': tw_id, 'severity': sev} for (tw_id, sev), outlets in tripwires_seen.items() if len(outlets) >= 2],   # two outlets (Dec 24 2026)
     }
 
 
@@ -1092,7 +1102,7 @@ def scan_afghanistan_rhetoric(force=False, days=7):
         if u and u not in seen_urls:
             seen_urls.add(u)
             deduped.append(a)
-    all_articles = deduped
+    all_articles, _recency = _ASM.fresh(deduped, 'AFG Rhetoric')   # Dec 24 2026: shared recency gate
     print(f"[AFG Rhetoric] Articles after dedup: {len(all_articles)}")
     # Dec 24 2026: the US line, from the articles above (us_spokes.py, shared). No fetch of its own.
     try:
@@ -1114,10 +1124,24 @@ def scan_afghanistan_rhetoric(force=False, days=7):
     actor_summaries = {}
     actor_levels = {}
     tripwires_global = []
+    _ORDER = ['low', 'normal', 'elevated', 'high', 'surge']       # L0 to L4
+    _afg_reads = _ASM.read_actors('afghanistan', all_articles)
     for actor_id, actor_data in ACTORS.items():
         scored = _score_actor_articles(articles_by_actor[actor_id], actor_id)
         baseline = actor_data['baseline_statements_per_week']
+        # Dec 24 2026, the house rule: volume tops out at 'elevated' (L2). 'high'
+        # and 'surge' (L3 and L4) need headlines that say so on two outlets.
         level = actor_alert_level(scored['score'], baseline)
+        if level in ('high', 'surge'):
+            level = 'elevated'
+        _said = _afg_reads.get(actor_id) or {}
+        level = max(level, _ORDER[min(4, _said.get('level', 0))], key=_ORDER.index)
+        _lead = sorted(_said.get('examples') or [], key=lambda x: -x['level'])
+        if _lead:
+            _have = {x['title'] for x in _lead}
+            scored['top_articles'] = ([{'title': x['title'], 'url': x['url'], 'source': x['source'] or x['outlet'],
+                                        'language': 'en', 'published': x['publishedAt'], 'feed_type': ''} for x in _lead]
+                                      + [a for a in scored['top_articles'] if a['title'][:150] not in _have])[:8]
         actor_levels[actor_id] = level
 
         actor_summaries[actor_id] = {

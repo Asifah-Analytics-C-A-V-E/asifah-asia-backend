@@ -43,7 +43,7 @@ the instrument. It is upside-down on purpose. That is the finding.
 CONTRACT WITH conflict_repricing_detector.py (theatre 'korea', mode='habituation'):
     This interpreter MUST emit, at the top level of its return dict:
         provocation_active   (bool)
-        provocation_class    (nuclear_test|icbm|satellite|irbm|srbm|cruise|sub_threshold|None)
+        provocation_class    (nuclear_test|icbm|satellite|irbm|srbm|ballistic|cruise|sub_threshold|None)
         leverage_integrity   (0-100 int, or None)
     The Korea repricing card reads these to ask whether the tape still flinches.
     Two sensors, opposite ends, same variable: the rhetoric layer measures
@@ -56,8 +56,11 @@ quiet-before-storm case, and it is why this tracker was worth building.
 """
 
 from datetime import datetime, timezone, timedelta
+import re
 
-INTERPRETER_VERSION = '1.0.0'
+import asia_signal_matcher as _ASM   # Dec 24 2026: phrases match the way headlines are written
+
+INTERPRETER_VERSION = '1.1.0'
 
 DISCLAIMER = ('This composite is a CONVERGENCE indicator, NOT a probability of '
               'action.')
@@ -68,14 +71,14 @@ DISCLAIMER = ('This composite is a CONVERGENCE indicator, NOT a probability of '
 # ════════════════════════════════════════════════════════════
 
 def _corpus(scan_data):
-    """Every text surface the scan collected, lowercased once."""
+    """Every text surface the scan collected, as headline and sentence units."""
     out = []
     for key in ('articles_en', 'articles_ko', 'articles_ru', 'articles_zh'):
         for a in (scan_data.get(key) or []):
-            out.append(((a.get('title') or '') + ' ' + (a.get('description') or '')).lower())
+            out.append(_ASM.units_of(a.get('title'), a.get('description')))
     for key in ('telegram_messages', 'bluesky_signals', 'reddit_signals'):
         for s in (scan_data.get(key) or []):
-            out.append(((s.get('text') or s.get('title') or '')).lower())
+            out.append(_ASM.units_of('', s.get('text') or s.get('title') or ''))
     return out
 
 
@@ -86,11 +89,33 @@ def _check_keywords(scan_data, keywords):
         corpus = _corpus(scan_data)
         scan_data['_corpus'] = corpus
     hits, samples = 0, []
-    for text in corpus:
-        if any(kw in text for kw in keywords):
+    for units in corpus:
+        if units and any(_ASM.loose_in(kw, units) for kw in keywords):
             hits += 1
             if len(samples) < 3:
-                samples.append(text[:150])
+                samples.append(units[0][:150])
+    return hits, samples
+
+
+# A launch is Pyongyang firing something. A story that Russia fired a North
+# Korean KN-23 at Kyiv names the missile, but it is not a launch by North Korea.
+_FIRED = re.compile(r'\b(?:fir(?:e|es|ed|ing)|launch\w*|test-?fir\w*|test(?:s|ed)|lob(?:s|bed))\b|발사')
+_ELSEWHERE = re.compile(r'\bukrain\w*|\bkyiv\b|\bkharkiv\b|\brussian? (?:fires|launch)|\biran\w* (?:fires|launch)', re.I)
+_BY_NORTH = re.compile(r'NKOREA|\bkim jong|북한')
+
+
+def _launches(scan_data, keywords):
+    """(count, samples) of units where North Korea fires something matching keywords."""
+    _check_keywords(scan_data, [])
+    hits, samples = 0, []
+    for units in scan_data['_corpus']:
+        for u in units:
+            if _BY_NORTH.search(u) and _FIRED.search(u) and not _ELSEWHERE.search(u) \
+                    and any(_ASM.loose_in(kw, [u]) for kw in keywords):
+                hits += 1
+                if len(samples) < 3:
+                    samples.append(u[:150])
+                break
     return hits, samples
 
 
@@ -232,11 +257,15 @@ PROVOCATION_CLASSES = {
     'srbm': {
         'weight': 2.0, 'audience': 'Seoul and Tokyo',
         'keywords': ['short-range ballistic', 'srbm', 'kn-23', 'kn-24', 'kn-25',
-                     'east sea missile', 'sea of japan missile', 'multiple rocket launcher'],
+                     'multiple rocket launcher'],
+    },
+    'ballistic': {          # Dec 24 2026: a ballistic launch whose range the reports do not give
+        'weight': 2.0, 'audience': 'Seoul and Tokyo first',
+        'keywords': ['ballistic missile', 'ballistic missiles', '\ud0c4\ub3c4\ubbf8\uc0ac\uc77c'],
     },
     'cruise': {
         'weight': 1.5, 'audience': 'the operational, not the political, reader',
-        'keywords': ['cruise missile north korea', 'hwasal', 'strategic cruise missile'],
+        'keywords': ['cruise missile', 'cruise missiles', 'hwasal'],
     },
     'sub_threshold': {
         'weight': 1.0, 'audience': 'Seoul, cheaply',
@@ -249,11 +278,19 @@ PROVOCATION_CLASSES = {
 def _score_nuclear_signaling(scan_data):
     fired, weighted = {}, 0.0
     for cls, cfg in PROVOCATION_CLASSES.items():
-        n, s = _check_keywords(scan_data, cfg['keywords'])
+        if cls in ('nuclear_test', 'sub_threshold'):
+            n, s = _check_keywords(scan_data, cfg['keywords'])
+        else:
+            n, s = _launches(scan_data, cfg['keywords'])
         if n:
             fired[cls] = {'signals': n, 'weight': cfg['weight'],
                           'audience': cfg['audience'], 'samples': s[:1]}
             weighted += n * cfg['weight']
+
+    # A launch counted by its exact class is not counted again as 'ballistic'.
+    if 'ballistic' in fired and any(c in fired for c in ('icbm', 'irbm', 'srbm')):
+        weighted -= fired['ballistic']['signals'] * fired['ballistic']['weight']
+        del fired['ballistic']
 
     # The dominant class is the LOUDEST message, not the most frequent one --
     # one nuclear test outranks fifty balloon launches, and the ranking must
@@ -306,14 +343,31 @@ def _matching_articles(scan_data, keywords):
     out = []
     for key in ('articles_en', 'articles_ko', 'articles_ru', 'articles_zh'):
         for a in (scan_data.get(key) or []):
-            text = ((a.get('title') or '') + ' ' + (a.get('description') or '')).lower()
-            if any(kw in text for kw in keywords):
+            units = _ASM.units_of(a.get('title'), a.get('description'))
+            if any(_ASM.loose_in(kw, units) for kw in keywords):
                 out.append(a)
     return out
 
 
+_NOT_A_TEST = re.compile(r'\b(?:not|never|no|could|may|might|would|if|possible|ready|prepar\w*|since|last|warn\w*|fear\w*)\b')
+
+
+def _executed_test(scan_data):
+    """Reports that a test HAPPENED. A sentence that says 'has not', 'could' or
+    'since its last test' never counts: this one phrase can set the top level."""
+    _check_keywords(scan_data, [])
+    hits, samples = 0, []
+    for units in scan_data['_corpus']:
+        for u in units:
+            if not _NOT_A_TEST.search(u) and any(_ASM.loose_in(kw, [u]) for kw in TEST_EXECUTED):
+                hits += 1
+                samples.append(u[:150])
+                break
+    return hits, samples[:3]
+
+
 def _score_nuclear_tripwire(scan_data, nuclear):
-    executed, ex_s = _check_keywords(scan_data, TEST_EXECUTED)
+    executed, ex_s = _executed_test(scan_data)
     prep, prep_s = _check_keywords(scan_data, TEST_PREP_SIGNALS)
 
     # Dec 23 2026 banner rule (banner_gate): BREACHED needs fresh support --

@@ -59,7 +59,9 @@ import feedparser
 from datetime import datetime, timezone, timedelta
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-TRACKER_VERSION = '1.0.0'
+import asia_signal_matcher as _ASM   # Dec 24 2026: fresh, on-topic, two outlets (shared rules)
+
+TRACKER_VERSION = '1.1.0'
 
 UPSTASH_REDIS_URL   = os.environ.get('UPSTASH_REDIS_URL')
 UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN')
@@ -139,7 +141,7 @@ GDELT_QUERIES = [
 REDDIT_SUBREDDITS = ['northkorea', 'korea', 'CredibleDefense', 'geopolitics']
 
 _DPRK_GATE = re.compile(
-    r'\b(north korea|dprk|pyongyang|kim jong|kcna|korean peninsula|inter-korean|punggye|yongbyon)\b',
+    r'\b(north korea|n\. ?korean?|dprk|pyongyang|kim jong|kcna|korean peninsula|inter-korean|punggye|yongbyon)\b',
     re.I)
 
 
@@ -305,7 +307,7 @@ _UA = {'User-Agent': ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537
 def _fetch_rss(url, source, weight=0.85, max_items=25):
     out = []
     try:
-        r = requests.get(url, timeout=12, headers=_UA)
+        r = requests.get(_ASM.fresh_url(url), timeout=12, headers=_UA)
         if r.status_code != 200:
             print(f'[DPRK RSS] {source}: HTTP {r.status_code}')
             return out
@@ -440,27 +442,42 @@ def _classify(articles, telegram, bluesky, reddit):
 
     pool = []
     for a in articles:
-        pool.append((a, (a.get('title', '') + ' ' + a.get('description', '')).lower()))
+        pool.append((a, _ASM.units_of(a.get('title'), a.get('description'))))
     for s in (telegram or []) + (bluesky or []) + (reddit or []):
-        pool.append((s, (s.get('text') or s.get('title') or '').lower()))
+        pool.append((s, _ASM.units_of('', s.get('text') or s.get('title') or '')))
 
-    for item, text in pool:
-        if not text:
+    for item, units in pool:
+        if not units:
             continue
+        named = set(_ASM.actors_named('dprk', item))
         for aid, cfg in ACTORS.items():
-            if any(kw in text for kw in cfg['keywords']):
+            if aid in named or any(_ASM.loose_in(kw, units) for kw in cfg['keywords']):
                 summaries[aid]['statement_count'] += 1
                 if len(summaries[aid]['articles']) < 8:
                     summaries[aid]['articles'].append({
                         'title': item.get('title', '')[:180],
                         'url': item.get('url', ''),
                         'source': item.get('source', ''),
+                        'published': item.get('published') or '',
                     })
 
+    # Dec 24 2026, the house rule: volume tops out at L2 (25 articles used to be
+    # L5). What the headlines say, on two outlets, can take an actor higher.
     for aid, s in summaries.items():
         n = s['statement_count']
-        s['level'] = (5 if n >= 25 else 4 if n >= 15 else 3 if n >= 8
-                      else 2 if n >= 4 else 1 if n >= 1 else 0)
+        s['level'] = 2 if n >= 4 else 1 if n >= 1 else 0
+    try:
+        report = _ASM.apply_actor_cooccurrence('dprk', articles, summaries)
+        for aid, r in report['actors'].items():
+            s = summaries[aid]
+            lead = [{'title': x['title'], 'url': x['url'], 'source': x['source'], 'published': x['publishedAt']}
+                    for x in sorted(r['examples'], key=lambda x: -x['level'])]
+            have = {x['title'] for x in lead}
+            s['articles'] = (lead + [a for a in s['articles'] if a['title'] not in have])[:8]
+            s.pop('top_articles', None)
+            s.pop('matched_triggers', None)
+    except Exception as e:
+        print(f'[DPRK Rhetoric] headline rules skipped: {str(e)[:90]}')
     return summaries
 
 
@@ -606,7 +623,7 @@ def run_dprk_rhetoric_scan(force=False):
         if u:
             seen.add(u)
         deduped.append(a)
-    articles = deduped
+    articles, _recency = _ASM.fresh(deduped, 'DPRK Rhetoric')   # Dec 24 2026: shared recency gate
     print(f'[DPRK Rhetoric] Articles: {len(articles)}')
 
     telegram = []
@@ -741,9 +758,18 @@ def run_dprk_rhetoric_scan(force=False):
         if isinstance(result.get(k), dict) and (result.get(k) or {}).get('band')
     }
     raw_level = ALERT_TO_LEVEL.get(alert, 1)
+    # Dec 24 2026: what Pyongyang DOES counts, not only its leverage. A launch or
+    # a border incident on two outlets lifts the level; the gate still decides.
+    raw_level = max([raw_level] + [min(4, (actor_summaries.get(k) or {}).get('level', 0))
+                                   for k in ('kpa_missile_forces', 'rok_us_alliance')])
     if trip.get('state') == 'BREACHED':
         raw_level = 5
     result['theatre_level'] = raw_level
+    # The headline that explains the level comes from the strongest actor, never
+    # from whichever story happened to be listed first.
+    _lead = sorted(actor_summaries.values(), key=lambda s: (-s.get('level', 0), s['id'] not in (
+        'kpa_missile_forces', 'rok_us_alliance')))
+    result['evidence'] = [s['articles'][0] for s in _lead if s.get('level', 0) >= 2 and s.get('articles')][:3]
     result['theatre_label'] = PLATFORM_WORDS[raw_level]
     try:
         import level_gate
