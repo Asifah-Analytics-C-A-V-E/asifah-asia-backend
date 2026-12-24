@@ -1066,7 +1066,7 @@ TARGET_KEYWORDS = {
             'australia lithium', 'one nation', 'penny wong', 'richard marles', 'australian federal police',
         ],
         'reddit_keywords': [
-            'australia china', 'aukus', 'australian navy', 'pacific islands',
+            'australia china', 'australian navy', 'australia pacific islands', 'aukus',
             'CredibleDefense',
         ],
     },
@@ -2338,6 +2338,7 @@ def calculate_threat_probability(articles, days=7, target=None):
         'top_contributors': [
             {
                 'source': c['source'],
+                'article': c['article'],
                 'contribution': round(c['contribution'], 2),
                 'severity': c['severity'],
                 'pressure_signals': c.get('pressure_signals', []),
@@ -2926,22 +2927,21 @@ def _run_threat_scan(target, days=7):
     # Top articles
     top_articles = []
     for contributor in scoring_result.get('top_contributors', []):
-        for article in all_articles:
-            src = article.get('source', {}).get('name', '') if isinstance(
-                article.get('source'), dict) else str(article.get('source', ''))
-            if src == contributor['source']:
-                top_articles.append({
-                    'title': article.get('title', 'No title'),
-                    'source': contributor['source'],
-                    'url': article.get('url', ''),
-                    'publishedAt': article.get('publishedAt', ''),
-                    'contribution': contributor['contribution'],
-                    'severity': contributor['severity'],
-                    'source_weight': contributor['source_weight'],
-                    'time_decay': contributor['time_decay'],
-                    'deescalation': contributor['deescalation'],
-                })
-                break
+        # Dec 24 2026: the story that was scored. This used to look the story up by
+        # its source and take the first match, so ten stories from one feed all
+        # became the same headline and a card could show only two.
+        article = contributor['article']
+        top_articles.append({
+            'title': article.get('title', 'No title'),
+            'source': contributor['source'],
+            'url': article.get('url', ''),
+            'publishedAt': article.get('publishedAt', ''),
+            'contribution': contributor['contribution'],
+            'severity': contributor['severity'],
+            'source_weight': contributor['source_weight'],
+            'time_decay': contributor['time_decay'],
+            'deescalation': contributor['deescalation'],
+        })
 
     # Flight disruptions
     flight_disruptions = []
