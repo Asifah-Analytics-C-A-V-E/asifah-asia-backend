@@ -630,7 +630,7 @@ BALOCHISTAN_INSURGENCY_TRIGGERS = {
         'balochistan unrest',
     ],
     1: [
-        'bla', 'baloch liberation army',
+        'bla militants', 'bla claims', 'baloch liberation army',
         'balochistan insurgency', 'baloch militants',
     ],
 }
@@ -653,7 +653,7 @@ CIVIL_MILITARY_FRICTION_TRIGGERS = {
         'pakistan civil military tension',
     ],
     1: [
-        'imran khan', 'pti', 'pakistan tehreek-e-insaf',
+        'imran khan', 'pti chief', 'pti leader', 'pti founder', 'pakistan tehreek-e-insaf',
     ],
 }
 
@@ -1641,15 +1641,15 @@ def run_pakistan_rhetoric_scan():
         try:
             tg_msgs = fetch_asia_telegram_signals(hours_back=72, include_extended=True)
             pakistan_kws = [
-                'pakistan', 'ispr', 'islamabad', 'kashmir', 'loc',
-                'imran khan', 'pti', 'ttp', 'balochistan', 'bla',
+                'pakistan', 'pakistani', 'ispr', 'islamabad', 'kashmir', 'line of control',
+                'imran khan', 'ttp', 'balochistan', 'baloch',
                 'gwadar', 'cpec', 'rawalpindi', 'durand',
                 'پاکستان', 'भारत पाकिस्तान',
             ]
             tg_count = 0
             for msg in (tg_msgs or []):
                 text = (msg.get('title', '') or '').lower()
-                if any(kw in text for kw in pakistan_kws):
+                if any(_ASM.phrase_in(kw, text) for kw in pakistan_kws):
                     all_articles.append({
                         'title':       (msg.get('title', '') or '')[:200],
                         'description': (msg.get('title', '') or '')[:500],
@@ -1752,7 +1752,8 @@ def run_pakistan_rhetoric_scan():
         _said, _said_report = _ASM.vector_cooccurrence('pakistan', all_articles)
         def _raise(lvl, matches, key):
             new = _said.get(key, 0)
-            ex = [{'level': e['level'], 'trigger': e['rule'], 'title': e['title'][:120]}
+            ex = [{'level': e['level'], 'trigger': e['rule'], 'title': e['title'][:120],
+                   'outlet': e.get('outlet', ''), 'url': e.get('url', '')}
                   for e in _said_report['vectors'][key]['examples']]
             return (new, (ex + matches)[:5]) if new > lvl else (lvl, matches)
         kashmir_lvl, kashmir_matches = _raise(kashmir_lvl, kashmir_matches, 'kashmir')
@@ -1860,6 +1861,18 @@ def run_pakistan_rhetoric_scan():
         },
         'version':                          '2.0.0-production',
     }
+    # Dec 24 2026: the headlines behind the level, strongest first, so the line that
+    # explains the level quotes one of them and not whatever article came first.
+    result['evidence'] = sorted(
+        (m for lst in result['vector_matches'].values() for m in (lst or []) if m.get('title')),
+        key=lambda m: -int(m.get('level') or 0))[:5]
+    # Strikes or fire across a border that two or more outlets carry in their own
+    # headlines are an event, not talk. The shared level rule reads this marker.
+    for _vk, _vr in ((_said_report or {}).get('vectors') or {}).items():
+        if _vr.get('level', 0) >= 4 and _vr.get('rule') in ('pakistan_strikes', 'cross_border_strikes', 'loc_fire'):
+            result['confirmed_event'] = {'rule': _vr['rule'], 'vector': _vk, 'outlets': _vr.get('outlets'),
+                                         'evidence_grade': 'corroborated'}
+            break
 
     # Dec 23 2026: the shared level rule (level_gate.py) has the last word on
     # theatre_level before the interpreter, the fingerprint (Phase 11), the

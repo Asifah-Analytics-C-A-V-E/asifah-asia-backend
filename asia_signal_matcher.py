@@ -51,7 +51,7 @@ import re
 import unicodedata
 from urllib.parse import urlparse
 
-MATCHER_VERSION = '1.1.0'
+MATCHER_VERSION = '1.2.0'
 
 
 # ----------------------------------------------------------------------------
@@ -254,17 +254,35 @@ def outlet_of(a):
     return host or 'unknown'
 
 
+def headline_of(a):
+    """The headline without the publisher's name: "US, China extend trade truce -
+    Pajhwok Afghan News" says nothing about Afghanistan."""
+    title = str(a.get('title') or '')
+    if ' - ' in title:
+        head, tail = title.rsplit(' - ', 1)
+        if head.strip() and 0 < len(tail.strip()) <= 60:
+            return head
+    return title
+
+
 def _text(a):
-    t = f"{a.get('title', '') or ''} {a.get('description', '') or ''} {a.get('content', '') or ''}"
-    return re.sub(r'<[^>]+>|https?://\S+', ' ', t)
+    head, full = headline_of(a), str(a.get('title') or '')
+    body = re.sub(r'<[^>]+>|https?://\S+', ' ', f"{a.get('description', '') or ''} {a.get('content', '') or ''}")
+    if head != full:                              # feeds repeat the publisher after the headline in the body
+        body = body.replace(full.rsplit(' - ', 1)[1].strip(), ' ')
+    return re.sub(r'<[^>]+>|https?://\S+', ' ', head) + ' ' + body
 
 
-def _R(name, level, groups, exclude=None):
-    return {'name': name, 'level': level, 'groups': groups, 'exclude': exclude or []}
+def _R(name, level, groups, exclude=None, title=False):
+    """title=True: the headline itself has to say it. Used for rules at L4 and up
+    where an article's body often names the same words about another story."""
+    return {'name': name, 'level': level, 'groups': groups, 'exclude': exclude or [], 'title': title}
 
 
-def fire_rules(ntext, rules):
+def fire_rules(ntext, rules, ntitle=None):
+    body = ntext
     for r in sorted(rules, key=lambda x: -x['level']):
+        ntext = ntitle if (r.get('title') and ntitle) else body
         if r.get('exclude') and has_any(ntext, r['exclude']):
             continue
         hits = []
@@ -357,7 +375,9 @@ PROFILES['japan'] = {
         _R('kinetic_contact', 4, [CN_ACT, ['radar lock', 'lock-on', 'laser*', 'warning shot*', 'collid*', 'collision',
                                        'rammed', 'ramming', 'water cannon*', 'flares'], JP]),
         _R('military_presence', 3, [CN_ACT, AIR + ['warship*', 'incursion*', 'intru*', 'drill*', 'exercise*',
-                                               'territorial waters', 'violat*'], JP], exclude=['japan-china summit']),
+                                               'territorial waters', 'violat*'], JP],
+           # a break-in at an embassy, and the court case after it, is not a military move
+           exclude=['japan-china summit', 'embassy', 'consulate']),
         _R('coercive_words', 2, [CN, WORDS + ECON + ['seafood', 'travel warning'], JP]),
         _R('tension', 1, [CN, JP, ['tension*', 'dispute*', 'row', 'spat', 'feud']]),
     ],
@@ -618,6 +638,10 @@ LAC = ['lac', 'line of actual control', 'ladakh', 'galwan', 'arunachal', 'depsan
        'tawang', 'eastern ladakh', 'yangtse', 'chumar']
 LOC = ['loc', 'line of control', 'kashmir', 'pahalgam', 'poonch', 'kupwara', 'uri', 'rajouri', 'jammu',
        'pok', 'pakistan-occupied kashmir', 'azad kashmir']
+# Stories that name Kashmir or both countries but are about something else.
+NOT_KASHMIR = HISTORY + ['afghan', 'afghans', 'afghanistan', 'taliban', 'kabul', 'nangarhar', 'kunar', 'khost', 'paktika',
+                         'award', 'awards', 'news wrap', 'cricket', 'hockey', 'asia cup', 'accident', 'plunge*', 'gorge',
+                         'fact check', 'fact-check', 'court', 'chargesheet']
 INDIA_VECTORS = {
     'china_lac': [
         _R('lac_clash', 4, [CN, ['clash*', 'killed', 'skirmish*', 'firing', 'brawl*', 'scuffle*'], LAC],
@@ -630,13 +654,27 @@ INDIA_VECTORS = {
         _R('china_india_tension', 2, [CN, IND, ['border', 'tension*', 'warn*', 'protest*', 'dispute*']]),
     ],
     'pakistan_loc': [
-        _R('cross_border_strikes', 5, [PAK + IND, ['airstrike*', 'air strike*', 'missile strike*', 'drone strike*',
-                                                   'operation sindoor', 'precision strike*'],
-                                       ['killed', 'dead', 'casualt*'], PAK]),
-        _R('loc_fire', 4, [LOC, ['firing', 'ceasefire violation*', 'shelling', 'infiltrat*', 'encounter',
-                                 'killed', 'militant*', 'terror attack*', 'attack*']]),
+        # Dec 24 2026: both countries in the headline and no Afghan place in it.
+        # Pakistan's airstrikes in Afghanistan had read as an India-Pakistan war.
+        _R('cross_border_strikes', 5, [PAK, IND, ['airstrike*', 'air strike*', 'missile strike*', 'drone strike*',
+                                                  'operation sindoor', 'precision strike*'],
+                                       ['killed', 'kills', 'dead', 'casualt*', 'hits', 'launch*', 'strikes']],
+           exclude=NOT_KASHMIR, title=True),
+        # Fire across the line itself.
+        _R('loc_fire', 4, [LOC + ['pakistan', 'pakistani'], ['loc', 'line of control', 'international border', 'pakistan',
+                                                             'pakistani'],
+                           ['ceasefire violation*', 'violates ceasefire', 'cross-border firing', 'exchange* fire',
+                            'exchang* fire', 'opened fire', 'opens fire', 'shelling', 'shelled', 'firing along',
+                            'firing across', 'unprovoked firing']],
+           exclude=NOT_KASHMIR, title=True),
+        # Militant violence inside Kashmir: serious, but not the two armies.
+        _R('kashmir_militancy', 3, [LOC, ['infiltrat*', 'encounter', 'gunfight', 'gun battle', 'terror attack*',
+                                          'terrorist attack*', 'militants killed', 'terrorists killed', 'ambush*',
+                                          'grenade attack*']],
+           exclude=NOT_KASHMIR, title=True),
         _R('india_pak_threat', 3, [PAK, IND, ['warn*', 'threat*', 'indus waters', 'water treaty', 'retaliat*',
-                                              'airspace', 'expel*', 'downgrad*', 'mobiliz*']]),
+                                              'airspace', 'expel*', 'downgrad*', 'mobiliz*']],
+           exclude=NOT_KASHMIR, title=True),
         _R('india_pak_tension', 2, [PAK, IND, ['tension*', 'border', 'talks', 'dispute*']]),
     ],
     'us_pressure': [
@@ -700,10 +738,14 @@ AFG = ['afghan', 'afghans', 'afghanistan', 'taliban', 'kabul', 'kandahar', 'nang
 _NOT_AFG_TALIBAN = RETOLD + ['1971', 'cricket', 'asia cup']
 PROFILES['afghanistan'] = {
     'pakistan_state': [
-        _R('pakistan_strikes', 4, [PAK, ['airstrike*', 'air strike*', 'air raid*', 'drone strike*', 'strikes', 'bombs', 'bombed',
-                                   'bombing', 'jets', 'shelling', 'shelled', 'hits', 'targets', 'retaliat*'], AFG,
-                                   ['airstrike*', 'air strike*', 'strike', 'strikes', 'killed', 'bomb*', 'shell*', 'raid*']],
-           exclude=_NOT_AFG_TALIBAN),
+        # Dec 24 2026: the headline has to say it, and a militant bombing inside
+        # Pakistan is not a Pakistani strike on Afghanistan.
+        _R('pakistan_strikes', 4, [PAK, ['airstrike*', 'air strike*', 'air raid*', 'airstrikes', 'drone strike*', 'fighter jets',
+                                         'warplanes', 'shelling', 'shelled'], AFG],
+           exclude=_NOT_AFG_TALIBAN + ['fact check', 'fact-check', 'funeral'], title=True),
+        _R('pakistan_strikes', 4, [PAK, ['strikes', 'bombs', 'bombed', 'hits', 'targets'], AFG,
+                                   ['strike', 'strikes', 'killed', 'kills', 'bomb*', 'raid*']],
+           exclude=_NOT_AFG_TALIBAN + ['fact check', 'fact-check', 'funeral', 'suicide', 'mosque', 'blast', 'explosion'], title=True),
         _R('border_clash', 3, [PAK, ['clash*', 'exchange* fire', 'exchang* fire', 'closes border', 'border closure', 'border closed',
                                'shuts border', 'ceasefire', 'offensive'], AFG], exclude=_NOT_AFG_TALIBAN),
         _R('pakistan_pressure', 2, [PAK, ['deport*', 'expel*', 'refugee*', 'border', 'talks'] + WORDS, AFG], exclude=_NOT_AFG_TALIBAN),
@@ -748,7 +790,7 @@ PROFILES['afghanistan'] = {
 
 # Pakistan: VECTORS its phrase ladders miss (the Khyber funeral bombing of Dec 24 2026 read as nothing).
 MILITANT = ['ttp', 'pakistani taliban', 'tehreek-e-taliban', 'tehrik-i-taliban', 'militant*', 'suicide bomb*', 'suicide attack*',
-            'terrorist*', 'gunmen', 'insurgent*', 'bla', 'baloch liberation army']
+            'terrorist*', 'gunmen', 'insurgent*', 'baloch liberation army']
 KPK = ['khyber', 'pakhtunkhwa', 'peshawar', 'waziristan', 'bannu', 'bajaur', 'kurram', 'dera ismail khan', 'lakki marwat', 'swat',
        'tank district', 'kohat', 'hangu']
 VIOLENCE = ['killed', 'kills', 'dead', 'bomb*', 'blast*', 'attack*', 'ambush*', 'gun battle', 'raid*']
@@ -756,8 +798,9 @@ BALOCH = ['balochistan', 'baloch', 'quetta', 'gwadar', 'reko diq', 'nushki', 'no
 PAKISTAN_VECTORS = {
     'afghanistan_border': [
         PROFILES['afghanistan']['pakistan_state'][0],
-        _R('militant_attack', 3, [KPK, MILITANT + ['funeral', 'mosque', 'checkpost', 'police', 'convoy'], VIOLENCE], exclude=HISTORY),
         PROFILES['afghanistan']['pakistan_state'][1],
+        _R('militant_attack', 3, [KPK, MILITANT + ['funeral', 'mosque', 'checkpost', 'police', 'convoy'], VIOLENCE], exclude=HISTORY),
+        PROFILES['afghanistan']['pakistan_state'][2],
     ],
     'balochistan': [
         _R('baloch_attack', 3, [BALOCH, ['killed', 'kills', 'dead', 'attack*', 'bomb*', 'blast*', 'ambush*', 'hijack*', 'siege'],
@@ -780,7 +823,7 @@ def _scan(articles, ladders):
         nt = norm(_text(a))
         outlet = outlet_of(a)
         for k, rules in ladders.items():
-            lvl, rname, ev = fire_rules(nt, rules)
+            lvl, rname, ev = fire_rules(nt, rules, norm(headline_of(a)))
             if not lvl:
                 continue
             if lvl >= 4 and ev and any(_past_event(norm(e).rstrip('*'), nt) for e in ev if e in _NAMED_DRILLS):
@@ -798,8 +841,9 @@ def _scan(articles, ladders):
     out = {}
     for k in ladders:
         L = corroborated_level(per[k])
-        # v1.1.0: the strongest stories first, not the first five read.
-        examples[k] = sorted(examples[k], key=lambda e: -e['level'])[:5]
+        # v1.1.0: the strongest stories first, not the first five read. v1.2.0: at
+        # the same level, a headline an English reader can read goes first.
+        examples[k] = sorted(examples[k], key=lambda e: (-e['level'], bool(_NONLATIN.search(e['title']))))[:5]
         peak = max(per[k].values()) if per[k] else 0
         out[k] = {'level': L, 'raw_peak': peak, 'outlets': len(per[k]), 'rule': rule_at[k].get(L) or '',
                   'held_back_for_corroboration': peak > L, 'examples': examples[k]}
@@ -827,10 +871,10 @@ def apply_actor_cooccurrence(tracker, articles, actor_results, level_labels=None
                 mt.insert(0, f"cooc:L{after}:{r['rule']}")
             ta = ar.setdefault('top_articles', [])
             if isinstance(ta, list):
-                for ex in r['examples'][:3]:
-                    ta.insert(0, {'title': ex['title'], 'url': ex['url'], 'source': ex['source'],
-                                  'publishedAt': ex['publishedAt'], 'level': ex['level'],
-                                  'trigger': f"cooc:{ex['rule']}", 'via': 'cooccurrence'})
+                ta[:0] = [{'title': ex['title'], 'url': ex['url'], 'source': ex['source'],
+                           'publishedAt': ex['publishedAt'], 'level': ex['level'],
+                           'trigger': f"cooc:{ex['rule']}", 'via': 'cooccurrence'}
+                          for ex in r['examples'][:3]]
         ar['cooc_level'] = r['level']
         ar['cooc_outlets'] = r['outlets']
         report['actors'][aid] = {'before': before, 'after': after, 'cooc_level': r['level'],
@@ -857,7 +901,8 @@ def read_actors(tracker, articles):
 def actors_named(tracker, article):
     """The actor ids whose co-occurrence rules this one article fires."""
     nt = norm(_text(article))
-    return [k for k, rules in PROFILES.get(tracker, {}).items() if fire_rules(nt, rules)[0]]
+    return [k for k, rules in PROFILES.get(tracker, {}).items()
+            if fire_rules(nt, rules, norm(headline_of(article)))[0]]
 
 
 def vector_cooccurrence(tracker, articles):

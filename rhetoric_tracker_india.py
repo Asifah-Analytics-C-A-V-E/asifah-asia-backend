@@ -2692,6 +2692,14 @@ def run_india_rhetoric_scan():
                 _adv['level_color'] = ESCALATION_LEVELS[_peak]['color']
                 if isinstance(_adv.get('matched_triggers'), list):
                     _adv['matched_triggers'].insert(0, f"cooc:L{_peak}:vector")
+                # Dec 24 2026: a raised level shows the headlines that raised it.
+                _why = max(('china_lac', 'pakistan_loc'), key=lambda v: vector_levels.get(v, 0))
+                _ex = cooccurrence_report.get('vectors', {}).get(_why, {}).get('examples', [])
+                if isinstance(_adv.get('top_articles'), list):
+                    _adv['top_articles'][:0] = [
+                        {'title': e['title'], 'url': e['url'], 'source': e['source'] or e['outlet'],
+                         'publishedAt': e['publishedAt'], 'level': e['level'], 'trigger': 'cooc:' + e['rule']}
+                        for e in _ex if e['level'] >= 2][:3]
             print(f"[India Rhetoric] cooc vectors: {vector_levels}")
         except Exception as _e:
             print(f"[India Rhetoric] cooc error: {str(_e)[:80]}")
