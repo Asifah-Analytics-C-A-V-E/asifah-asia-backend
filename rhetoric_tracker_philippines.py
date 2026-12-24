@@ -292,7 +292,10 @@ ACTORS = {
 ACTOR_LEVEL_CAP = {
     'china_scs_pressure': 5, 'afp_pcg': 5,
     'beijing_coercion': 4, 'economic_pressure': 4, 'marcos_state': 4,
-    'us_alliance': 4, 'regional_partners': 4, 'duterte_faction': 4,
+    'us_alliance': 4, 'regional_partners': 4,
+    # Dec 24 2026 (Rachel): politics at home stops at L2. Sara Duterte's conviction
+    # held the country at L3 while the sea read L2.
+    'duterte_faction': 2,
     # A bombing or ambush is an attack, not open hostilities across the theatre.
     'bangsamoro_security': 4,
 }
@@ -929,11 +932,6 @@ def _build_so_what(actor_results, red_lines, corpus_ok):
     if mdt_watch:
         parts.append('This is the band where the Mutual Defense Treaty stops being background: watch Washington\'s wording, '
                      'not just Manila\'s.')
-    if L('duterte_faction') >= 3 and inbound >= 3:
-        parts.append('Beijing\'s pressure is landing while the Duterte camp -- the pull toward Beijing -- is loud at '
-                     'home: the combination that decides whether today\'s alignment outlasts 2028.')
-    elif L('duterte_faction') >= 3:
-        parts.append('The Duterte camp, the domestic pull toward Beijing, is loud this cycle.')
     if L('bangsamoro_security') >= 4:
         parts.append('A deadly militant attack in Mindanao is on the record: the peace process is being tested '
                      'by the groups that gain most if it fails.')
@@ -1049,7 +1047,7 @@ def _build_watch(result):
         items.append('US wording on Article IV ("public vessels... anywhere in the South China Sea")')
     if a['beijing_coercion']['level'] >= 3:
         items.append('any new Chinese administrative claim at Scarborough')
-    if a['duterte_faction']['level'] >= 3:
+    if a['duterte_faction']['level'] >= 2 and items:
         items.append('Duterte-camp statements on China and the West Philippine Sea ahead of 2028')
     if a['bangsamoro_security']['level'] >= 3:
         items.append('Bangsamoro coalition-building and any IS-linked attack in Mindanao or Sulu')
@@ -1083,6 +1081,30 @@ def _trajectory(history, field, current, hub):
             'confidence': 'moderate' if len(prior) >= 3 else 'low'}
 
 
+def _theatre_level(actors, outbound_max, inbound_max):
+    """Dec 24 2026 (Rachel): L3 needs a real confrontation from outside.
+
+    China's side sets it: ships, warnings, sanctions, each in two outlets. Politics
+    at home stops at L2. So do an exercise, an arms delivery or a protest note by
+    Manila and its partners, unless China's side reads L3 too or Philippine forces
+    are blocked or fired on. A deadly militant attack in Mindanao is security, not
+    politics, and still counts."""
+    own = outbound_max
+    if inbound_max < 3 and actors['afp_pcg']['level'] < 4:
+        own = min(2, own)
+    return max(own, inbound_max, min(2, actors['duterte_faction']['level']),
+               actors['bangsamoro_security']['level'])
+
+
+# Public reporting, read Dec 24 2026: Bloomberg (Dec 17) and Interaksyon (Dec 18).
+# Context only: no level reads this text.
+_CONVICTION_CONTEXT = (
+    ' Why politics at home matters: the 2028 election can change the country\u2019s China policy. '
+    'Sara Duterte, a critic of close security ties with Washington, cannot run after the Senate\u2019s conviction on '
+    'December 17, 2026. This is context only and does not raise the level. (Reporting: Bloomberg, Interaksyon.)')
+_CONTEXT_ENDS = datetime(2028, 6, 1, tzinfo=timezone.utc)
+
+
 def _build_push_pull(result, history):
     a = result['actors']
     china = result['inbound_max_level']
@@ -1098,11 +1120,10 @@ def _build_push_pull(result, history):
         state, read = 'us_anchor', 'The US anchor is active while Chinese pressure reads low this cycle.'
     else:
         state, read = 'quiet', 'Neither wheel is lit this cycle.'
-    if pull >= 3:
-        read += (' At home, the Duterte camp -- the pull toward Beijing -- is loud (L%d): pressure abroad and a '
-                 'rising pull at home is the combination that tests whether the alignment survives 2028.' % pull)
-    elif manila >= 3 and china >= 2:
+    if manila >= 3 and china >= 2:
         read += ' Manila is answering on the record (L%d).' % manila
+    if pull >= 2 and datetime.now(timezone.utc) < _CONTEXT_ENDS:
+        read += _CONVICTION_CONTEXT
     return {
         'state': state, 'read': read,
         'china_push': china, 'us_anchor': us, 'duterte_pull': pull, 'manila_posture': manila,
@@ -1194,12 +1215,7 @@ def run_philippines_rhetoric_scan():
     inbound_score, inbound_max = _composite(actor_results, {
         'china_scs_pressure': 3.0, 'beijing_coercion': 2.0, 'economic_pressure': 1.0})
     internal_max = max(actor_results[k]['level'] for k in INTERNAL_ACTOR_KEYS)
-    # Domestic politics colours the theatre but cannot by itself make it a sea
-    # crisis (capped at 3). A Mindanao attack is security, not politics: it can
-    # carry the theatre to its own cap (4).
-    overall_level = max(outbound_max, inbound_max,
-                        min(3, actor_results['duterte_faction']['level']),
-                        actor_results['bangsamoro_security']['level'])
+    overall_level = _theatre_level(actor_results, outbound_max, inbound_max)
 
     red_lines = _check_red_lines(articles)
     so_what = _build_so_what(actor_results, red_lines, corpus_ok)
