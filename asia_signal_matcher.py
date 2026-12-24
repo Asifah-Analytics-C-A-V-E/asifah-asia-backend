@@ -51,7 +51,7 @@ import re
 import unicodedata
 from urllib.parse import urlparse
 
-MATCHER_VERSION = '1.2.0'
+MATCHER_VERSION = '1.3.0'
 
 
 # ----------------------------------------------------------------------------
@@ -263,6 +263,33 @@ def headline_of(a):
         if head.strip() and 0 < len(tail.strip()) <= 60:
             return head
     return title
+
+
+_ASKING = re.compile(r"^(could|would|might|may|will|can|should|what if|is|are|how)\b.*\?|\?\s*$", re.I)
+_MAYBE = re.compile(r"\b(could|would|might|may|if|scenario\w*|wargam\w*|war game\w*|simulat\w*|prepar\w*|plan|plans|planning|"
+                    r"fear\w*|warn\w*|risk\w*|drill\w*|exercise\w*|rehears\w*|hypothetical\w*|"
+                    r"anniversary|years ago|history)\b", re.I)
+
+
+def asking(a):
+    """The headline asks whether something could happen: "Could China blockade Taiwan?" """
+    return bool(_ASKING.search(headline_of(a).strip()))
+
+
+def outlets_reporting(actor_results, actor_keys, phrases):
+    """Outlets whose HEADLINE says one of the phrases as a thing that happened. Questions,
+    warnings, drills and what-ifs are left out. Red lines read this: Dec 24 2026, one think-tank
+    piece titled "Could China Blockade Taiwan?" had put "PLA Announces Active Blockade" on the page."""
+    out = set()
+    for aid in actor_keys:
+        for a in (actor_results.get(aid) or {}).get('top_articles', []) or []:
+            head = headline_of(a)
+            if asking(a) or _MAYBE.search(head):
+                continue
+            nt = norm(head)
+            if any(phrase_in(p, nt) for p in phrases):
+                out.add(outlet_of(a))
+    return out
 
 
 def _text(a):
@@ -826,6 +853,8 @@ def _scan(articles, ladders):
             lvl, rname, ev = fire_rules(nt, rules, norm(headline_of(a)))
             if not lvl:
                 continue
+            if lvl >= 3 and asking(a):
+                lvl = 2                     # an article that asks a question isn't an event
             if lvl >= 4 and ev and any(_past_event(norm(e).rstrip('*'), nt) for e in ev if e in _NAMED_DRILLS):
                 lvl = 1                     # last year's named drill, retold
             if lvl > per[k].get(outlet, 0):

@@ -134,7 +134,8 @@ UPSTASH_REDIS_TOKEN = os.environ.get('UPSTASH_REDIS_TOKEN') or os.environ.get('U
 RHETORIC_CACHE_KEY = 'rhetoric:philippines:latest'
 HISTORY_KEY        = 'rhetoric:philippines:history'
 CROSSTHEATER_KEY   = 'rhetoric:crosstheater:fingerprints'
-SCAN_LOCK_KEY      = 'rhetoric:philippines:scan_lock'
+# Dec 24 2026: one lock per deployed version, so new code scans once after a deploy.
+SCAN_LOCK_KEY      = 'rhetoric:philippines:scan_lock:' + (os.environ.get('RENDER_GIT_COMMIT') or 'local')[:8]
 
 SCAN_INTERVAL_HOURS = 6
 MIN_HEALTHY_CORPUS  = 40     # below this, 'quiet' is not a finding

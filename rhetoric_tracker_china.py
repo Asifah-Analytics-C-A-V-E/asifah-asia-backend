@@ -2581,6 +2581,7 @@ def run_china_rhetoric_scan():
     # read it. Gated here on the level + actors; the full record is attached
     # to the result as result['level_gate'] before caching.
     _lg_info = None
+    _lg_says = None
     try:
         import level_gate
         _lg = level_gate.apply({'overall_level': overall_level, 'actors': actor_results},
@@ -2588,6 +2589,7 @@ def run_china_rhetoric_scan():
         overall_level = _lg.get('overall_level', overall_level)
         overall_label = ESCALATION_LEVELS[overall_level]['label']
         _lg_info = _lg.get('level_gate')
+        _lg_says = _lg.get('level_explainer')
     except Exception as _lg_err:
         print(f"[China Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
 
@@ -2742,6 +2744,8 @@ def run_china_rhetoric_scan():
     # (Kazakhstan + DPRK). Surface-only; attached for the interpreter, the Asia
     # BLUF, and future China-wheel narratives. No score modification yet.
     result['spoke_reads'] = _read_china_spokes()
+    if _lg_says:
+        result['level_explainer'] = _lg_says   # Dec 24 2026: why it reads this level, in one line
     if _lg_info:
         result['level_gate'] = _lg_info   # Dec 23 2026: gate record (raw level kept here)
 
