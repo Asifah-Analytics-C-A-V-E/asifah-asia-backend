@@ -112,7 +112,7 @@ except ImportError:
     print("[Asia RSS] feed_health not available -- feed deaths will stay silent")
 
 # v1.2.0 — the ONE place the backend version lives. Bump this, nothing else.
-ASIA_BACKEND_VERSION = '1.8.0'   # Dec 23 2026: twice-daily per-country refresh, per-window force gate, cards read stored scans | Nov 5 2026: source census -- 12 blocked/dead feeds via Google News site: queries, lenient XML parsing (Ariana) | Nov 2 2026 (pm): Philippines tracker + co-occurrence sensors | Nov 2 2026: Asia Actor Matrix | Nov 1 2026: Flight Watch
+ASIA_BACKEND_VERSION = '1.8.1'   # Dec 24 2026: on-topic article list; Dec 23 2026: twice-daily per-country refresh, per-window force gate, cards read stored scans | Nov 5 2026: source census -- 12 blocked/dead feeds via Google News site: queries, lenient XML parsing (Ariana) | Nov 2 2026 (pm): Philippines tracker + co-occurrence sensors | Nov 2 2026: Asia Actor Matrix | Nov 1 2026: Flight Watch
 
 try:
     from telegram_signals_asia import fetch_asia_telegram_signals
@@ -2082,6 +2082,61 @@ def _pi_target_rx(target):
     return _pi_rx_cache[target]
 
 
+# Dec 24 2026: the page's article list. articles_en used to be the first 20
+# English items of the whole unfiltered pile, so Afghanistan's list carried
+# cricket and software pages while Tolo News and Khaama Press never fit in.
+# Display only: the Pressure Index does not read this list.
+_PLACE_NAMES = {
+    'afghanistan': ('afghan', 'afghans', 'afghanistan'),
+    'china': ('china', 'chinese', 'beijing', 'xi jinping', 'hong kong'),
+    'india': ('india', 'indian', 'new delhi', 'modi'),
+    'japan': ('japan', 'japanese', 'tokyo'),
+    'north_korea': ('north korea', 'north korean', 'pyongyang', 'dprk', 'kim jong un'),
+    'pakistan': ('pakistan', 'pakistani', 'islamabad', 'karachi', 'balochistan'),
+    'south_korea': ('south korea', 'south korean', 'korea', 'korean', 'seoul'),
+    'taiwan': ('taiwan', 'taiwanese', 'taipei'),
+    'vietnam': ('vietnam', 'vietnamese', 'hanoi'),
+    'philippines': ('philippines', 'philippine', 'filipino', 'manila'),
+}
+_HOME_PRESS = {
+    'afghanistan': ('Tolo News', 'Khaama Press', 'Pajhwok Afghan News', 'Ariana News',
+                    'ReliefWeb Afghanistan', 'Afghanistan Analysts Network'),
+    'pakistan': ('Dawn', 'Geo News', 'The News International', 'Express Tribune', 'SATP Pakistan'),
+}
+
+
+def _article_when(article):
+    """The article's date as an aware datetime, or None if it has none we can read."""
+    raw = str(article.get('publishedAt') or article.get('published') or '').strip()
+    if not raw:
+        return None
+    try:
+        when = datetime.fromisoformat(raw.replace('Z', '+00:00'))
+    except ValueError:
+        try:
+            from email.utils import parsedate_to_datetime
+            when = parsedate_to_datetime(raw)
+        except Exception:
+            return None
+    return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+
+
+def _articles_for_page(articles, target, days=7, lang='en', limit=20):
+    """The on-topic articles in one language, newest first, for the country page."""
+    names = _PLACE_NAMES.get(target, ()) + (str(target or '').replace('_', ' '),)
+    rx = pressure_index.terms_regex(names + tuple(TARGET_KEYWORDS.get(target, {}).get('keywords', [])))
+    press = _HOME_PRESS.get(target, ())
+    pool = [a for a in articles or [] if isinstance(a, dict) and a.get('language') == lang]
+    kept, _, _ = pressure_index.relevant_articles(
+        pool, rx, keep=lambda a: isinstance(a.get('source'), dict) and a['source'].get('name') in press)
+    floor = datetime.now(timezone.utc) - timedelta(days=max(int(days or 7), 1) + 1)
+    oldest = datetime.min.replace(tzinfo=timezone.utc)
+    dated = [(_article_when(a), a) for a in kept]
+    dated = [(w, a) for w, a in dated if w is None or w >= floor]
+    dated.sort(key=lambda pair: pair[0] or oldest, reverse=True)
+    return [a for _, a in dated][:limit]
+
+
 def calculate_threat_probability(articles, days=7, target=None):
     """
     Score articles against escalation keywords with time decay and source weighting.
@@ -2963,7 +3018,7 @@ def _run_threat_scan(target, days=7):
         'escalation_keywords': ESCALATION_KEYWORDS,
         'target_keywords': TARGET_KEYWORDS[target]['keywords'],
         'flight_disruptions': flight_disruptions,
-        'articles_en': [a for a in all_articles if a.get('language') == 'en'][:20],
+        'articles_en': _articles_for_page(all_articles, target, days),   # Dec 24 2026: on-topic, newest first
         'articles_zh': [a for a in all_articles if a.get('language') == 'zh'][:20],
         'articles_ko': [a for a in all_articles if a.get('language') == 'ko'][:20],
         'articles_ur': [a for a in all_articles if a.get('language') == 'ur'][:20],
