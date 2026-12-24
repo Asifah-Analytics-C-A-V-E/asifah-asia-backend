@@ -1108,6 +1108,9 @@ def scan_afghanistan_rhetoric(force=False, days=7):
     try:
         import us_spoke_countries
         us_spoke_countries.run('afghanistan', all_articles)
+        import hub_spoke_countries
+        hub_spoke_countries.run('china', 'afghanistan', all_articles)
+        hub_spoke_countries.run('russia', 'afghanistan', all_articles)
     except Exception as _us_err:
         print(f"[US spokes] afghanistan skipped: {str(_us_err)[:80]}")
 

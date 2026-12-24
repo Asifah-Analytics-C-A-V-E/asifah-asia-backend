@@ -1,0 +1,113 @@
+"""
+hub_spoke_countries.py -- Asifah Analytics -- Asia backend
+v1.0.0 -- 24 December 2026
+
+China, North Korea and Russia lines for the Asia trackers: what kind of tie
+each one is, and why it matters. hub_spokes.py (shared) does the reading and
+grading, on articles each tracker has already fetched.
+
+`why` is shown to the reader under the headline. Facts checked 24 December
+2026; a line that names a date should be read again when it ages.
+"""
+import hub_spokes
+
+LINES = {
+    # ── China's wheel ──
+    ('china', 'taiwan'): {
+        'node_class': 'adversary', 'hostile': True,
+        'why': ('Beijing claims Taiwan and has never ruled out force. Taiwan makes most of the world\u2019s advanced chips, so '
+                'a blockade would hit nearly every economy and could pull in the US and Japan.'),
+    },
+    ('china', 'japan'): {
+        'node_class': 'adversary', 'hostile': True,
+        'why': ('China has cut exports to Japan since its prime minister said in November 2025 that an attack on Taiwan '
+                'could bring in Japanese forces. The two still trade heavily.'),
+    },
+    ('china', 'india'): {
+        'node_class': 'adversary', 'hostile': True,
+        'why': ('Two nuclear powers share a disputed border where soldiers died in 2020. New face-offs in 2026 are testing '
+                'a slow thaw, and China also arms India\u2019s rival, Pakistan.'),
+    },
+    ('china', 'vietnam'): {
+        'node_class': 'friction', 'hostile': True,
+        'why': ('China is Vietnam\u2019s biggest trading partner and its rival at sea, where both claim the Paracel and Spratly '
+                'islands. Hanoi tries to keep the trade and hold its ground.'),
+    },
+    ('china', 'philippines'): {
+        'node_class': 'adversary', 'hostile': True,
+        'why': ('China\u2019s coast guard presses Philippine ships and reefs at sea. The US is bound by treaty to defend the '
+                'Philippines, so one bad collision could draw Washington in.'),
+    },
+    ('china', 'pakistan'): {
+        'node_class': 'bri_corridor',
+        'why': ('China supplies most of Pakistan\u2019s imported weapons and built the road and port route to Gwadar. Attacks on '
+                'Chinese workers there test how far Beijing will go to protect it.'),
+    },
+    ('china', 'afghanistan'): {
+        'node_class': 'bri_corridor',
+        'why': ('China deals with the Taliban without formally recognizing them. It wants minerals, and it wants no '
+                'militants crossing toward its own western border.'),
+    },
+    ('china', 'dprk'): {
+        'node_class': 'client',
+        'why': ('China handles nearly all of North Korea\u2019s official trade. That makes Beijing the one capital that could '
+                'squeeze Pyongyang hard, though Russia\u2019s payments now give Kim another option.'),
+    },
+    # ── North Korea's wheel ──
+    ('dprk', 'russia'): {
+        'node_class': 'expeditionary_supplier',
+        'why': ('North Korea sends Russia troops, shells and missiles for the war in Ukraine. It earns money and possibly '
+                'weapons know-how, which makes sanctions bite less.'),
+    },
+    ('dprk', 'china'): {
+        'node_class': 'lifeline',
+        'why': ('China is North Korea\u2019s economic lifeline: nearly all its official trade crosses that border. When the '
+                'two are close, sanctions leak. When they cool, Kim leans harder on Russia.'),
+    },
+    ('dprk', 'south_korea'): {
+        'node_class': 'adversary', 'hostile': True,
+        'why': ('The Korean War ended in a truce, not a peace. Pyongyang now calls the South a hostile state, and greater '
+                'Seoul, home to half the country, is within range of its guns.'),
+    },
+    ('dprk', 'japan'): {
+        'node_class': 'adversary', 'hostile': True,
+        'why': ('North Korean missiles have flown over Japan, which hosts the US bases that would support a war in Korea. '
+                'Japanese citizens abducted decades ago still block normal ties.'),
+    },
+    ('dprk', 'us'): {
+        'node_class': 'adversary', 'hostile': True,
+        'why': ('North Korea builds missiles meant to reach US cities, and about 28,500 US troops are in South Korea. '
+                'President Trump said in December 2026 that he will meet Kim next year.'),
+    },
+    ('dprk', 'iran'): {
+        'node_class': 'proliferation_peer',
+        'why': ('Iran\u2019s early long-range missiles were built on North Korean designs. New help would let Tehran rebuild '
+                'faster after the 2026 war and give Pyongyang a paying customer.'),
+    },
+    # ── Russia's wheel ──
+    ('russia', 'dprk'): {
+        'node_class': 'peer',
+        'why': ('North Korean troops, shells and missiles help Russia keep fighting in Ukraine. The 2024 treaty between '
+                'them promises military help if either is attacked.'),
+    },
+    ('russia', 'india'): {
+        'node_class': 'arms_client',
+        'why': ('Much of India\u2019s military runs on Russian equipment, and India is a top buyer of Russian oil. That money helps '
+                'Moscow and strains India\u2019s ties with Washington.'),
+    },
+    ('russia', 'afghanistan'): {
+        'node_class': 'recognised_government',
+        'why': ('In July 2025 Russia became the first country to formally recognize the Taliban government, and the '
+                'two signed a military cooperation deal in May 2026. Neither wants US forces back.'),
+    },
+}
+
+
+def run(hub, country, articles, **extra):
+    """Write spoke:<hub>:<country>. Returns the payload, or None. Never raises."""
+    try:
+        cfg = dict(LINES.get((hub, country), {}), **extra)
+        return hub_spokes.update(hub, country, articles, source=extra.get('source') or 'hub_spoke_countries', **{k: v for k, v in cfg.items() if k != 'source'})
+    except Exception as e:
+        print('[Hub spokes] %s:%s skipped: %s' % (hub, country, str(e)[:120]))
+        return None

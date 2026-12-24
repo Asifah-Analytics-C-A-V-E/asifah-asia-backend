@@ -1716,6 +1716,8 @@ def run_pakistan_rhetoric_scan():
     try:
         import us_spoke_countries
         us_spoke_countries.run('pakistan', all_articles)
+        import hub_spoke_countries
+        hub_spoke_countries.run('china', 'pakistan', all_articles)
     except Exception as _us_err:
         print(f"[US spokes] pakistan skipped: {str(_us_err)[:80]}")
 
@@ -2044,6 +2046,7 @@ def register_pakistan_rhetoric_endpoints(app):
             'success':                       True,
             'theatre':                       'pakistan',
             'theatre_level':                 cached.get('theatre_level', 0),
+            'total_articles':                cached.get('total_articles', 0),   # Dec 24 2026: the landing page read 0
             'theatre_score':                 cached.get('theatre_score', 0),
             'kashmir_loc_level':             cached.get('kashmir_loc_level', 0),
             'afghan_border_level':           cached.get('afghan_border_level', 0),

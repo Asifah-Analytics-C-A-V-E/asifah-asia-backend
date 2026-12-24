@@ -332,8 +332,8 @@ def _build_so_what(scan_data, red_lines_triggered, historical_matches):
     if silence_anomalies:
         actor_ids = [s.get('actor_id', '?') for s in silence_anomalies[:3]]
         implications.append(
-            f'Silence anomaly: {", ".join(actor_ids)} unusually quiet given current tempo — '
-            f'silence from these actors is itself a signal worth flagging.'
+            f'Fewer stories than usual mention {", ".join(str(a).replace("_", " ") for a in actor_ids)}. '
+            f'That can be a quiet week or a gap in what the scan reads.'
         )
 
     # ── BAND D: red line watch points ──
@@ -670,13 +670,12 @@ def build_top_signals(scan_data):
             'priority':   11 if is_critical else 8,
             'category':   'silence_anomaly',
             'theatre':    'pakistan',
-            'level':      4 if is_critical else 3,
+            'level':      2,      # Dec 24 2026: a missing story is a gap to note, never a confrontation
             'icon':       '🔇',
             'color':      '#dc2626' if is_critical else '#f59e0b',
-            'short_text': f'{PAKISTAN_FLAG} PAKISTAN: Silence — {actor_name[:35]}',
-            'long_text':  (f'{PAKISTAN_FLAG} PAKISTAN unusual silence from '
-                           f'{actor_name}. '
-                           f'{"Army silence during active tempo = pre-action indicator." if is_critical else "May indicate message coordination or internal stress."}'),
+            'short_text': f'{PAKISTAN_FLAG} PAKISTAN: fewer stories than usual on {actor_name[:35]}',
+            'long_text':  (f'{PAKISTAN_FLAG} PAKISTAN: fewer stories than usual mention {actor_name}. '
+                           f'That can be a quiet week or a gap in what the scan reads.'),
         })
 
     signals.sort(key=lambda s: s.get('priority', 0), reverse=True)
