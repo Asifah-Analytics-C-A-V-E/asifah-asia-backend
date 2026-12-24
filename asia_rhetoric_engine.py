@@ -735,6 +735,8 @@ class CountryRhetoricTracker:
 
         # Green-line (cooperation / de-escalation) tripwires never raise a level.
         green_ids = {t for g in self.c.get('green_lines', []) for t in g['tripwires']}
+        for t in tripwires_global:
+            t['green'] = t['id'] in green_ids          # level_reasons.py never gives these as a reason
         summaries = {}
         for aid, cfg in self.actors.items():
             arts = by_actor[aid]

@@ -638,8 +638,13 @@ PROFILES['philippines'] = {
         _R('beijing_pull', 3, [['duterte'], CN, ['pivot*', 'closer ties', 'pro-china', 'pro-beijing', 'loan*',
                                                  'visit*', 'separation', 'friendship', 'set aside', 'joint development',
                                                  'accommodat*', 'warmer']], exclude=['anniversary']),
-        _R('fracture', 3, [['duterte'], ['impeach*', 'icc', 'arrest*', 'extradit*', 'destabiliz*', 'coup',
-                                         'rally', 'protest*', 'the hague']]),
+        # Dec 24 2026: the headline has to say it, because almost every story on the former
+        # president's court case retells his arrest. The case itself, and rallies about it,
+        # read as L2: "Canadian lawyer joins Duterte's ICC team" was the reason shown for L3.
+        _R('fracture', 3, [['duterte'], ['impeach*', 'arrest*', 'extradit*', 'destabiliz*', 'coup']],
+           exclude=['anniversary', 'icc', 'the hague'], title=True),
+        _R('court_case', 2, [['duterte'], ['icc', 'the hague', 'arrest*', 'extradit*']]),
+        _R('fracture', 2, [['duterte'], ['impeach*', 'rally', 'protest*']]),
         _R('faction', 2, [['duterte'], ['china', 'pro-china', 'election*', 'senate', 'marcos']]),
     ],
     # v1.2.0: the peace PROCESS and the armed groups that prey on it. Religion is
@@ -882,6 +887,7 @@ def _scan(articles, ladders):
 
 
 _PLAIN = {
+    'court_case': 'court case', 'fracture': 'split in Philippine politics',
     'beijing_words': 'statement from Beijing', 'mfa_words': 'foreign ministry statement',
     'pla_heavy': 'major military activity', 'pla_presence': 'military presence near Taiwan',
     'tao_statement': 'Taiwan Affairs Office statement', 'tao_threat': 'Taiwan Affairs Office threat',

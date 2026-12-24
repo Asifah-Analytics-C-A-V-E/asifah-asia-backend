@@ -391,9 +391,10 @@ TRIGGERS = {
     # sit at L3 because they are the analytically loaded ones.
     'duterte_faction': {
         4: ['coup philippines', 'destabilization plot', 'withdraw support from marcos'],
-        3: ['impeachment trial', 'sara duterte impeached', 'icc trial', 'duterte rally',
+        3: ['impeachment trial', 'sara duterte impeached',
             'duterte china', 'duterte beijing', 'pro-china', 'pro-beijing'],
-        2: ['impeachment', 'icc duterte', 'sara duterte', 'rodrigo duterte'],
+        # Dec 24 2026: a step in the ICC case or a rally is news, not a rupture.
+        2: ['impeachment', 'icc trial', 'icc duterte', 'duterte rally', 'sara duterte', 'rodrigo duterte'],
         1: ['duterte'],
     },
     'bangsamoro_security': {
