@@ -360,6 +360,10 @@ class CountryRhetoricTracker:
 
     def is_about_country(self, a, text):
         c = self.c
+        # 'not_news': words that mark an item as something else entirely (a video
+        # game set at the DMZ), whatever country names it carries. Optional.
+        if any(has_phrase(text, t) for t in c.get('not_news', ())):
+            return False
         if any(has_phrase(text, t) for t in c['context_terms']):
             return True
         src = str(a.get('source') or '').lower()

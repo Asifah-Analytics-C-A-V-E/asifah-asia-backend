@@ -98,7 +98,13 @@ try:
 except Exception:
     _US_WHY = 'About 28,500 US troops defend South Korea.'
 
-VERSION = '1.0.0'
+VERSION = '1.1.0'
+
+# Dec 24 2026, after the first live scan (19:52Z, 302 articles in 7 days, level 2): the
+# starting baselines were guesses, and seven of the eight areas read "busier than usual"
+# at once. They now sit near what a week of this feed carries. US troops, US trade and
+# the courts are left a little below, because that week held real news on each: the
+# troop threat of 18 December, the tariff notice, the chief justice's impeachment.
 
 _KR_CONTEXT = [
     'south korea', 'south korean', 'south koreans', 's. korea', 's. korean', 'rok', 'seoul', 'inter-korean',
@@ -120,7 +126,7 @@ ACTORS = {
         'name': 'North Korea: Missiles & Nuclear Arms', 'flag': '🇰🇵', 'icon': '🚀', 'vector': 'dprk',
         'role': 'Ballistic and cruise missile tests, artillery that can reach Seoul, nuclear forces, and what Kim Jong Un '
                 'and his sister say about the South',
-        'baseline': 24,
+        'baseline': 22,
         'keywords': ['missile', 'missiles', 'ballistic', 'icbm', 'nuclear', 'warhead', 'projectile', 'projectiles',
                      'artillery', 'rocket launcher', 'cruise missile', 'hypersonic', 'spy satellite', 'military parade',
                      'kim jong un', 'kim jong-un', 'kim yo jong', 'kim yo-jong', '미사일', '핵', '탄도', '방사포'],
@@ -129,7 +135,9 @@ ACTORS = {
             ('missile_test_kr', 2, ['fires ballistic missile', 'fires ballistic missiles', 'fired ballistic missiles',
                                     'fired a ballistic missile', 'fires missile', 'fires missiles', 'fired missiles',
                                     'fires projectile', 'fires projectiles', 'fires short-range', 'fires close-range',
-                                    'fires cruise missiles', 'fires several', 'launches ballistic missile',
+                                    'fires cruise missiles', 'fires several', 'fires 2 ballistic', 'fires two ballistic',
+                                    'fired two ballistic', 'fired 2 ballistic', 'fires 3 ballistic', 'fires three ballistic',
+                                    'projectiles flew', 'projectile flew', 'launches ballistic missile',
                                     'launches ballistic missiles', 'launched ballistic missiles', 'launches missile',
                                     'launches missiles', 'launched missiles', 'missile launch', 'test-fires', 'test-fired',
                                     '탄도미사일 발사', '미사일 발사', '발사체']),
@@ -146,7 +154,7 @@ ACTORS = {
         'name': 'The Border: DMZ & the Yellow Sea Line', 'flag': '🚧', 'icon': '🚧', 'vector': 'border',
         'role': 'The military demarcation line the North now calls a national border, mines and wall-building in the DMZ, '
                 'crossings and warning shots, the disputed sea line in the west, and whether any hotline is answered',
-        'baseline': 12,
+        'baseline': 10,
         'keywords': ['dmz', 'demilitarized zone', 'demilitarised zone', 'military demarcation line', 'mdl', 'landmine',
                      'landmines', 'land mines', 'mine blast', 'border', 'northern limit line', 'nll', 'balloon', 'balloons',
                      'loudspeaker', 'gps jamming', 'hostile state', 'hostile states', 'two hostile states', 'hotline',
@@ -157,7 +165,11 @@ ACTORS = {
             ('border_crossing_kr', 2, ['crossed the military demarcation line', 'crosses the military demarcation line',
                                        'crossed the mdl', 'crossed the border', 'crossed into south korea', 'warning shots',
                                        'broadcast warnings and fired', '군사분계선 침범', '경고사격']),
-            ('mine_blast_kr', 2, ['mine blast', 'landmine explosion', 'landmine blast', 'mine explosion', '지뢰 폭발']),
+            # A new blast, not talk about the September one ("FM outlines Seoul's position on DMZ mine blast").
+            ('mine_blast_kr', 2, ['mine blast injures', 'mine blast hurts', 'mine blast wounds', 'mine blast kills',
+                                  'injured in mine blast', 'injured in a mine blast', 'hurt in mine blast', 'wounded in mine blast',
+                                  'killed in mine blast', 'landmine explosion injures', 'landmine explosion wounds',
+                                  'landmine explodes', 'mine explodes', 'mine explosion injures', 'mines explode', '지뢰 폭발']),
             ('border_fire_kr', 3, ['exchange fire', 'exchanged fire', 'exchange of fire', 'trade fire', 'traded fire',
                                    'opened fire across', 'shots across the border', 'fired across the border', '총격전', '교전']),
             ('naval_clash_kr', 4, ['naval clash', 'clash near the northern limit line', 'exchanged fire at sea',
@@ -170,7 +182,7 @@ ACTORS = {
         'name': 'US Alliance: Troops, Costs & Command', 'flag': '🇺🇸', 'icon': '🛡️', 'vector': 'alliance',
         'role': 'About 28,500 US troops led from Camp Humphreys, what Seoul pays for them, who commands in wartime, joint '
                 'drills, the nuclear umbrella and nuclear-powered submarines',
-        'baseline': 20,
+        'baseline': 45,
         'keywords': ['us troops', 'u.s. troops', 'american troops', 'troop', 'troops', 'withdrawal', 'pullout', 'usfk',
                      'us forces korea', 'u.s. forces korea', 'camp humphreys', 'cost-sharing', 'cost sharing', 'defense costs',
                      'defence costs', 'special measures agreement', 'opcon', 'wartime operational control', 'joint drills',
@@ -198,7 +210,7 @@ ACTORS = {
         'name': 'US Trade: Tariffs, Chips & Investment', 'flag': '💵', 'icon': '🧾', 'vector': 'trade',
         'role': 'The Section 301 tariff case, the $350 billion Seoul promised to invest, chip export rules that reach Korean '
                 'plants in China, and the trade gap President Trump ties to troops',
-        'baseline': 20,
+        'baseline': 45,
         'keywords': ['tariff', 'tariffs', 'section 301', 'section 232', 'ustr', 'trade deficit', 'trade surplus', 'trade deal',
                      'trade talks', 'investment', '$350 billion', 'export controls', 'export control', 'chip curbs',
                      'match act', 'chip bill', 'validated end user', 'coupang', 'overcapacity', '관세', '무역', '대미 투자', '수출통제'],
@@ -220,7 +232,7 @@ ACTORS = {
         'role': 'Beijing as Seoul\'s biggest trading partner and as a source of pressure: sanctions held in reserve on Hanwha '
                 'Ocean, steel structures in the Yellow Sea, rare earths, limits on Korean culture, and Chinese and Russian '
                 'warplanes in the air defence zone',
-        'baseline': 16,
+        'baseline': 34,
         'keywords': ['china', 'chinese', 'beijing', 'xi jinping', 'yellow sea', 'west sea', 'steel structure', 'steel structures',
                      'provisional measures zone', 'pmz', 'kadiz', 'air defense identification zone',
                      'air defence identification zone', 'rare earth', 'rare earths', 'hallyu', 'thaad', 'hanwha ocean',
@@ -245,14 +257,14 @@ ACTORS = {
         'name': 'Japan: Security Ties & Old Wounds', 'flag': '🇯🇵', 'icon': '🤝', 'vector': 'japan',
         'role': 'Regular leaders\' visits, missile-warning data shared with Tokyo and Washington, and the quarrels that can '
                 'break it: Dokdo/Takeshima, wartime labour, the Yasukuni shrine',
-        'baseline': 12,
+        'baseline': 32,
         'keywords': ['japan', 'japanese', 'tokyo', 'takaichi', 'dokdo', 'takeshima', 'comfort women', 'forced labor',
                      'forced labour', 'yasukuni', 'sado mine', 'shuttle diplomacy', 'gsomia', 'trilateral',
                      '일본', '독도', '다카이치', '한일', '야스쿠니'],
         'requires_any': _JAPAN,
         'tripwires': [
             ('japan_rift_kr', 2, ['summons japanese ambassador', 'summoned the japanese ambassador', 'summons japanese diplomat',
-                                  'lodges protest with japan', 'protests japan', 'protests to japan', 'recalls ambassador',
+                                  'recalls ambassador',
                                   'suspends gsomia', 'cancels visit to japan', 'deep regret over yasukuni', '일본 대사 초치']),
             ('japan_pact_kr', 1, ['sign security pact', 'signs security pact', 'acquisition and cross-servicing',
                                   'defense pact with japan', 'defence pact with japan', 'join cptpp', 'joins cptpp']),
@@ -262,7 +274,7 @@ ACTORS = {
         'name': 'Markets, Chips & Shipyards', 'flag': '📈', 'icon': '📈', 'vector': 'markets',
         'role': 'The KOSPI and the won, Samsung and SK hynix (most of the world\'s memory chips), the shipyards that win most '
                 'orders for large LNG carriers, and how moves in Seoul travel through Asia',
-        'baseline': 40,
+        'baseline': 95,
         'keywords': ['kospi', 'kosdaq', 'korean won', 'won closes', 'won falls', 'won weakens', 'won strengthens',
                      'bank of korea', 'samsung electronics', 'sk hynix', 'memory chip', 'memory chips', 'dram', 'hbm',
                      'chip exports', 'chip stocks', 'shipbuilder', 'shipbuilders', 'shipbuilding', 'shipyard',
@@ -284,7 +296,7 @@ ACTORS = {
         'name': 'The President, the Assembly & the Courts', 'flag': '🇰🇷', 'icon': '🏛️', 'vector': 'governance',
         'role': 'President Lee Jae Myung and his Democratic Party majority, the impeached chief justice, the People Power Party, '
                 'street protests, and a push to amend the constitution in 2027',
-        'baseline': 20,
+        'baseline': 26,
         'keywords': ['lee jae-myung', 'lee jae myung', 'president lee', 'national assembly', 'constitutional court',
                      'impeachment', 'impeached', 'chief justice', 'people power party', 'democratic party', 'martial law',
                      'yoon suk yeol', 'yoon suk-yeol', 'approval rating', 'protest', 'protests', 'referendum',
@@ -551,6 +563,8 @@ CONFIG = {
     'own_outlets': ('yonhap', 'korea times', 'korea herald', 'korea joongang', 'koreajoongangdaily', 'chosun', 'hankyoreh',
                     'dong-a', 'kbs world', 'seoul economic', 'sedaily', 'businesskorea', 'maeil', 'aju press', 'yna.co.kr'),
     'own_tld': '.co.kr/',
+    # A video game with a "DMZ" mode is not news about the border.
+    'not_news': ('call of duty', 'modern warfare', 'warzone', 'video game', 'playstation', 'xbox', 'gameplay'),
     # K-pop, drama and sport carry the country's name and nothing this page is about.
     'foreign_markers': ('k-pop', 'kpop', 'k-drama'),
     'statement_events': ('troop_threat_kr',),
@@ -570,6 +584,7 @@ CONFIG = {
         'yellow_sea_kr': ('removes', 'removed'),
         'chip_supply_kr': ('averted', 'called off'),
         'mass_protest_kr': ('2024', '2025'),
+        'mine_blast_kr': ('anniversary', 'fishing', 'coal', 'ukraine', 'cambodia', 'thailand'),
     },
     'red_lines': RED_LINES, 'green_lines': GREEN_LINES,
     'meanings': MEANINGS, 'tripwire_plain': TRIPWIRE_PLAIN, 'tripwire_meaning': TRIPWIRE_MEANING,
