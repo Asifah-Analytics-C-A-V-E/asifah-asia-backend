@@ -88,6 +88,7 @@ import json
 import requests
 from datetime import datetime, timezone, timedelta
 from flask import jsonify, request
+from market_day_change import previous_close as _previous_close
 
 __version__ = '1.2.0'
 
@@ -208,14 +209,18 @@ def _fetch_quote(symbol):
                 continue
             last = meta.get('regularMarketPrice') or closes[-1]
             prev, as_of = _prev_close(meta, points)
-            if prev is None:
-                prev = closes[-2] if len(closes) > 1 else last
+            # market_day_change.py: a future compares within one contract month, and
+            # a chart with a single bar (Manila's index, 24 Dec 2026) compares with
+            # the session before it. With neither, the change is unknown, not 0%.
+            if prev is None or symbol.endswith('=F'):
+                prev = _previous_close(res, symbol) or prev
+            one = len(closes) < 2
             first = closes[0]
             return {
                 'price': round(float(last), 4),
-                'change_1d': round(float(last) - float(prev), 4),
-                'change_pct_1d': round(((last - prev) / prev) * 100, 2) if prev else 0.0,
-                'change_pct_30d': round(((last - first) / first) * 100, 2) if first else 0.0,
+                'change_1d': round(float(last) - float(prev), 4) if prev else None,
+                'change_pct_1d': round(((last - prev) / prev) * 100, 2) if prev else None,
+                'change_pct_30d': round(((last - first) / first) * 100, 2) if first and not one else None,
                 'spark': [round(float(c), 4) for c in closes[-21:]],
                 'spark_points': points[-21:],
                 'point_count': len(closes),
@@ -244,8 +249,8 @@ def _divergence(nikkei, yen):
                      'rather than estimated -- a partial read here would be '
                      'worse than none, since either alone is ambiguous.'),
         }
-    n30 = nikkei['change_pct_30d']
-    y30 = yen['change_pct_30d']          # USD/JPY up == yen WEAKER
+    n30 = nikkei['change_pct_30d'] or 0.0
+    y30 = yen['change_pct_30d'] or 0.0   # USD/JPY up == yen WEAKER
     n_up, n_dn = n30 > 1, n30 < -1
     y_weak, y_strong = y30 > 1, y30 < -1
 

@@ -360,6 +360,10 @@ class CountryRhetoricTracker:
 
     def is_about_country(self, a, text):
         c = self.c
+        # 'not_news': words that mark an item as something else entirely (a video
+        # game set at the DMZ), whatever country names it carries. Optional.
+        if any(has_phrase(text, t) for t in c.get('not_news', ())):
+            return False
         if any(has_phrase(text, t) for t in c['context_terms']):
             return True
         src = str(a.get('source') or '').lower()
@@ -644,7 +648,7 @@ class CountryRhetoricTracker:
                     continue
                 sev = sev_of.get((aid, tw_id), 3)
                 tripwires_global.append({
-                    'id': tw_id, 'actor': aid, 'severity': LEVEL_NAMES[max(0, min(4, sev))],
+                    'id': tw_id, 'plain': self.tw_plain(tw_id)[0], 'actor': aid, 'severity': LEVEL_NAMES[max(0, min(4, sev))],
                     'grade': r['grade'], 'grade_text': r.get('grade_text', ''),
                     'outlets': r.get('outlets', []), 'rumint_outlets': r.get('rumint_outlets', []),
                     'items': r.get('items', [])})
