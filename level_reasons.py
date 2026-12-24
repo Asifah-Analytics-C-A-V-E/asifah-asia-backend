@@ -174,8 +174,15 @@ _ORDER = {r: i for i, r in enumerate(_SAY)}
 _SOFT = set(list(_SAY)[_ORDER['tao_statement']:]) | {'court_case', 'faction'}
 _LEADS = re.compile(r"^\s*(?:[(\[](?:\d+\w* )?(?:LEAD|LD|URGENT|BREAKING|EDITORIAL|WATCH|VIDEO|UPDATED?)[)\]]|(?:BREAKING|WATCH|VIDEO|EXCLUSIVE|UPDATED?)\s*[:|])\s*", re.I)
 
+# A headline that names a plain event no rule reads: (level, rule, words).
+_NAMED = {'philippines': [(2, 'wps_presence', re.compile(r"\bchin(?:a|ese)\b.{0,40}\bpatrol\w*\b.{0,30}\b(?:sabina|scarborough|second thomas|thitu)\b", re.I))]}
+# China's protest here is to Japan. The Philippines only shares the headline.
+_THIRD_PARTY = {('philippines', 'beijing_words'): re.compile(r"\bback\w*\b.{0,20}\bjapan\b", re.I),
+                ('philippines', 'diplomatic_protest'): re.compile(r"\bback\w*\b.{0,20}\bjapan\b", re.I)}
 # A more exact first sentence, used only when a saved headline says it.
 _EXACT = {
+    'wps_presence': [(re.compile(r"\bchin(?:a|ese)\b.{0,40}\bpatrol\w*\b.{0,30}\bsabina\b", re.I),
+                      'China patrols near Sabina Shoal, which the Philippines also claims.')],
     'build_up': [(re.compile(r"\b(?:vow\w*|pledg\w*|call\w*|order\w*)\b.{0,60}\b(?:nuclear expansion|expand\w* (?:its )?nuclear|more nuke\w*|more nuclear)\b", re.I),
                   'Kim Jong Un\u2019s government said it will expand its nuclear weapons.')],
     'fracture': [(re.compile(r"\bduterte\b.*\bimpeach\w*\b.*\b(?:convict\w*|verdict)\b|\bconvict\w*\b.*\bduterte\b.*\bimpeach", re.I),
@@ -283,9 +290,12 @@ def _find(theatre, raw, level):
         if _m.asking(a):
             continue
         nt = _m.norm(_m.headline_of(a))
+        for lv, rule, rx in _NAMED.get(theatre, ()):
+            if lv <= level and rx.search(a['title']):
+                groups.setdefault((lv, rule), {}).setdefault((outlet(a) or '?').lower(), a)
         for rules in _SETS.get(theatre, {}).values():
             lv, rule, _ = _m.fire_rules(nt, rules, nt)
-            if lv and rule in _SAY:
+            if lv and rule in _SAY and not ((theatre, rule) in _THIRD_PARTY and _THIRD_PARTY[(theatre, rule)].search(a['title'])):
                 g = (groups if lv <= level else louder).setdefault((lv, rule), {})
                 g.setdefault((outlet(a) or '?').lower(), a)
     held = {k: g for k, g in louder.items() if len([a for a in g.values() if not _DOUBT.search(a['title'])]) >= 2}
