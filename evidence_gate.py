@@ -131,6 +131,12 @@ def drop_stale(articles, max_age_days=MAX_ARTICLE_AGE_DAYS):
     Undated items are kept (we only remove what we can prove is old)."""
     now = datetime.now(timezone.utc)
     fresh, dropped = [], 0
+    # Dec 26 2026: a year-end list is published this week, but its events are old (look_back.py).
+    try:
+        from look_back import drop_look_backs
+        articles, dropped = drop_look_backs(articles)
+    except Exception:
+        dropped = 0
     for a in articles or []:
         d = article_date(a)
         if d is not None and (now - d).total_seconds() > max_age_days * 86400:
