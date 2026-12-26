@@ -133,7 +133,7 @@ except ImportError:
     print("[Asia RSS] feed_health not available -- feed deaths will stay silent")
 
 # v1.2.0 — the ONE place the backend version lives. Bump this, nothing else.
-ASIA_BACKEND_VERSION = '1.8.3'   # Dec 24 2026 (c): a card with few scored news stories fills from the news list | 1.8.2 Dec 24 2026 (b): headline lists show news outlets only (saved reads too) | 1.8.1 Dec 24 2026: on-topic article list; Dec 23 2026: twice-daily per-country refresh, per-window force gate, cards read stored scans | Nov 5 2026: source census -- 12 blocked/dead feeds via Google News site: queries, lenient XML parsing (Ariana) | Nov 2 2026 (pm): Philippines tracker + co-occurrence sensors | Nov 2 2026: Asia Actor Matrix | Nov 1 2026: Flight Watch
+ASIA_BACKEND_VERSION = '1.8.4'   # Dec 26 2026: Vietnam's searches ask for the last 7 days, and VnExpress and Tuoi Tre reach its page list | 1.8.3 Dec 24 2026 (c): a card with few scored news stories fills from the news list | 1.8.2 Dec 24 2026 (b): headline lists show news outlets only (saved reads too) | 1.8.1 Dec 24 2026: on-topic article list; Dec 23 2026: twice-daily per-country refresh, per-window force gate, cards read stored scans | Nov 5 2026: source census -- 12 blocked/dead feeds via Google News site: queries, lenient XML parsing (Ariana) | Nov 2 2026 (pm): Philippines tracker + co-occurrence sensors | Nov 2 2026: Asia Actor Matrix | Nov 1 2026: Flight Watch
 
 try:
     from telegram_signals_asia import fetch_asia_telegram_signals
@@ -1789,8 +1789,10 @@ def fetch_google_news_rss(query, source_name, lang='en', gl='US'):
     return articles
 
 
-def fetch_direct_rss(url, source_name, weight=0.85, max_items=15):
-    """Fetch articles directly from an RSS feed URL (not Google News)."""
+def fetch_direct_rss(url, source_name, weight=0.85, max_items=15, page_language=None):
+    """Fetch articles directly from an RSS feed URL (not Google News).
+    page_language lets the items onto a country page's headline list (see
+    _articles_for_page). The score does not read it."""
     articles = []
     try:
         _t0 = time.time()
@@ -1818,6 +1820,7 @@ def fetch_direct_rss(url, source_name, weight=0.85, max_items=15):
                         'source': {'name': source_name},
                         'content': title_elem.text.strip(),
                         'source_weight_override': weight,
+                        'page_language': page_language,
                     })
             if _feed_record:
                 _feed_record('asia', url, items=len(articles), label=source_name,
@@ -2157,7 +2160,7 @@ _PLACE_NAMES = {
     'pakistan': ('pakistan', 'pakistani', 'islamabad', 'karachi', 'balochistan'),
     'south_korea': ('south korea', 'south korean', 'korea', 'korean', 'seoul'),
     'taiwan': ('taiwan', 'taiwanese', 'taipei'),
-    'vietnam': ('vietnam', 'vietnamese', 'hanoi'),
+    'vietnam': ('vietnam', 'vietnamese', 'hanoi', 'ho chi minh city', 'hcmc'),
     'philippines': ('philippines', 'philippine', 'filipino', 'manila'),
     'australia': ('australia', 'australian', 'australians', 'canberra', 'aukus'),
 }
@@ -2190,7 +2193,10 @@ def _articles_for_page(articles, target, days=7, lang='en', limit=20):
     names = _PLACE_NAMES.get(target, ()) + (str(target or '').replace('_', ' '),)
     rx = pressure_index.terms_regex(names + tuple(TARGET_KEYWORDS.get(target, {}).get('keywords', [])))
     press = _HOME_PRESS.get(target, ())
-    pool = [a for a in news_items(list(articles or [])) if isinstance(a, dict) and a.get('language') == lang]
+    # Dec 26 2026: items from fetch_direct_rss carry no 'language', so VnExpress was
+    # counted in Vietnam's score but never listed. page_language fixes that.
+    pool = [a for a in news_items(list(articles or []))
+            if isinstance(a, dict) and (a.get('language') or a.get('page_language')) == lang]
     kept, _, _ = pressure_index.relevant_articles(
         pool, rx, keep=lambda a: isinstance(a.get('source'), dict) and a['source'].get('name') in press)
     floor = datetime.now(timezone.utc) - timedelta(days=max(int(days or 7), 1) + 1)
@@ -2515,13 +2521,13 @@ def _run_threat_scan(target, days=7):
     if target == 'vietnam':
         try:
             rss_articles.extend(fetch_google_news_rss(
-                'Vietnam South China Sea OR Vanguard Bank OR Vietnam coast guard OR Spratly',
+                'Vietnam South China Sea OR Vanguard Bank OR Vietnam coast guard OR Spratly when:7d',
                 'Vietnam News'))
         except Exception as e:
             print(f"Vietnam RSS error: {e}")
         try:
             rss_articles.extend(fetch_google_news_rss(
-                'Biển Đông OR Trường Sa OR Hoàng Sa',
+                'Biển Đông OR Trường Sa OR Hoàng Sa when:7d',
                 'Vietnam News (VI)', lang='vi', gl='VN'))
         except Exception as e:
             print(f"Vietnam VI RSS error: {e}")
@@ -2529,14 +2535,14 @@ def _run_threat_scan(target, days=7):
         try:
             rss_articles.extend(fetch_direct_rss(
                 'https://e.vnexpress.net/rss/news.rss',
-                'VnExpress', weight=0.85))
+                'VnExpress', weight=0.85, page_language='en'))
         except Exception as e:
             print(f"VnExpress RSS error: {e}")
         # Tuoi Tre News - major daily (EN edition)
         try:
             rss_articles.extend(fetch_direct_rss(
-                'https://news.google.com/rss/search?q=site:tuoitrenews.vn&hl=en&gl=US&ceid=US:en',   # census Nov 5: own feed 404
-                'Tuoi Tre News', weight=0.8))
+                'https://news.google.com/rss/search?q=site:tuoitrenews.vn+when:7d&hl=en&gl=US&ceid=US:en',   # census Nov 5: own feed 404
+                'Tuoi Tre News', weight=0.8, page_language='en'))
         except Exception as e:
             print(f"Tuoi Tre RSS error: {e}")
 
