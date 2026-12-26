@@ -1080,6 +1080,7 @@ _NON_VECTOR_KEYS = {
     # Dec 23 2026: added by the shared level_gate.py / cadence block to every
     # tracker -- they carry a 'level' but are not vectors.
     'level_gate', 'level_explainer', 'scan_cadence',
+    'rhetoric_pattern',     # threats aimed at the country: read by level_reasons.py
 }
 
 # Calendar / clock / window vectors are MULTIPLIERS, never standalone signals

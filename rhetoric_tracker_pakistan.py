@@ -1880,6 +1880,9 @@ def run_pakistan_rhetoric_scan():
     try:
         import level_gate
         result = level_gate.apply(result, 'pakistan', level_keys=('theatre_level',))
+        # Threats aimed at Pakistan (SCORING_NOTES.md): a flag first, and L3 at most from a pattern.
+        import threat_pairs
+        result = threat_pairs.apply(result, 'pakistan', all_articles, level_keys=('theatre_level',))
         theatre_level = result.get('theatre_level', theatre_level)
     except Exception as _lg_err:
         print(f"[Pakistan Rhetoric] level gate skipped: {str(_lg_err)[:80]}")

@@ -1286,14 +1286,10 @@ def scan_japan_rhetoric(force=False, days=7):
         except Exception as _e:
             print(f"[Japan Rhetoric] cooc error: {str(_e)[:80]}")
 
-    # ── Apply cross-theater amplifiers ──
+    # ── Cross-theater amplifiers: context only ──
+    # Dec 24 2026 (SCORING_NOTES.md): China's and Taiwan's levels no longer lift an
+    # actor here. Japan's own news, and threats aimed at Japan, set Japan's level.
     amplifiers = _read_crosstheater_amplifiers()
-    for actor_key, delta in amplifiers.items():
-        if actor_key in actor_levels:
-            # Dec 23 2026 level rule: a borrowed read can lift a level to L2 at most.
-            new_level = max(actor_levels[actor_key], min(2, actor_levels[actor_key] + delta))
-            print(f"[Japan Rhetoric] Cross-theater amplifier: {actor_key} L{actor_levels[actor_key]} → L{new_level}")
-            actor_levels[actor_key] = new_level
 
     # ── v2.1 (May 7 2026) — Read Iran fingerprint for Hormuz oil convergence ──
     # Japan ~99% oil import dependency (mostly Middle East) creates compound
@@ -1313,6 +1309,7 @@ def scan_japan_rhetoric(force=False, days=7):
     # to the payload as payload['level_gate'] before caching.
     _lg_info = None
     _lg_says = None
+    _lg_threats = None
     try:
         import level_gate
         # The headlines behind the strongest reading, so the level line can quote one.
@@ -1323,6 +1320,10 @@ def scan_japan_rhetoric(force=False, days=7):
                                 'top_headlines': [{'title': e.get('title'), 'outlet': e.get('outlet'),
                                                    'url': e.get('url')} for e in _why[:3]]},
                                'japan')
+        # Threats aimed at Japan (SCORING_NOTES.md): a flag first, and L3 at most from a pattern.
+        import threat_pairs
+        _lg = threat_pairs.apply(_lg, 'japan', deduped)
+        _lg_threats = _lg.get('rhetoric_pattern')
         overall_level = _lg.get('overall_level', overall_level)
         _lg_info = _lg.get('level_gate')
         _lg_says = _lg.get('level_explainer')
@@ -1451,6 +1452,8 @@ def scan_japan_rhetoric(force=False, days=7):
     payload['top_signals'] = top_signals
     if _lg_says:
         payload['level_explainer'] = _lg_says   # Dec 24 2026: why it reads this level, in one line
+    if _lg_threats:
+        payload['rhetoric_pattern'] = _lg_threats   # threats aimed at this country, and the flag
     if _lg_info:
         payload['level_gate'] = _lg_info   # Dec 23 2026: gate record (raw level kept here)
 

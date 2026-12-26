@@ -1266,6 +1266,9 @@ def run_philippines_rhetoric_scan():
     try:
         import level_gate
         result = level_gate.apply(result, 'philippines', ladder=ESCALATION_LEVELS)
+        # Threats aimed at the Philippines (SCORING_NOTES.md): a flag first, and L3 at most from a pattern.
+        import threat_pairs
+        result = threat_pairs.apply(result, 'philippines', articles, ladder=ESCALATION_LEVELS)
         overall_level = result.get('overall_level', overall_level)
     except Exception as _lg_err:
         print(f"[Philippines Rhetoric] level gate skipped: {str(_lg_err)[:80]}")

@@ -2560,23 +2560,9 @@ def run_china_rhetoric_scan():
     # ── v1.3.0 — READ cross-theater fingerprints (Iran/Japan/Taiwan) ──
     crosstheater_amplifiers = _read_crosstheater_amplifiers()
 
-    # Apply actor level deltas from cross-theater amplifiers
-    for actor_key, delta in crosstheater_amplifiers.get('amplifier_actor_deltas', {}).items():
-        if actor_key in actor_results:
-            current_level = actor_results[actor_key].get('level', 0) or 0
-            # Dec 23 2026 level rule: a borrowed read can lift a level to L2 at most.
-            new_level = max(current_level, min(2, current_level + delta))
-            if new_level > current_level:
-                print(f"[China Rhetoric] Cross-theater amplifier: "
-                      f"{actor_key} L{current_level} → L{new_level}")
-                actor_results[actor_key]['level'] = new_level
-                # Recalculate label/color if those fields exist
-                if 'label' in actor_results[actor_key]:
-                    actor_results[actor_key]['label'] = ESCALATION_LEVELS[new_level]['label']
-                if 'color' in actor_results[actor_key]:
-                    actor_results[actor_key]['color'] = ESCALATION_LEVELS[new_level]['color']
+    # Dec 24 2026 (SCORING_NOTES.md): Iran's and Japan's levels are context. They no
+    # longer lift an actor here. China's own news sets China's level.
 
-    # Recompute outbound_max after amplification
     outbound_max = max(
         (a.get('level', 0) for a in actor_results.values() if a.get('dashboard') == 'outbound'),
         default=outbound_max

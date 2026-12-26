@@ -51,7 +51,7 @@ import re
 import unicodedata
 from urllib.parse import urlparse
 
-MATCHER_VERSION = '1.3.0'
+MATCHER_VERSION = '1.4.0'
 
 
 # ----------------------------------------------------------------------------
@@ -707,7 +707,10 @@ INDIA_VECTORS = {
         _R('india_pak_threat', 3, [PAK, IND, ['warn*', 'threat*', 'indus waters', 'water treaty', 'retaliat*',
                                               'airspace', 'expel*', 'downgrad*', 'mobiliz*']],
            exclude=NOT_KASHMIR, title=True),
-        _R('india_pak_tension', 2, [PAK, IND, ['tension*', 'border', 'talks', 'dispute*']]),
+        # Dec 24 2026: a diplomat summoned, or an intruder shot on the border, reads L2 too.
+        _R('india_pak_tension', 2, [PAK, IND + ['bsf'], ['tension*', 'border', 'talks', 'dispute*', 'summon*', 'intruder*',
+                                                         'infiltrat*', 'intrusion*', 'demarche']],
+           exclude=['cricket', 'hockey', 'asia cup', 'world cup']),
     ],
     'us_pressure': [
         _R('us_trade_coercion', 3, [US, IND, ['tariff*', 'sanction*', 'h-1b', 'h1b', 'penalt*']]),

@@ -1,6 +1,6 @@
 """
 level_reasons.py -- Asifah Analytics -- Asia backend
-v1.0.0 -- 24 December 2026
+v1.1.0 -- 24 December 2026
 
 WHY A COUNTRY IS AT ITS LEVEL, in plain words, for the regional map panel, the
 country cards and the regional summary.
@@ -23,6 +23,8 @@ HOW IT STAYS HONEST
     reason: the level rule held it back. In two or more outlets it can be.
   * "Fewer stories than usual" is never a reason for a level.
   * With no such headline it says so, and quotes the strongest report.
+  * A neighbor's level is never the reason. Threats aimed at the country can be
+    (threat_pairs.py): a pattern that lifted the level, or one line for a flag.
 
 PUBLIC API
   build(theatre, raw, level, name) -> {'level', 'label', 'lead', 'reason', 'source',
@@ -35,7 +37,7 @@ import re
 
 import asia_signal_matcher as _m
 
-VERSION = '1.0.0'
+VERSION = '1.1.0'   # Dec 24 2026: no reason from a neighbor's level; threats aimed at the country (threat_pairs.py)
 _WORD = {0: 'monitoring', 1: 'rhetoric', 2: 'warning', 3: 'confrontation', 4: 'coercion', 5: 'active conflict',
          6: 'red line breached'}
 
@@ -127,7 +129,7 @@ _SAY = {
     'kim_orders': 'Kim Jong Un is in the news on weapons, orders or threats this week.',
     'yo_jong_speaks': 'Kim Yo Jong, Kim Jong Un\u2019s sister, made a new statement this week.',
     'build_up': 'North Korea\u2019s weapons programs are in the news this week.',
-    'alliance_posture': 'US and South Korean forces are part of the North Korea news this week.',
+    'alliance_posture': 'South Korea and the US spoke or acted on North Korea this week.',
     'pakistan_pressure': 'Pakistan and Afghanistan were at odds over the border, refugees or talks this week.',
     'iran_pressure': 'Iran and Afghanistan dealt with migrants, water or border issues this week.',
     'repression': 'Taliban limits on people\u2019s rights are in the news this week.',
@@ -187,6 +189,11 @@ _EXACT = {
                   'Kim Jong Un\u2019s government said it will expand its nuclear weapons.')],
     'fracture': [(re.compile(r"\bduterte\b.*\bimpeach\w*\b.*\b(?:convict\w*|verdict)\b|\bconvict\w*\b.*\bduterte\b.*\bimpeach", re.I),
                   'Sara Duterte, who was vice president, was convicted in her impeachment trial.')],
+    'india_pak_tension': [
+        (re.compile(r"\bsummons?\b.{0,60}\b(?:diplomats?|envoys?|high commissioner)\b.*\b(?:intruder|border|bsf|infiltrat\w*|intrusion|kill\w*|shoot\w*)\b", re.I),
+         'India and Pakistan are in dispute over an incident on their border, and a diplomat was summoned.'),
+        (re.compile(r"\bbsf\b.{0,40}\b(?:kill\w*|shot|shoots|neutrali[sz]\w*)\b", re.I),
+         'Indian border guards shot a man on the border with Pakistan.')],
 }
 # A second sentence, used only when a saved headline says it.
 _ALSO = {
@@ -327,15 +334,6 @@ def _join(xs):
     return xs[0] if len(xs) == 1 else ', '.join(xs[:-1]) + ' and ' + xs[-1]
 
 
-def _outside_india(raw):
-    ex = raw.get('level_explainer') or {}
-    m = re.search(r"pressure from outside: (.+?)\. India's own headlines read L(\d)", _s(ex.get('sentence')))
-    if not m:
-        return None
-    return 'The pressure on India comes from outside. It includes %s. India\u2019s own news reads L%s.' % (
-        _join(x.strip() for x in m.group(1).split(',')), m.group(2))
-
-
 def _engine_event(raw, level):
     """South Korea and Australia keep their events by name."""
     hits = [t for t in raw.get('tripwires_global') or [] if isinstance(t, dict) and t.get('grade') == 'corroborated'
@@ -378,9 +376,18 @@ def _build(theatre, raw, level, name):
                 'outlet': _s(ex.get('outlet')), 'url': '', 'text': ' '.join(x for x in old if x)}
     reason, item = '', None
     found = _find(theatre, raw, level) if level and theatre in _SETS else None
+    # Threats aimed at the country (SCORING_NOTES.md): a pattern that set the level is the reason.
+    lift, watch = None, ''
+    try:
+        import threat_pairs
+        lift, watch = threat_pairs.lift_reason(raw, level), threat_pairs.watch_line(raw) if level else ''
+    except Exception:
+        pass
     if level == 0:
         reason = 'No report shows pressure above normal this week.'
-    elif found and not (level >= 2 and theatre == 'india' and _outside_india(raw)):
+    elif lift:
+        reason, item = lift
+    elif found:
         rule, arts = found
         say = _SAY[rule]
         reason = say.get(theatre) if isinstance(say, dict) else say
@@ -393,8 +400,6 @@ def _build(theatre, raw, level, name):
             for rx, more in _ALSO.get(rule, ()):
                 if any(rx.search(a['title']) for a in _saved(raw)):
                     reason += ' ' + more
-    if not reason and theatre == 'india':
-        reason = _outside_india(raw) or ''
     if not reason:
         ev = _engine_event(raw, level)
         if ev:
@@ -409,6 +414,8 @@ def _build(theatre, raw, level, name):
         reason = 'This week\u2019s reports together set the level. No single event stands out.'
         if ex.get('headline'):
             item = {'title': ex['headline'], 'outlet': ex.get('outlet')}
+    if watch:
+        reason += ' ' + watch       # threats were counted, and the level did not move
     head = _LEADS.sub('', _m.headline_of(item).strip()) if item else ''
     first = re.match(r"(.{40,}?[a-z)]{3})\. [A-Z]", head)          # a post: its first sentence is the headline
     head = _cut(first.group(1) if first else head)

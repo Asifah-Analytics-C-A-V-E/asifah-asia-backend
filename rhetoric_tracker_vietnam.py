@@ -1359,7 +1359,7 @@ def _compute_inbound_score(actor_results, china_fp=None):
     """Compute Vietnam inbound score (0-100) from the SCS article scan.
     Unlike Taiwan (which reads inbound primarily from the China fingerprint,
     where pla_level == pressure on Taiwan), Vietnam scans its own SCS-specific
-    inbound actors directly. The China fingerprint adds optional context only.
+    inbound actors directly. The China fingerprint is context only.
     Returns (score, max_level, source_note)."""
     weights = {
         'china_scs_pressure': 3.0,
@@ -1378,19 +1378,8 @@ def _compute_inbound_score(actor_results, china_fp=None):
     score       = int((weighted_sum / (total_weight * 5)) * 100)
     source_note = 'scs_article_scan'
 
-    # Optional context: if the China fingerprint shows broad assertiveness
-    # (high MFA / PLA posture) while Vietnam's own SCS scan is quiet, nudge the
-    # inbound score up modestly -- Beijing-wide posture is a leading indicator.
-    if china_fp:
-        china_mfa = int(china_fp.get('mfa_level', 0) or 0)
-        china_pla = int(china_fp.get('pla_level', 0) or 0)
-        china_ctx = max(china_mfa, china_pla)
-        if china_ctx >= 4 and max_level < china_ctx:
-            bumped = min(100, score + 6)
-            print(f"[Vietnam Rhetoric] Inbound context bump from China fingerprint "
-                  f"(MFA L{china_mfa}, PLA L{china_pla}): {score} -> {bumped}")
-            score = bumped
-            source_note = 'scs_article_scan+china_context'
+    # Dec 24 2026 (SCORING_NOTES.md): China's level elsewhere is context. It no
+    # longer adds points to Vietnam's score.
 
     print(f"[Vietnam Rhetoric] Inbound from SCS scan: {score}/100 (max L{max_level})")
     return score, max_level, source_note
@@ -1658,10 +1647,15 @@ def run_vietnam_rhetoric_scan():
     # to the result as result['level_gate'] before caching.
     _lg_info = None
     _lg_says = None
+    _lg_threats = None
     try:
         import level_gate
         _lg = level_gate.apply({'overall_level': overall_level, 'actors': actor_results},
                                'vietnam', ladder=ESCALATION_LEVELS)
+        # Threats aimed at Vietnam (SCORING_NOTES.md): a flag first, and L3 at most from a pattern.
+        import threat_pairs
+        _lg = threat_pairs.apply(_lg, 'vietnam', all_articles, ladder=ESCALATION_LEVELS)
+        _lg_threats = _lg.get('rhetoric_pattern')
         overall_level = _lg.get('overall_level', overall_level)
         overall_label = ESCALATION_LEVELS[overall_level]['label']
         _lg_info = _lg.get('level_gate')
@@ -1756,6 +1750,8 @@ def run_vietnam_rhetoric_scan():
     result['top_signals'] = top_signals
     if _lg_says:
         result['level_explainer'] = _lg_says   # Dec 24 2026: why it reads this level, in one line
+    if _lg_threats:
+        result['rhetoric_pattern'] = _lg_threats   # threats aimed at this country, and the flag
     if _lg_info:
         result['level_gate'] = _lg_info   # Dec 23 2026: gate record (raw level kept here)
 
