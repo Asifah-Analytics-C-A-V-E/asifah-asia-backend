@@ -1,6 +1,6 @@
 """
 hub_spoke_countries.py -- Asifah Analytics -- Asia backend
-v1.1.0 -- 24 December 2026 (Australia on China's wheel)
+v1.2.0 -- 24 December 2026 (North Korea's lines: who is meeting whom)
 
 China, North Korea and Russia lines for the Asia trackers: what kind of tie
 each one is, and why it matters. hub_spokes.py (shared) does the reading and
@@ -22,11 +22,87 @@ hub_spokes._COUNTRY['australia'] = re.compile(
 _SETTLED = re.compile(r"\b(?:end(?:s|ed|ing)?|resolv\w+|settl\w+)\b[\w\s,'\u2019\-]{0,30}\b(?:dispute|standoff|stand-off|row|fight|feud)\b", re.I)
 _shared_threads_in = hub_spokes._threads_in
 
+# The US, South Korea and Japan stand on one side of North Korea's story, so
+# hub_spokes does not count one as a third party on another's line. That is
+# right for threats and drills, which are aimed at all three. It is wrong for
+# things that happen between two countries: "Trump says he may meet Kim
+# Jong-un next year, calls trade with S. Korea 'unfair'" was shown as contact
+# between North and South Korea. When an ally is in the headline too, these
+# kinds of news count only on the line of the country they are about.
+_KOREA_SIDE = ('us', 'south_korea', 'japan')
+_BETWEEN_TWO = ('talks', 'pullback', 'money', 'penalties', 'arms')
+_THREE_WAY = re.compile(r"\b(?:three|four|six)[ -](?:way|party|nation)\b|\btrilateral\b", re.I)
+_TOPIC = re.compile(r"\bdiscuss\w*$|\b(?:talks|meeting|summit|dialogue|consultations?|negotiations|call)$", re.I)
+_ABOUT = re.compile(r"^\s*(?:on|about|over|regarding)\b", re.I)
+
+
+def _clauses(unit, names):
+    """Split a headline at commas and the like, but not between two countries in a list."""
+    out, start = [], 0
+    for m in re.finditer(r"[,;:\u2014\u2026]\s+|\s[\u2013|-]\s", unit):
+        if any(n.end() == m.start() for rx in names for n in rx.finditer(unit)) and any(rx.match(unit, m.end()) for rx in names):
+            continue
+        out.append((start, m.start()))
+        start = m.end()
+    return out + [(start, len(unit))]
+
+
+def _joined(unit, here, allies):
+    """Where 'US and South Korea' or 'Seoul, Tokyo' starts and ends, or None."""
+    for h in here.finditer(unit):
+        for a in (m for rx in allies for m in rx.finditer(unit)):
+            first, second = (h, a) if h.start() < a.start() else (a, h)
+            if re.fullmatch(r"[\s,&/\u2013-]*(?:and\s+)?", unit[first.end():second.start()], re.I):
+                return first.start(), second.end()
+    return None
+
+
+def _is_this_pair(thread, unit, hub_rx, here, allies):
+    """True when this kind of news in the headline is between North Korea and `here`."""
+    if not any(rx.search(unit) for rx in allies) or _THREE_WAY.search(unit):
+        return True
+    near = lambda rxs, pos: hub_spokes._us._nearest(rxs, unit, pos)
+    clauses, pair = _clauses(unit, [hub_rx, here] + allies), _joined(unit, here, allies)
+    words = [m for rx in hub_spokes._T[thread] for m in rx.finditer(unit)]
+    if thread == 'pullback':
+        words += [m for m in hub_spokes._FALLING.finditer(unit)]       # hub_spokes turns falling trade into this
+    for m in words:
+        contact = thread in ('talks', 'pullback')
+        if contact and pair:
+            # "US and South Korea discuss North Korea" is about it, not with it.
+            # "North Korea open to talks with US and South Korea" is with both.
+            if pair[0] > m.start() and any(h.start() < m.start() for h in hub_rx.finditer(unit)):
+                return True
+            continue
+        after = hub_rx.search(unit, m.end())
+        gap = unit[m.end():after.start()] if after else ''
+        if contact and after and _TOPIC.search(m.group(0)) and (_ABOUT.match(gap) or (
+                m.group(0).lower().startswith('discuss') and not gap.strip())):
+            continue                                                   # "... to discuss North Korea"
+        two = _joined(unit, here, [hub_rx])
+        if contact and two and two[1] <= m.start() and not any(rx.search(unit[two[1]:m.start()]) for rx in allies):
+            return True                                                # "North Korea, South Korea hold talks as US watches"
+        a, b = next(((a, b) for a, b in clauses if a <= m.start() < b), (0, len(unit)))
+        part = unit[a:b]
+        both = bool(hub_rx.search(part) and here.search(part))
+        if both and (pair or not any(rx.search(part) for rx in allies)):
+            return True
+        far = min(near(allies, m.start()), near(allies, m.end()))
+        ours = min(near([here], m.start()), near([here], m.end()))
+        hub = min(near([hub_rx], m.start()), near([hub_rx], m.end()))
+        if ours <= far and (hub <= far if contact else both):
+            return True
+    return False
+
 
 def _threads_in(unit, hub_rx, here, others, hostile):
     found = _shared_threads_in(unit, hub_rx, here, others, hostile)
     if here is hub_spokes._COUNTRY['australia'] and 'friction' in found and _SETTLED.search(unit):
         found = (set(found) - {'friction'}) | {'talks'}
+    if hub_rx is hub_spokes.HUBS['dprk'] and found:
+        allies = [hub_spokes._COUNTRY[c] for c in _KOREA_SIDE if hub_spokes._COUNTRY[c] is not here]
+        if len(allies) < len(_KOREA_SIDE):
+            found = {t for t in found if t not in _BETWEEN_TWO or _is_this_pair(t, unit, hub_rx, here, allies)}
     return found
 
 
