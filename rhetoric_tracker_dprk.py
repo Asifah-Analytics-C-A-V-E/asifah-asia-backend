@@ -779,7 +779,7 @@ def run_dprk_rhetoric_scan(force=False):
         result = level_gate.apply(
             result, 'dprk',
             ladder={k: {'label': v[0]} for k, v in level_gate.PLATFORM_LADDER.items()},
-            name='North Korea')
+            name='North Korea', articles=articles)
     except Exception as e:
         print(f'[DPRK Rhetoric] Level gate skipped: {str(e)[:90]}')
     gated_level = _clamp_level(result.get('theatre_level'), raw_level)

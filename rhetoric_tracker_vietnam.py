@@ -1653,7 +1653,7 @@ def run_vietnam_rhetoric_scan():
     try:
         import level_gate
         _lg = level_gate.apply({'overall_level': overall_level, 'actors': actor_results},
-                               'vietnam', ladder=ESCALATION_LEVELS)
+                               'vietnam', ladder=ESCALATION_LEVELS, articles=all_articles)
         # Threats aimed at Vietnam (SCORING_NOTES.md): a flag first, and L3 at most from a pattern.
         import threat_pairs
         _lg = threat_pairs.apply(_lg, 'vietnam', all_articles, ladder=ESCALATION_LEVELS)

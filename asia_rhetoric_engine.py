@@ -886,7 +886,7 @@ class CountryRhetoricTracker:
             import level_gate
             result = level_gate.apply(result, self.slug,
                                       ladder={k: {'label': v} for k, v in LADDER_LABEL.items()},
-                                      level_keys=('theatre_level',))
+                                      level_keys=('theatre_level',), articles=kept)
             # Threats aimed at the country (SCORING_NOTES.md): a flag first, and L3 at most from a pattern.
             import threat_pairs
             result = threat_pairs.apply(result, self.slug, kept,
