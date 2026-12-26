@@ -2580,7 +2580,7 @@ def run_china_rhetoric_scan():
     try:
         import level_gate
         _lg = level_gate.apply({'overall_level': overall_level, 'actors': actor_results},
-                               'china', ladder=ESCALATION_LEVELS)
+                               'china', ladder=ESCALATION_LEVELS, articles=all_articles)
         overall_level = _lg.get('overall_level', overall_level)
         overall_label = ESCALATION_LEVELS[overall_level]['label']
         _lg_info = _lg.get('level_gate')

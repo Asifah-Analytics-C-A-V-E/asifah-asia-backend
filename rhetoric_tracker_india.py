@@ -2715,7 +2715,7 @@ def run_india_rhetoric_scan():
     try:
         import level_gate
         _lg = level_gate.apply({'theatre_level': theatre['theatre_level'], 'actors': actor_results},
-                               'india', ladder=ESCALATION_LEVELS)
+                               'india', ladder=ESCALATION_LEVELS, articles=articles)
         # Threats aimed at India (SCORING_NOTES.md): a flag first, and L3 at most from a pattern.
         import threat_pairs
         _lg = threat_pairs.apply(_lg, 'india', articles, ladder=ESCALATION_LEVELS)

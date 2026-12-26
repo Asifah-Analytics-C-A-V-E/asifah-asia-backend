@@ -1879,7 +1879,7 @@ def run_pakistan_rhetoric_scan():
     # history and the cache read it. The raw level stays in result['level_gate'].
     try:
         import level_gate
-        result = level_gate.apply(result, 'pakistan', level_keys=('theatre_level',))
+        result = level_gate.apply(result, 'pakistan', level_keys=('theatre_level',), articles=all_articles)
         # Threats aimed at Pakistan (SCORING_NOTES.md): a flag first, and L3 at most from a pattern.
         import threat_pairs
         result = threat_pairs.apply(result, 'pakistan', all_articles, level_keys=('theatre_level',))

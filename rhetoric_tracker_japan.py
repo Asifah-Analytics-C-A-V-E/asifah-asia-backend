@@ -1319,7 +1319,7 @@ def scan_japan_rhetoric(force=False, days=7):
                                 'total_articles': len(deduped),   # so a failed scan shows (scan_health.py)
                                 'top_headlines': [{'title': e.get('title'), 'outlet': e.get('outlet'),
                                                    'url': e.get('url')} for e in _why[:3]]},
-                               'japan')
+                               'japan', articles=deduped)
         # Threats aimed at Japan (SCORING_NOTES.md): a flag first, and L3 at most from a pattern.
         import threat_pairs
         _lg = threat_pairs.apply(_lg, 'japan', deduped)

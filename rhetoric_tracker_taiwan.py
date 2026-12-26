@@ -1750,7 +1750,7 @@ def run_taiwan_rhetoric_scan():
     try:
         import level_gate
         _lg = level_gate.apply({'overall_level': overall_level, 'actors': actor_results},
-                               'taiwan', ladder=ESCALATION_LEVELS)
+                               'taiwan', ladder=ESCALATION_LEVELS, articles=all_articles)
         # Threats aimed at Taiwan (SCORING_NOTES.md): a flag first, and L3 at most from a pattern.
         import threat_pairs
         _lg = threat_pairs.apply(_lg, 'taiwan', all_articles, ladder=ESCALATION_LEVELS)

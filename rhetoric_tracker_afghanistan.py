@@ -1356,7 +1356,7 @@ def scan_afghanistan_rhetoric(force=False, days=7):
         import level_gate
         result = level_gate.apply(result, 'afghanistan',
                                   ladder={k: {'label': v} for k, v in label_map_afghanistan.items()},
-                                  level_keys=('theatre_level',))
+                                  level_keys=('theatre_level',), articles=all_articles)
         # Threats aimed at Afghanistan (SCORING_NOTES.md): a flag first, and L3 at most from a pattern.
         import threat_pairs
         result = threat_pairs.apply(result, 'afghanistan', all_articles,

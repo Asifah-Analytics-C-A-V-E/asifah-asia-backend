@@ -1270,7 +1270,7 @@ def run_philippines_rhetoric_scan():
     # and the cache read it. The raw level stays in result['level_gate'].
     try:
         import level_gate
-        result = level_gate.apply(result, 'philippines', ladder=ESCALATION_LEVELS)
+        result = level_gate.apply(result, 'philippines', ladder=ESCALATION_LEVELS, articles=articles)
         # Threats aimed at the Philippines (SCORING_NOTES.md): a flag first, and L3 at most from a pattern.
         import threat_pairs
         result = threat_pairs.apply(result, 'philippines', articles, ladder=ESCALATION_LEVELS)
