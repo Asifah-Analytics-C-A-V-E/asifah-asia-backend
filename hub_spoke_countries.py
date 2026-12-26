@@ -95,8 +95,8 @@ def _is_this_pair(thread, unit, hub_rx, here, allies):
     return False
 
 
-def _threads_in(unit, hub_rx, here, others, hostile):
-    found = _shared_threads_in(unit, hub_rx, here, others, hostile)
+def _threads_in(unit, hub_rx, here, others, hostile, *more):
+    found = _shared_threads_in(unit, hub_rx, here, others, hostile, *more)
     if here is hub_spokes._COUNTRY['australia'] and 'friction' in found and _SETTLED.search(unit):
         found = (set(found) - {'friction'}) | {'talks'}
     if hub_rx is hub_spokes.HUBS['dprk'] and found:
