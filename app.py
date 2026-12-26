@@ -66,6 +66,14 @@ v1.0.0 — Initial build
 import faulthandler
 faulthandler.enable()
 
+# Keep memory level between scans (Africa ran out of its 512 MB on Dec 26 2026).
+# Must run before the other imports. See memory_care.py; MEMORY_CARE=0 turns it off.
+try:
+    import memory_care
+    memory_care.start()
+except Exception as _mc_e:
+    print(f"[Memory] memory_care unavailable: {_mc_e}")
+
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 import requests
