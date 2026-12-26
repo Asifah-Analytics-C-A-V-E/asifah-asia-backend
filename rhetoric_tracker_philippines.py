@@ -731,6 +731,11 @@ def _gather_articles():
             d = d.replace(tzinfo=timezone.utc)
         if d is None or d >= cutoff:
             fresh.append(a)
+    try:                            # Dec 26 2026: year-end lists are not this week's news
+        from look_back import drop_look_backs
+        fresh, _ = drop_look_backs(fresh)
+    except Exception as e:
+        print(f'[Philippines Rhetoric] look back rule skipped: {str(e)[:80]}')
     return fresh, health
 
 
