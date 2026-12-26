@@ -1113,6 +1113,12 @@ def scan_afghanistan_rhetoric(force=False, days=7):
         hub_spoke_countries.run('russia', 'afghanistan', all_articles)
     except Exception as _us_err:
         print(f"[US spokes] afghanistan skipped: {str(_us_err)[:80]}")
+    # Armed-group lines (Dec 26 2026): Islamic State, al-Qaeda, Hizballah. The same articles, no fetch.
+    try:
+        import network_spokes
+        network_spokes.run('afghanistan', all_articles)
+    except Exception as _net_err:
+        print(f"[Network spokes] afghanistan skipped: {str(_net_err)[:80]}")
 
     # ── Classify articles by actor ──
     articles_by_actor = {actor_id: [] for actor_id in ACTORS.keys()}
