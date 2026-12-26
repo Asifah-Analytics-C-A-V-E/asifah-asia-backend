@@ -470,10 +470,12 @@ CPV_STATE_TRIGGERS = {
         'vietnam east sea', 'vietnam defends', 'việt nam phản đối',
     ],
     2: [
-        'vietnam south china sea', 'vietnam politburo', 'to lam', 'tô lâm',
+        'vietnam south china sea', 'vietnam politburo',
         'vietnam communist party', 'biển đông',
     ],
     1: [
+        # Dec 26 2026: the leader's name alone is not a warning. His words on the sea still are.
+        'to lam', 'tô lâm',
         'vietnam government', 'cpv', 'vietnam president', 'vietnam',
     ],
 }

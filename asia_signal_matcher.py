@@ -377,8 +377,9 @@ AIR = ['aircraft carrier', 'carrier', 'bomber*', 'drone*', 'fighter*', 'jets', '
        'airspace', 'scramble*', 'radar lock', 'lock-on', 'transit*', 'passage']
 WORDS = ['warn*', 'condemn*', 'protest*', 'summon*', 'threat*', 'retaliat*', 'demand*', 'oppose*', 'provocat*',
          'slam*', 'accus*', 'vow*', 'rebuk*', 'lodg*']
+# Dec 26 2026: 'import*' also matched "important", so a professor's "important role" read as pressure.
 ECON = ['ban', 'bans', 'banned', 'banning', 'restrict*', 'tariff*', 'sanction*', 'export control*', 'export ban', 'rare earth*', 'halt*',
-        'suspend*', 'boycott*', 'travel advisory', 'customs', 'anti-dumping', 'unreliable entity', 'import*']
+        'suspend*', 'boycott*', 'travel advisory', 'customs', 'anti-dumping', 'unreliable entity', 'import', 'imports', 'imported', 'importing', 'importer*']
 
 # v1.1.0: a suspended SENTENCE, a tariff truce and a virus notice are not economic pressure.
 NOT_ECON = ['suspended sentence', 'suspended jail', 'suspended prison', 'suspended term', 'jail term', 'prison term',
@@ -502,7 +503,7 @@ PROFILES['china'] = {
     'economic_coercion': [
         _R('econ_measure', 3, [CN, ECON, ['japan', 'taiwan', 'philippines', 'vietnam', 'united states', 'u.s.',
                                           'eu', 'europe', 'lithuania', 'australia', 'india', 'korea', 'netherlands']], exclude=NOT_ECON),
-        _R('econ_pressure', 2, [CN, ['trade', 'export*', 'import*'], ['retaliat*', 'pressure', 'coerc*', 'weaponi*']]),
+        _R('econ_pressure', 2, [CN, ['trade', 'export*', 'import', 'imports', 'imported', 'importing', 'importer*'], ['retaliat*', 'pressure', 'coerc*', 'weaponi*']]),
     ],
     'us_commitment': [
         _R('us_arms_taiwan', 3, [US, TW, ['arms sale*', 'arms package', 'weapons', 'defend*', 'commit*',
@@ -756,7 +757,7 @@ PROFILES['dprk'] = {
                               'trade', 'summit', 'talks', 'cooperation', 'partnership', 'halt*', 'suspend*', 'flight*', 'bridge']]),
     ],
     'china_axis': [
-        _R('china_ties', 2, [NKR, CN, ['trade', 'bridge', 'border', 'coke', 'coal', 'fuel', 'oil', 'import*', 'export*', 'touris*',
+        _R('china_ties', 2, [NKR, CN, ['trade', 'bridge', 'border', 'coke', 'coal', 'fuel', 'oil', 'import', 'imports', 'imported', 'importing', 'importer*', 'export*', 'touris*',
                              'visit*', 'summit', 'talks', 'aid', 'yuan', 'exchange rate*', 'worker*', 'repatriat*', 'sanction*',
                              'smuggl*', 'yalu', 'dandong']]),
     ],
