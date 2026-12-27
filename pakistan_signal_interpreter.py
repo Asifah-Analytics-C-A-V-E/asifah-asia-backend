@@ -190,7 +190,7 @@ def _match_historical(scan_data):
                        'of a US-Iran deal. At the same time Pakistani troops are present in Saudi '
                        'Arabia under the Mecca Pact (DG ISPR), with more "depending on developments". '
                        'Islamabad is both a shield on Saudi soil and the channel to Tehran -- watch '
-                       'which role grows if the US-Iran ceasefire frays.'),
+                       'which role grows if the fighting between the US and Iran grows.'),
     })
     # ── Earlier precedent (history, not current) ──
     matches.append({
