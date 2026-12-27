@@ -1,4 +1,4 @@
-"""Tests for search_health.py and scan_health.py v1.1.0 (failed searches keep the last good level)."""
+"""Tests for search_health.py and scan_health.py (failed searches keep the last good level)."""
 import os
 import sys
 import threading
@@ -119,6 +119,51 @@ def main():
     m['counts'] = []
     out, health, memo = _run(2, 55, fine, m)
     ok &= check('no usual, searches fine: level stands', out['theatre_level'], 2)
+
+    # v1.4.0, Dec 27 Afghanistan: Google refused one of five searches, the main one. The
+    # article count looked usual (123 of 140), so L4 fell to L2 on the live page.
+    one = {'searches': 5, 'failed': 1, 'retried': 1, 'scope': 'own', 'lost': search_health._lost(5, 1)}
+    ok &= check('one of five failed is not a lost scan', one['lost'], False)
+    m = _memo(usual=140)
+    out, health, memo = _run(2, 123, one, m)
+    says = out['level_explainer']
+    ok &= check('main search refused: level kept', (out['theatre_level'], says['level'], out['level_gate']['level']),
+                (4, 4, 4))
+    ok &= check('main search refused: shown kept', says['scan_health']['state'], 'kept')
+    ok &= check('main search refused: page says why',
+                'Google News refused 1 of our 5 searches in the newest scan, so the level did not fall. '
+                'It can fall when a scan reads every search.' in says['sentence'], True)
+    ok &= check('main search refused: page says when', 'This reading is from Dec 26' in says['sentence'], True)
+    ok &= check('main search refused: good unchanged', (memo['good']['level'], memo['good']['at']),
+                (4, (NOW - timedelta(hours=1)).isoformat()))
+    ok &= check('main search refused: count not learned', len(memo['counts']), 5)
+    ok &= check('main search refused: not the "week ago" reading', scan_health.week_ago_fit(health, 2), False)
+    # Every search read: the lower level stands at once.
+    out, health, memo = _run(2, 123, {'searches': 5, 'failed': 0, 'scope': 'own', 'lost': False}, _memo(usual=140))
+    ok &= check('full scan: level falls', (out['theatre_level'], memo['good']['level']), (2, 2))
+    ok &= check('full scan: fit for "week ago"', scan_health.week_ago_fit(health, 2), True)
+    # The hold ends after about a day, even if Google keeps refusing: most searches worked.
+    for hours, want in ((13, 4), (25, 4), (27, 2)):
+        m = _memo(usual=140)
+        m['good']['at'] = (NOW - timedelta(hours=hours)).isoformat()
+        out, health, memo = _run(2, 123, one, m)
+        ok &= check('refused, good reading %d hours old' % hours, out['theatre_level'], want)
+        ok &= check('refused, %d hours: never "no reading"' % hours, scan_health.no_reading(out), False)
+    # A refused search never stops a rise, and never holds a level that did not move.
+    out, health, memo = _run(5, 123, one, _memo(usual=140))
+    ok &= check('refused: a rise stands', (out['theatre_level'], memo['good']['level']), (5, 5))
+    out, health, memo = _run(4, 123, one, _memo(usual=140))
+    ok &= check('refused: same level is current', (out['level_explainer']['scan_health']['state'], memo['good']['at']),
+                ('current', NOW.isoformat()))
+    # A tracker whose searches run in worker threads can only see the backend's count.
+    out, health, memo = _run(2, 123, {'searches': 29, 'failed': 4, 'scope': 'backend', 'lost': False}, _memo(usual=140))
+    ok &= check('backend count: kept, no number given', (out['theatre_level'], 'Google News refused some of our searches'
+                in out['level_explainer']['sentence']), (4, True))
+    # A tracker with a floor (Ukraine) is left as it was.
+    r = {'theatre_level': 2, 'total_articles': 123, 'days_analyzed': 7, 'level_explainer': {}, 'level_gate': {}}
+    h = scan_health.assess(r, 'ukraine', NOW, read=lambda k: _memo(usual=140), code='abc', searches=lambda w, t: one)
+    r = scan_health.settle(r, 'ukraine', h, 2, ('theatre_level',), floor=4, now=NOW, write=lambda *a: None)
+    ok &= check('floor tracker untouched', r['theatre_level'], 2)
 
     # search_health: one thread's searches.
     search_health._records.clear()
