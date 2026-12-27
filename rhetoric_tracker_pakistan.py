@@ -52,6 +52,10 @@ import json
 import time
 import threading
 import requests
+try:
+    import direct_feeds                 # Dec 27 2026: outlets' own feeds, read only when Google refuses a search
+except Exception:
+    direct_feeds = None
 import asia_signal_matcher as _ASM   # Dec 24 2026: fresh, on-topic, two outlets (shared rules)
 import re
 from datetime import datetime, timezone, timedelta
@@ -1700,6 +1704,8 @@ def run_pakistan_rhetoric_scan():
     # ================================================================
     # PHASE 2 — Deduplicate by URL
     # ================================================================
+    if direct_feeds:
+        all_articles += direct_feeds.fill('pakistan', all_articles, days=7, named_source=True)
     seen_urls = set()
     deduped   = []
     for a in all_articles:

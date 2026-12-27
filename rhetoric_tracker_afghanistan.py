@@ -30,6 +30,10 @@ import traceback
 from datetime import datetime, timezone, timedelta
 
 import requests
+try:
+    import direct_feeds                 # Dec 27 2026: outlets' own feeds, read only when Google refuses a search
+except Exception:
+    direct_feeds = None
 
 # Optional dependencies — degrade gracefully if missing
 try:
@@ -1094,6 +1098,8 @@ def scan_afghanistan_rhetoric(force=False, days=7):
     )
 
     all_articles = rss_articles + gdelt_articles + newsapi_articles + brave_articles
+    if direct_feeds:
+        all_articles += direct_feeds.fill('afghanistan', all_articles, days)
     # Dedupe by URL
     seen_urls = set()
     deduped = []
