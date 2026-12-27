@@ -383,8 +383,16 @@ def _build(theatre, raw, level, name):
         lift, watch = threat_pairs.lift_reason(raw, level), threat_pairs.watch_line(raw) if level else ''
     except Exception:
         pass
+    fell, fell_too = None, ''
+    try:
+        import leader_exit
+        fell, fell_too = leader_exit.reason(raw, level), leader_exit.also(raw, level)
+    except Exception:
+        pass
     if level == 0:
         reason = 'No report shows pressure above normal this week.'
+    elif fell:                      # Dec 27 2026: a leader's exit set the level (leader_exit.py)
+        reason, item = fell
     elif lift:
         reason, item = lift
     elif found:
@@ -414,6 +422,8 @@ def _build(theatre, raw, level, name):
         reason = 'This week\u2019s reports together set the level. No single event stands out.'
         if ex.get('headline'):
             item = {'title': ex['headline'], 'outlet': ex.get('outlet')}
+    if fell_too:
+        reason += ' ' + fell_too
     if watch:
         reason += ' ' + watch       # threats were counted, and the level did not move
     head = _LEADS.sub('', _m.headline_of(item).strip()) if item else ''
