@@ -616,33 +616,12 @@ def build_commodity_convergence_signals(scan_data):
     # Vietnam is a net energy importer with refining reliance (Dung Quat, Nghi Son).
     # Hormuz/oil shocks raise input costs for an export-driven economy and add
     # friction to SCS oil/gas operations.
-    if iran_hormuz_active:
-        signals.append({
-            'priority':   13,
-            'category':   'hormuz_vietnam_energy_dependency',
-            'theatre':    'vietnam',
-            'level':      max(3, min(5, int(iran_score / 20))),
-            'icon':       '🛢️',
-            'color':      '#f59e0b',
-            'short_text': f'{VIETNAM_FLAG} VIETNAM: Energy/oil convergence -- Hormuz x import reliance',
-            'long_text':  (
-                f'VIETNAM energy convergence -- Iran/Hormuz posture '
-                f'(IRGC L{iran_irgc}) compounds Vietnam\'s net crude-import and refining reliance '
-                f'(Dung Quat, Nghi Son). Crude and shipping shocks raise input costs for an '
-                f'export-driven economy and add friction to South China Sea oil and gas operations. '
-                f'Watch PetroVietnam output, refinery runs, fuel-import invoicing, and Vanguard '
-                f'Bank survey activity.'
-            ),
-            'hormuz_vietnam_energy_dependency_active': True,
-            'convergence_states': {
-                'hormuz_vietnam_energy_dependency': {
-                    'active':      True,
-                    'iran_score':  iran_score,
-                    'iran_irgc':   iran_irgc,
-                    'alert_level': 'elevated' if iran_score < 70 else ('high' if iran_score < 85 else 'surge'),
-                },
-            },
-        })
+    if iran_hormuz_active:              # Dec 27 2026: context, capped at L2 (hormuz_read.py)
+        import hormuz_read
+        signals.append(hormuz_read.note(
+            'Vietnam', VIETNAM_FLAG, 'hormuz_vietnam_energy_dependency', amps,
+            'Vietnam imports crude for its refineries, so dearer oil raises costs for its exporters.',
+            'output at the Dung Quat and Nghi Son refineries, and fuel import costs'))
 
     # -- 2. INDO-PACIFIC PARTNERSHIP CONVERGENCE --
     # US + Japan/Philippines/India deepening maritime-security ties with Vietnam

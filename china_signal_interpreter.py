@@ -739,33 +739,12 @@ def build_commodity_convergence_signals(scan_data):
     # ~50% oil import dependency through Hormuz is therefore stressed.
     # Priority 13 — sits ABOVE most country-internal signals because this is
     # a compound, cross-regional risk that GPI should surface.
-    if iran_hormuz_active:
-        signals.append({
-            'priority':   13,
-            'category':   'hormuz_china_oil_dependency',
-            'theatre':    'china',
-            'level':      max(3, min(5, int(iran_score / 20))),  # rough mapping: score 60→L3, 80→L4, 100→L5
-            'icon':       '🛢️',
-            'color':      '#f59e0b',
-            'short_text': f'{CHINA_FLAG} CHINA: Hormuz oil convergence — Iran pressure × import dep',
-            'long_text':  (
-                f'CHINA oil supply convergence — Iran posture '
-                f'(IRGC L{iran_irgc}) compounds China\'s ~50% crude import dependency '
-                f'through Strait of Hormuz. Watch China MFA "stability" framing, '
-                f'BRI/CPEC investment cadence, RU/Central Asia substitution moves, '
-                f'yuan settlement deal news. Cross-regional pressure on energy security.'
-            ),
-            # Convergence flags for downstream consumers (regional BLUF, GPI, frontend)
-            'hormuz_china_oil_dependency_active': True,
-            'convergence_states': {
-                'hormuz_china_oil_dependency': {
-                    'active':       True,
-                    'iran_score':   iran_score,
-                    'iran_irgc':    iran_irgc,
-                    'alert_level':  'elevated' if iran_score < 70 else ('high' if iran_score < 85 else 'surge'),
-                },
-            },
-        })
+    if iran_hormuz_active:              # Dec 27 2026: context, capped at L2 (hormuz_read.py)
+        import hormuz_read
+        signals.append(hormuz_read.note(
+            'China', CHINA_FLAG, 'hormuz_china_oil_dependency', amps,
+            "In a normal year, about half of China's imported crude passes the strait.",
+            'what the foreign ministry says about safe passage, and oil bought from Russia and Central Asia instead'))
 
     return signals
 

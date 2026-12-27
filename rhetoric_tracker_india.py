@@ -1721,19 +1721,13 @@ def _read_upstream_fingerprints():
         iran_proxy = int(iran.get('proxy_activation_level', 0) or 0)
         iran_targets = iran.get('named_targets', []) or []
 
-        hormuz_named = any(t in iran_targets for t in
-                          ['hormuz', 'strait of hormuz', 'persian gulf'])
-        hormuz_pressure = (
-            bool(iran.get('iran_hormuz_pressure'))
-            or hormuz_named
-            or (iran_score >= 60 and iran_irgc >= 3)
-        )
+        import hormuz_read              # Dec 27 2026: the same answer for all five oil buyers
+        hormuz_pressure, hormuz_why = hormuz_read.pressure(iran)
 
         if hormuz_pressure:
             upstream_stressors.append('iran_hormuz_oil')
             context_notes.append(
-                f"Iran-Hormuz pressure active (IRGC L{iran_irgc}) — Modi-class jawboning + RBI FX defense "
-                f"more likely; PMO + economic_statecraft amplified."
+                f"Trouble at the Strait of Hormuz puts India's oil imports at risk. {hormuz_why}".strip()
             )
             amplifier_actor_deltas['pmo'] = amplifier_actor_deltas.get('pmo', 0) + 1
             amplifier_actor_deltas['economic_statecraft'] = (

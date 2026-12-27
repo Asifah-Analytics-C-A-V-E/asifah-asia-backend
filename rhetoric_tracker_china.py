@@ -2127,13 +2127,13 @@ def _read_crosstheater_amplifiers():
     amplifiers['iran_proxy_active'] = iran_proxy >= 3
 
     # Hormuz check — China imports ~50% of oil through Hormuz
-    hormuz_signaled = any(t in iran_targets for t in ['hormuz', 'strait of hormuz', 'persian gulf'])
-    if hormuz_signaled or (iran_score >= 60 and iran_irgc >= 3):
+    import hormuz_read                  # Dec 27 2026: the same answer for all five oil buyers
+    hormuz_on, hormuz_why = hormuz_read.pressure(iran_fp)
+    if hormuz_on:
         amplifiers['iran_hormuz_pressure'] = True
+        amplifiers['iran_hormuz_reason'] = hormuz_why
         amplifiers['context_notes'].append(
-            f"Iran posture (IRGC L{iran_irgc}) — "
-            f"China oil supply chain pressure "
-            f"({'Hormuz signals active' if hormuz_signaled else 'IRGC operational'})"
+            f"Trouble at the Strait of Hormuz puts China's oil imports at risk. {hormuz_why}".strip()
         )
         # Amplify China's economic_coercion actor — China likely to push
         # de-escalation rhetoric to protect oil supply
@@ -2142,7 +2142,7 @@ def _read_crosstheater_amplifiers():
         # Amplify mfa_globaltimes — China typically pushes "stability" framing
         if 'mfa_globaltimes' in ACTORS:
             amplifiers['amplifier_actor_deltas']['mfa_globaltimes'] = +1
-        print(f"[China Rhetoric] Iran-Hormuz amplifier active: score={iran_score}, irgc=L{iran_irgc}, hormuz={hormuz_signaled}")
+        print(f"[China Rhetoric] Iran-Hormuz amplifier active: score={iran_score}, irgc=L{iran_irgc}, why={hormuz_why[:80]}")
 
     if amplifiers['iran_proxy_active']:
         amplifiers['context_notes'].append(
@@ -2596,6 +2596,13 @@ def run_china_rhetoric_scan():
         crosstheater_amplifiers=crosstheater_amplifiers,
         regime_signals=regime_signals
     )
+
+    # Leader voices (Dec 27 2026): the commerce ministry's words, from the articles above.
+    try:
+        import leader_voices
+        leader_voices.run('china', all_articles)
+    except Exception as _lv_err:
+        print(f"[Leader voices] china skipped: {str(_lv_err)[:80]}")
 
     # ──────────────────────────────────────────────────────────────────────
     # PHASE 5b — JAWBONING DETECTION (Xi → ME detector → Redis fingerprints)
