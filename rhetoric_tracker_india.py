@@ -63,6 +63,7 @@ except Exception as _e:  # never let a missing helper break the scan
 import requests
 import xml.etree.ElementTree as ET
 import asia_signal_matcher as _ASM   # Dec 24 2026: fresh, on-topic, two outlets (shared rules)
+import modi_appeal                    # Dec 27 2026: which of his appeals are a threat
 import urllib.parse
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
@@ -1058,7 +1059,8 @@ def _score_actor(actor_key, articles):
         for level in [5, 4, 3, 2, 1]:
             triggers = trigger_ladder.get(level, [])
             for trigger in triggers:
-                if _ASM.phrase_in(trigger, text):
+                # Dec 27 2026: an appeal to his own states about trade is not a threat (modi_appeal.py).
+                if _ASM.phrase_in(trigger, text) and modi_appeal.counts(trigger, text):
                     article_level   = level
                     matched_trigger = trigger
                     if trigger not in matched_triggers:
