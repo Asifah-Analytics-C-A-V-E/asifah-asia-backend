@@ -727,33 +727,12 @@ def build_commodity_convergence_signals(scan_data):
     # from the Middle East. Hormuz disruption + cross-strait pressure
     # = compressed strategic timeline, especially given Taiwan's ~140-day
     # strategic petroleum reserve and ~10-14 day LNG reserve.
-    if iran_hormuz_active:
-        signals.append({
-            'priority':   13,
-            'category':   'hormuz_taiwan_oil_dependency',
-            'theatre':    'taiwan',
-            'level':      max(3, min(5, int(iran_score / 20))),
-            'icon':       '🛢️',
-            'color':      '#f59e0b',
-            'short_text': f'{TAIWAN_FLAG} TAIWAN: Hormuz oil convergence — ~99% oil import dep',
-            'long_text':  (
-                f'TAIWAN oil supply convergence — Iran posture '
-                f'(IRGC L{iran_irgc}) compounds Taiwan\'s ~99% crude oil import dependency. '
-                f'~140-day strategic petroleum reserve, ~10-14 day LNG reserve = compressed '
-                f'energy security timeline. Compound blockade vulnerability if cross-strait '
-                f'pressure rises simultaneously. Watch CPC Corp + Formosa Petrochemical '
-                f'reserve drawdowns, LNG terminal status, MOEA energy briefings.'
-            ),
-            'hormuz_taiwan_oil_dependency_active': True,
-            'convergence_states': {
-                'hormuz_taiwan_oil_dependency': {
-                    'active':       True,
-                    'iran_score':   iran_score,
-                    'iran_irgc':    iran_irgc,
-                    'alert_level':  'elevated' if iran_score < 70 else ('high' if iran_score < 85 else 'surge'),
-                },
-            },
-        })
+    if iran_hormuz_active:              # Dec 27 2026: context, capped at L2 (hormuz_read.py)
+        import hormuz_read
+        signals.append(hormuz_read.note(
+            'Taiwan', TAIWAN_FLAG, 'hormuz_taiwan_oil_dependency', amps,
+            'In a normal year, Taiwan imports about 99% of its crude, most of it from the Middle East. Its gas tanks hold only about 10 to 14 days of supply.',
+            'reserve use at CPC and Formosa Petrochemical, and gas deliveries'))
 
     # ── TRILATERAL TAIWAN DEFENSE CONVERGENCE ──
     # When Japan publicly commits to Taiwan defense AND Japan's outbound posture

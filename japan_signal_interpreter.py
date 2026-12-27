@@ -423,33 +423,12 @@ def build_commodity_convergence_signals(scan_data):
     senkaku_active     = amps.get('senkaku_active', False)
 
     # ── HORMUZ-JAPAN OIL CONVERGENCE ──
-    if iran_hormuz_active:
-        signals.append({
-            'priority':   13,
-            'category':   'hormuz_japan_oil_dependency',
-            'theatre':    'japan',
-            'level':      max(3, min(5, int(iran_score / 20))),
-            'icon':       '🛢️',
-            'color':      '#f59e0b',
-            'short_text': f'{JAPAN_FLAG} JAPAN: Hormuz oil convergence — ~99% oil import dep',
-            'long_text':  (
-                f'JAPAN oil supply convergence — Iran posture '
-                f'(IRGC L{iran_irgc}) compounds Japan\'s ~99% crude oil import dependency '
-                f'(~90% from Middle East). ~240-day strategic petroleum reserve provides '
-                f'cushion but Hormuz disruption stresses energy security framing of '
-                f'US-Japan alliance. Watch ENEOS/Idemitsu reserve announcements, METI '
-                f'energy security briefings, alliance coordination on alternative routing.'
-            ),
-            'hormuz_japan_oil_dependency_active': True,
-            'convergence_states': {
-                'hormuz_japan_oil_dependency': {
-                    'active':       True,
-                    'iran_score':   iran_score,
-                    'iran_irgc':    iran_irgc,
-                    'alert_level':  'elevated' if iran_score < 70 else ('high' if iran_score < 85 else 'surge'),
-                },
-            },
-        })
+    if iran_hormuz_active:              # Dec 27 2026: context, capped at L2 (hormuz_read.py)
+        import hormuz_read
+        signals.append(hormuz_read.note(
+            'Japan', JAPAN_FLAG, 'hormuz_japan_oil_dependency', amps,
+            'In a normal year, Japan imports almost all its crude, about 90% of it from the Middle East.',
+            'reserve releases and energy ministry briefings'))
 
     # ── SENKAKU-REE CONVERGENCE ──
     # Fires when China outbound is hardening AND Senkaku tensions are active.

@@ -1118,10 +1118,12 @@ def _read_iran_fingerprint():
             iran_data['proxy_active'] = iran_proxy >= 3
 
             # Hormuz check — Japan imports ~99% oil, ~95% LNG, mostly via Middle East
-            hormuz_signaled = any(t in iran_targets for t in ['hormuz', 'strait of hormuz', 'persian gulf'])
-            if hormuz_signaled or (iran_score >= 60 and iran_irgc >= 3):
+            import hormuz_read          # Dec 27 2026: the same answer for all five oil buyers
+            hormuz_on, hormuz_why = hormuz_read.pressure(iran_fp)
+            if hormuz_on:
                 iran_data['hormuz_pressure_active'] = True
-                print(f"[Japan Rhetoric] Iran-Hormuz read: score={iran_score}, irgc=L{iran_irgc}, hormuz={hormuz_signaled}")
+                iran_data['hormuz_reason'] = hormuz_why
+                print(f"[Japan Rhetoric] Iran-Hormuz read: score={iran_score}, irgc=L{iran_irgc}, why={hormuz_why[:80]}")
             else:
                 print(f"[Japan Rhetoric] Iran fingerprint quiet (score={iran_score}, irgc=L{iran_irgc})")
     except Exception as e:
@@ -1424,6 +1426,7 @@ def scan_japan_rhetoric(force=False, days=7):
         # when China outbound L3+ AND Senkaku tensions active — 2010 analog).
         'crosstheater_amplifiers': {
             'iran_hormuz_pressure':   iran_data.get('hormuz_pressure_active', False),
+            'iran_hormuz_reason': iran_data.get('hormuz_reason', ''),
             'iran_theatre_score':     iran_data.get('theatre_score', 0),
             'iran_irgc_level':        iran_data.get('irgc_level', 0),
             'iran_proxy_active':      iran_data.get('proxy_active', False),
