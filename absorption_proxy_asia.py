@@ -57,11 +57,6 @@ PUBLIC API:
 
 ENDPOINTS REGISTERED ON ASIA BACKEND:
 =====================================
-  POST /api/asia/absorption/detect    — accepts the same body shape as the
-                                        ME endpoint; useful for testing +
-                                        for any other Asia-side caller (e.g.,
-                                        future rhetoric_tracker_pakistan
-                                        absorption rules)
 
 CALL FROM app.py:
 =================
@@ -99,6 +94,8 @@ COPYRIGHT 2025-2026 Asifah Analytics. All rights reserved.
 import os
 import json
 import requests
+
+import internal_pass
 from datetime import datetime, timezone
 
 # ────────────────────────────────────────────────────────────
@@ -176,13 +173,14 @@ def _post_detect(country, upstream_fingerprints, own_signals, persist):
     }
 
     url = f"{ME_BACKEND_URL}/api/absorption/detect"
+    sent = json.dumps(body).encode('utf-8')
 
     try:
         resp = requests.post(
             url,
-            json=body,
+            data=sent,
             timeout=DETECT_TIMEOUT_SECONDS,
-            headers={'Content-Type': 'application/json'},
+            headers=dict(internal_pass.issue(sent), **{'Content-Type': 'application/json'}),
         )
     except requests.exceptions.Timeout:
         print(f"[Absorption Proxy Asia] Timeout calling ME detector for {country}")
@@ -226,42 +224,10 @@ def register_absorption_proxy(app):
         from absorption_proxy_asia import register_absorption_proxy
         register_absorption_proxy(app)
     """
-    from flask import jsonify, request as flask_request
+    from flask import jsonify
 
-    @app.route('/api/asia/absorption/detect', methods=['POST', 'OPTIONS'])
-    def api_asia_absorption_detect():
-        """
-        Asia-side passthrough to ME's /api/absorption/detect.
-        Accepts the same JSON body shape as the ME endpoint. Useful for
-        testing + for Asia-side callers other than the in-process trackers.
-        """
-        if flask_request.method == 'OPTIONS':
-            return '', 200
-
-        body = flask_request.get_json(silent=True) or {}
-        country = (body.get('country') or '').lower().strip()
-        if not country:
-            return jsonify({
-                'success': False,
-                'error':   "Missing required field 'country' in request body.",
-                'results': [],
-            }), 400
-
-        results = _post_detect(
-            country=country,
-            upstream_fingerprints=body.get('upstream_fingerprints'),
-            own_signals=body.get('own_signals'),
-            persist=bool(body.get('persist', False)),
-        )
-
-        return jsonify({
-            'success':      True,
-            'country':      country,
-            'results':      results,
-            'result_count': len(results),
-            'last_updated': datetime.now(timezone.utc).isoformat(),
-            'proxy_layer':  'asia',
-        })
+    # Dec 27 2026: the test passthrough is retired. Nothing called it, and the
+    # trackers use the function above.
 
     @app.route('/api/asia/absorption/debug', methods=['GET'])
     def api_asia_absorption_debug():
@@ -288,5 +254,4 @@ def register_absorption_proxy(app):
         return jsonify(debug)
 
     print("[Absorption Proxy Asia] ✅ Endpoints registered:")
-    print("  POST /api/asia/absorption/detect")
     print("  GET  /api/asia/absorption/debug")
