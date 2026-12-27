@@ -21,13 +21,22 @@ def _memo(usual=105, good_level=4):
                      'headline': 'Drone strike kills 10 civilians', 'outlet': 'RFI', 'fields': {'theatre_level': good_level}}}
 
 
-def _run(level, n, searches, memo=None):
+def _fresh(usual):
+    now = datetime.now(timezone.utc)
+    m = _memo(usual)
+    for i, c in enumerate(m['counts']):
+        c['ts'] = (now - timedelta(hours=i + 1)).isoformat()
+    m['good'].update(at=(now - timedelta(hours=1)).isoformat())
+    return m
+
+
+def _run(level, n, searches, memo=None, direct=None):
     memo = memo or _memo()
     store = {}
     result = {'theatre_level': level, 'total_articles': n, 'days_analyzed': 7,
               'level_explainer': {'level': level}, 'level_gate': {'level': level}}
     health = scan_health.assess(result, 'mali', NOW, read=lambda k: memo, code='abc',
-                                searches=lambda w, t: searches)
+                                searches=lambda w, t: searches, direct=lambda: direct)
     out = scan_health.settle(result, 'mali', health, level, ('theatre_level',), now=NOW, name='Mali',
                              write=lambda k, v, ttl: store.update(v=v))
     return out, health, store.get('v')
@@ -164,6 +173,67 @@ def main():
     h = scan_health.assess(r, 'ukraine', NOW, read=lambda k: _memo(usual=140), code='abc', searches=lambda w, t: one)
     r = scan_health.settle(r, 'ukraine', h, 2, ('theatre_level',), floor=4, now=NOW, write=lambda *a: None)
     ok &= check('floor tracker untouched', r['theatre_level'], 2)
+
+    # v1.5.0: the country's own outlets (direct_feeds.py) stood in for the refused search.
+    # The scan is judged on the news it holds. Only a real gap holds the level.
+    for name, n, direct, want in (
+            ('two outlets, usual size: the lower level stands', 130, {'outlets': 2, 'stories': 20}, 2),
+            ('the scan already had their stories: it stands', 130, {'outlets': 3, 'stories': 0}, 2),
+            ('at the 90% line: it stands', 126, {'outlets': 2, 'stories': 9}, 2),
+            ('still short of news: held', 125, {'outlets': 3, 'stories': 9}, 4),
+            ('one outlet can not confirm an event: held', 140, {'outlets': 1, 'stories': 12}, 4),
+            ('no outlet answered: held', 140, {'outlets': 0, 'stories': 0}, 4),
+            ('no feeds for this country: held', 140, None, 4)):
+        out, health, memo = _run(2, n, one, _memo(usual=140), direct)
+        ok &= check('feeds, ' + name, (out['theatre_level'], memo['good']['level'], scan_health.week_ago_fit(health, 2)),
+                    (want, want, want == 2))
+    out, health, memo = _run(2, 130, one, _memo(usual=140), {'outlets': 2, 'stories': 20})
+    ok &= check('feeds: the page data says so', out['level_explainer']['scan_health']['direct'],
+                {'outlets': 2, 'stories': 20, 'filled': True})
+    m = _memo(usual=140)
+    m['counts'] = []
+    ok &= check('feeds, no usual size known: held', _run(2, 130, one, m, {'outlets': 2, 'stories': 20})[0]['theatre_level'], 4)
+    ok &= check('a third of the searches refused is a real gap, feeds or not',
+                _run(2, 105, lost, None, {'outlets': 3, 'stories': 40})[0]['theatre_level'], 4)
+    # Google answered on the second try: nothing is missing.
+    second = {'searches': 5, 'failed': 0, 'retried': 1, 'recovered': 1, 'scope': 'own', 'lost': False}
+    ok &= check('second try worked: the lower level stands', _run(2, 123, second, _memo(usual=140))[0]['theatre_level'], 2)
+
+    # Nothing ever stops a rise: every level, every kind of scan, before and after a hold.
+    bad = []
+    for good in range(0, 6):
+        for new in range(good + 1, 7):
+            for searches in (one, lost, second, fine, {'searches': 29, 'failed': 4, 'scope': 'backend', 'lost': False}):
+                for direct in (None, {'outlets': 0, 'stories': 0}, {'outlets': 1, 'stories': 5}, {'outlets': 3, 'stories': 20}):
+                    for n in (3, 60, 123, 140, 300):
+                        for hours in (1, 20, 25, 27, 47, 60):
+                            m = _memo(140, good)
+                            m['good']['at'] = (NOW - timedelta(hours=hours)).isoformat()
+                            _, _, held = _run(max(0, good - 1), n, searches, m, direct)      # perhaps held
+                            out, _, memo = _run(new, n, searches, held or m, direct)         # then the rise
+                            if (out['theatre_level'], out['level_explainer']['scan_health']['state'],
+                                    memo['good']['level']) != (new, 'current', new):
+                                bad.append((good, new, searches, direct, n, hours))
+    ok &= check('a rise always stands and becomes the new level', bad[:3], [])
+
+    # The real modules together, in one scan thread.
+    import direct_feeds
+    for made, outlets, want in ((5, 2, 2), (5, 1, 4), (5, None, 4)):
+        search_health._records.clear()
+        for i in range(made):
+            search_health._note(GN, i > 0)
+        if outlets is not None:
+            direct_feeds._note_fill(outlets, 12)
+        r = {'theatre_level': 2, 'total_articles': 135, 'days_analyzed': 7, 'level_explainer': {}, 'level_gate': {}}
+        h = scan_health.assess(r, 'mali', read=lambda k: dict(_fresh(140)), code='abc')
+        r = scan_health.settle(r, 'mali', h, 2, ('theatre_level',), write=lambda *a: None)
+        ok &= check('together, %s outlets answered' % outlets, (h['searches']['failed'], r['theatre_level']), (1, want))
+        ok &= check('together: the note is used once', direct_feeds.take_filled(), None)
+    direct_feeds._note_fill(3, 12)
+    t = threading.Thread(target=lambda: seen.append(direct_feeds.take_filled()))
+    seen = []
+    t.start(); t.join()
+    ok &= check('another scan does not see the note', (seen, direct_feeds.take_filled()), ([None], {'outlets': 3, 'stories': 12}))
 
     # search_health: one thread's searches.
     search_health._records.clear()

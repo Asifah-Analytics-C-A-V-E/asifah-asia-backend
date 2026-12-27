@@ -10,6 +10,8 @@ v1.3.0 -- 26 December 2026: year-end lists that look_back.py left out still coun
 v1.4.0 -- 27 December 2026: a level never falls on a scan that lost even one Google
           News search. On Dec 27 Google refused Afghanistan's main search, one of five.
           That is under a third, so the scan passed as healthy and L4 fell to L2.
+v1.5.0 -- 27 December 2026: a scan that direct_feeds.py filled is judged on the news it
+          holds. Only a real gap holds a level.
 
 A FAILED SCAN IS NOT A QUIET COUNTRY.
 
@@ -35,6 +37,10 @@ median of its good scans in the last 10 days):
   partial v1.4.0: any other scan that lost one or more Google News searches. A lower
           level waits for the next scan with every search read, for about a day at
           most (PART_HOURS). Then the lower level stands, because most searches worked.
+          v1.5.0: not when the gap is filled. It is filled when two or more of the
+          country's own outlets had news of it in place of the refused search (direct_feeds.py)
+          and the scan holds 90% of its usual number of articles or more (FULL_SHARE).
+          A search that Google answered on the second try is not a refused search.
 
 While a scan is thin or failed, the tracker keeps its last good level, and its
 level sentence says when that reading was taken.
@@ -74,12 +80,13 @@ import os
 import re
 from datetime import datetime, timezone, timedelta
 
-__version__ = '1.4.0'
+__version__ = '1.5.0'
 
 FAILED_SHARE = 0.35
 THIN_SHARE = 0.50
 KEEP_HOURS = 48
 PART_HOURS = 26         # two scans of a 12-hour tracker: how long a partial scan can hold a level
+FULL_SHARE = 0.9        # v1.5.0: a scan this close to its usual size has no gap left
 THIN_SCANS, THIN_HOURS = 3, 12
 NEW_CODE_SCANS, NEW_CODE_HOURS = 2, 1       # small scans that settle a new size after the tracker's file changed
 LONG_SCANS, LONG_HOURS = 3, 96              # and after any other lasting drop
@@ -178,23 +185,36 @@ def searches_lost(result, now=None, check=None):
         return None
 
 
-def _scan_line(tracker, searches, held):
+def _scan_line(tracker, searches, held, direct=None):
     """One log line per scan, so the logs show how often Google refuses us. Never raises."""
     try:
         if not isinstance(searches, dict) or not searches.get('searches'):
             return
-        print('[Scan Health] %s: %d Google News searches, %d refused, %d retried (%d worked on retry)%s; held: %s'
+        print('[Scan Health] %s: %d Google News searches, %d refused, %d retried (%d worked on retry)%s%s; held: %s'
               % (tracker, searches.get('searches', 0), searches.get('failed', 0), searches.get('retried', 0),
                  searches.get('recovered', 0), '' if searches.get('scope') == 'own' else ' [backend, same minutes]',
+                 '; %d stories from %d outlets\' own feeds' % (direct['stories'], direct['outlets']) if direct else '',
                  held))
     except Exception:
         pass
 
 
-def assess(result, tracker, now=None, read=None, code=None, searches=None):
+def _direct(searches, take=None):
+    """v1.5.0: what direct_feeds.py read in place of this scan's refused searches, or None."""
+    try:
+        if take is None:
+            import direct_feeds
+            take = direct_feeds.take_filled
+        got = take()
+        return got if got and isinstance(searches, dict) and searches.get('failed') else None
+    except Exception:
+        return None
+
+
+def assess(result, tracker, now=None, read=None, code=None, searches=None, direct=None):
     """Was this a healthy scan? Never raises. state: 'ok', 'thin', 'failed' or 'unknown'.
     `code` identifies the tracker's file: a changed file may read news differently.
-    `searches` (tests) stands in for search_health.check."""
+    `searches` and `direct` (tests) stand in for search_health.check and direct_feeds.take_filled."""
     health = {'state': 'unknown', 'articles': None, 'usual': None, 'memo': None}
     try:
         now = now or datetime.now(timezone.utc)
@@ -204,6 +224,7 @@ def assess(result, tracker, now=None, read=None, code=None, searches=None):
             n += look_backs
         lost = searches_lost(result, now, searches)
         health['searches'] = lost
+        health['direct'] = _direct(lost, direct)
         lost = bool(lost and lost.get('lost'))
         if n is None:
             _scan_line(tracker, health['searches'], 'no (no article count)')
@@ -281,11 +302,20 @@ def when_words(iso):
                                        'AM' if t.hour < 12 else 'PM', zone)
 
 
+def _gap_filled(health):
+    """v1.5.0: did the country's own outlets fill what the refused searches left out?
+    Two outlets, because one outlet alone can't confirm an event."""
+    direct, n, usual = health.get('direct'), health.get('articles'), health.get('usual')
+    return bool(isinstance(direct, dict) and (direct.get('outlets') or 0) >= 2
+                and n and usual and n >= FULL_SHARE * usual)
+
+
 def _part_lost(health):
-    """v1.4.0: some of this scan's Google News searches failed, but not enough to call it failed."""
+    """v1.4.0: some of this scan's Google News searches failed, but not enough to call it failed.
+    v1.5.0: and nothing else filled the gap."""
     searches = (health or {}).get('searches')
     return bool(isinstance(searches, dict) and (searches.get('failed') or 0) >= 1 and not health.get('lost')
-                and health.get('state') in ('ok', 'unknown'))
+                and health.get('state') in ('ok', 'unknown') and not _gap_filled(health))
 
 
 def _good_level(health):
@@ -390,12 +420,14 @@ def settle(result, tracker, health, level, keys, floor=None, now=None, name=None
                     'Kept L%d from %s' % (good['level'], good['at']) if shown == 'kept' else 'No reading for 48 h'))
         _scan_line(tracker, health.get('searches'),
                    'yes, kept L%d' % int(good['level']) if shown == 'kept' else
-                   'yes, no reading' if shown == 'no_reading' else 'no')
+                   'yes, no reading' if shown == 'no_reading' else 'no', health.get('direct'))
         info = {'state': shown, 'scan': state, 'articles': health['articles'], 'usual': health['usual'],
                 'reading_at': reading_at, 'note': note, 'version': __version__}
         if health.get('searches'):
             info['searches'] = {k: health['searches'].get(k)
                                 for k in ('searches', 'failed', 'retried', 'recovered', 'scope', 'lost')}
+        if health.get('direct'):
+            info['direct'] = dict(health['direct'], filled=_gap_filled(health))
         # Kept inside level_explainer: the regional summaries read a tracker's other
         # blocks for a 'state' or a 'level', and would take this one for a thread.
         result['level_explainer'] = dict(says, scan_health=info)
