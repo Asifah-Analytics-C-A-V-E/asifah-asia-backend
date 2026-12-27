@@ -304,7 +304,9 @@ ACTORS = {
         'requires_any': _KR_CONTEXT,
         'tripwires': [
             ('martial_law_kr', 4, ['declares martial law', 'declared martial law over']),
-            ('president_impeached_kr', 3, ['impeaches president lee', 'president lee impeached', 'votes to impeach president lee',
+            # Dec 27 2026, the ripple sets the level (leader_exit.py):
+            # L3 if North Korea acts, or if US or Japanese cooperation stops. Martial law stays at L4.
+            ('president_impeached_kr', 2, ['impeaches president lee', 'president lee impeached', 'votes to impeach president lee',
                                            'impeachment motion against president lee passes', '이재명 대통령 탄핵안 가결']),
             ('chief_justice_ruling_kr', 2, ['removes chief justice', 'chief justice removed', 'upholds impeachment of chief justice',
                                             'rejects impeachment of chief justice', 'dismisses impeachment of chief justice',

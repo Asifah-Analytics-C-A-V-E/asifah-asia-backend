@@ -357,10 +357,8 @@ ACTORS = {
         ],
         'baseline_statements_per_week': 10,
         'tripwires': [
-            'no-confidence motion filed',
             'opposition walkout sustained',
             'opposition unified statement on emergency',
-            'opposition demands prime minister resignation',
         ],
     },
 
@@ -700,13 +698,11 @@ ECONOMIC_STATECRAFT_TRIGGERS = {
 # NOTE: Higher level = MORE opposition attacks = LOWER cohesion.
 # Read by the internal dashboard as cohesion stress.
 OPPOSITION_TRIGGERS = {
+    # Dec 27 2026, the ripple sets the level (leader_exit.py): a no-confidence motion and a call
+    # to resign are routine in parliament, so they moved from 5 to 1. A resignation is L2.
     5: [
-        'no-confidence motion filed', 'no confidence motion filed',
-        'opposition demands prime minister resignation',
-        'opposition demands modi resignation',
         'opposition impeachment', 'opposition unified emergency',
         'india bloc national protest',
-        'विपक्ष इस्तीफा', 'حزب اختلاف استعفیٰ',
     ],
     4: [
         'opposition walkout sustained', 'opposition boycott parliament',
@@ -733,6 +729,10 @@ OPPOSITION_TRIGGERS = {
         'विपक्ष बैठक',
     ],
     1: [
+        'no-confidence motion filed', 'no confidence motion filed',
+        'opposition demands prime minister resignation',
+        'opposition demands modi resignation',
+        'विपक्ष इस्तीफा', 'حزب اختلاف استعفیٰ',
         'rahul gandhi', 'kharge', 'congress party',
         'india bloc', 'opposition alliance',
         'mamata banerjee', 'stalin',
