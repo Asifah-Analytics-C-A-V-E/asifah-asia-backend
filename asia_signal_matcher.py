@@ -51,6 +51,8 @@ import re
 import unicodedata
 from urllib.parse import urlparse
 
+import strike_words as _SW     # who struck: a state, an army, jets, drones
+
 MATCHER_VERSION = '1.4.1'   # Dec 28 2026: a mine blast, a crash or a fire is not an attack (Pakistan)
 
 
@@ -307,7 +309,7 @@ _ACCIDENT = re.compile(
     r"\baccident(?:s|al|ally)?\b|\bmishaps?\b|\bcrash(?:es|ed)?\b|\bcollisions?\b|\bcollid\w*\b|\boverturn\w*\b|\bturn(?:s|ed) turtle\b|\bderail\w*\b|\bcapsiz\w*\b|\bdrown\w*\b|"
     r"\b(?:plung\w*|falls?|fell|veer\w*|skid\w*) (?:\w+ ){0,2}?(?:into|down|off) (?:an? |the )?(?:\w+ )?(?:ravine|gorge|ditch|valley|river|canal|well|road|bridge|cliff|nullah)\b|"
     r"\b(?:forest|bush|house|home|building|market|shop|factory|warehouse|depot|hospital|school|hotel|prison|camp|mill|bus|coach|van|car|truck|vehicle|tanker|train|boat|ship|plaza|mine) fires?\b|"
-    r"\bfire at\b|\bfires? (?:in|aboard|inside|kills?|killed|guts?|engulfs?|destroys?|sweeps?|rips?|erupts?|breaks? out|broke out)\b|\b(?:catch(?:es)?|caught|on) fire\b|\bin(?:to)? flames\b|\bblaze\b|\binferno\b|"
+    r"\bfire at\b|\bfires? (?:in|aboard|inside|hits?|kills?|killed|guts?|engulfs?|destroys?|sweeps?|rips?|erupts?|breaks? out|broke out)\b|\b(?:catch(?:es)?|caught|on) fire\b|\bin(?:to)? flames\b|\bblaze\b|\binferno\b|"
     r"\b(?:gas|methane|cylinder|lpg|boiler)\b(?: \w+)? (?:explosion|blast|leak\w*|build-?up)\b|\bcarbon monoxide\b|\bsuffocat\w*\b|\belectrocut\w*\b|\bshort[- ]circuit\w*\b|\blightning\b|\bstampedes?\b|"
     r"\b(?:coal|chromite|marble|gold)[ -]?(?:mines?|pits?|field)\b[^.;]{0,30}\b(?:blasts?|explo\w*|collaps\w*|cave-?ins?|disaster|tragedy|flood\w*)\b|\b(?:blasts?|explosions?|collaps\w*|cave-?in|disaster) (?:at|in|inside|of) (?:an? |the )?(?:\w+ ){0,2}?(?:coal|chromite|marble|gold)?[ -]?(?:mines?|pits?|colliery)\b|"
     r"\bmine (?:blast|explosion)\b(?=.*\b(?:miners?|coal|labou?rers|workers|colliers|trapped)\b)|\b(?:miners?|coal|labou?rers|workers|colliers|trapped)\b.*\bmine (?:blast|explosion)\b|"
@@ -331,7 +333,8 @@ def an_accident(nhead, ntext=''):
     A claim of responsibility in the summary also makes it an attack. Both texts come from norm()."""
     def said(text):
         t = _NO_ATTACK.sub(' ', re.sub(r"\bcease-?\s?fires?\b", ' ', text))
-        return bool(_ACCIDENT.search(t)), bool(_DONE_BY.search(t))
+        c = _SW.clean(t)
+        return bool(_ACCIDENT.search(t)), bool(_DONE_BY.search(c)) or _SW.acted(c)
     accident, done_by = said(nhead)
     if done_by or _CLAIMED.search(ntext):
         return False

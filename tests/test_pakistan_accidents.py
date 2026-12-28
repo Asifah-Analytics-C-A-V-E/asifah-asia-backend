@@ -105,6 +105,44 @@ for t in ATTACKS_KILL:
     check('not an accident: ' + t, m.an_accident(m.norm(t)), False)
     check('attack, summary with "killed": ' + t, reads('balochistan', t, 'Workers were killed in Balochistan, police said.'), 3)
 
+# A strike with a fire or a collapse after it is not an accident.
+STRIKES = """Pakistani jets hit building in Paktika, collapse kills six
+Pakistan strikes militant camp in Khost, fire breaks out
+Pakistan jets pound depot in Balochistan, fire kills five
+Iran strikes Baloch village in Balochistan, house collapse kills four
+Iranian drones hit Panjgur in Balochistan, homes on fire
+Fire at depot in Quetta after Iranian strike
+Building collapse in Peshawar after Afghan strike kills six
+Afghan forces hit police post in Kurram, fire kills three
+Taliban strike hits checkpost in Bajaur, fire breaks out
+Afghan drone hits mosque in Bannu, roof collapses, 5 killed
+Pakistan army targets hideout in Waziristan, fire kills nine
+Pakistan army strikes compound in Bannu, wall collapse kills three police
+Quetta depot hit by Iranian missiles, blaze kills four workers
+Indian jets strike Balochistan, fire at Gwadar port kills workers
+House collapses in Balochistan after army artillery hits village, 4 dead
+Drone hits truck in Waziristan, vehicle on fire, two police killed
+Pakistan air force hits village in Tirah, house collapse kills 12
+Fire at Gwadar port after strike by Indian warplanes kills 3 workers""".split('\n')
+MORE_ACCIDENTS = """Lightning strikes kill six workers in Balochistan, fire breaks out
+Lightning strike on house in Balochistan kills five police
+Army truck hits bus in Balochistan, crash kills nine soldiers
+Truck strikes police van in Quetta, three dead in accident
+Miners' strike after coal mine collapse in Balochistan kills nine
+Pakistan strikes deal on mine safety after Balochistan coal mine blast kills 20
+Earthquake hits Balochistan, wall collapse kills workers
+Train hits workers in Balochistan accident, three dead
+Pakistan army helicopter hits power line in Balochistan, crash kills six soldiers
+Storm hits Quetta, roof collapse kills four workers
+Fire hits army depot in Quetta, two soldiers killed
+Pakistan army hit by road accident in Balochistan, four soldiers killed
+Trade strike in Quetta after bus crash kills 9 workers""".split('\n')
+for t in STRIKES:
+    check('strike: ' + t, m.an_accident(m.norm(t)), False)
+for t in MORE_ACCIDENTS:
+    check('accident: ' + t, m.an_accident(m.norm(t)), True)
+check('Iranian strike in Balochistan', reads('balochistan', 'Iranian drones attack Panjgur in Balochistan, homes on fire, soldiers killed'), 3)
+
 # Khyber Pakhtunkhwa, on the line to Afghanistan.
 for t in ('Five police killed as van falls into gorge in Khyber Pakhtunkhwa', 'Gas cylinder blast at Peshawar mosque kills four',
           'Convoy vehicle accident kills three police in Waziristan', 'Roof collapse at mosque in Swat leaves nine dead',
