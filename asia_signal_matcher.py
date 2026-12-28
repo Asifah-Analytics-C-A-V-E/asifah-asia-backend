@@ -51,6 +51,7 @@ import re
 import unicodedata
 from urllib.parse import urlparse
 
+import army_toll
 import strike_words as _SW     # who struck: a state, an army, jets, drones
 
 MATCHER_VERSION = '1.5.0'   # Dec 28 2026: gunmen who kill, and a Baloch group's own claim; and a mine blast, a crash or a fire is not an attack (Pakistan)
@@ -416,19 +417,22 @@ def claim_sources(articles):
     return best
 
 
-def _R(name, level, groups, exclude=None, title=False, attack=False, told=None):
+def _R(name, level, groups, exclude=None, title=False, attack=False, told=None, by_group=False):
     """title=True: the headline itself has to say it. Used for rules at L4 and up
     where an article's body often names the same words about another story.
     attack=True: the rule reads an attack, so an accident does not fire it.
-    told: 'fact' leaves out a headline that is only an armed group's claim, 'claim' reads nothing else."""
+    told: 'fact' leaves out a headline that is only an armed group's claim, 'claim' reads nothing else.
+    by_group=True: the group has to be the attacker, so its own dead do not fire it (army_toll.py)."""
     return {'name': name, 'level': level, 'groups': groups, 'exclude': exclude or [], 'title': title, 'attack': attack,
-            'told': told}
+            'told': told, 'by_group': by_group}
 
 
 def fire_rules(ntext, rules, ntitle=None):
     body = ntext
     for r in sorted(rules, key=lambda x: -x['level']):
         ntext = ntitle if (r.get('title') and ntitle) else body
+        if r.get('by_group'):
+            ntext = army_toll.without_fighters(ntext, mixed=False)
         if r.get('exclude') and has_any(ntext, r['exclude']):
             continue
         if r.get('attack') and an_accident(ntitle or body, body):
@@ -948,7 +952,7 @@ PROFILES['afghanistan'] = {
     ],
     'iskp': [
         _R('iskp_attack', 4, [['iskp', 'isis-k', 'is-k', 'isis khorasan', 'islamic state khorasan', 'islamic state in khorasan', 'داعش'],
-                              ['attack*', 'bomb*', 'killed', 'claim*', 'blast']], exclude=RETOLD),
+                              ['attack*', 'bomb*', 'killed', 'claim*', 'blast']], exclude=RETOLD, by_group=True),
         _R('iskp_activity', 2, [['iskp', 'isis-k', 'is-k', 'isis khorasan', 'islamic state khorasan', 'داعش']]),
     ],
     'ttp': [
