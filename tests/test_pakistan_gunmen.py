@@ -2,7 +2,8 @@
 
 "Gunmen kill 11 coal miners in southwestern Pakistan" read as nothing: the rule knew neither "kill" nor
 that place. The attackers have to do it, so an army raid stays out. A Baloch group's own claim is told as
-a claim, gives L3 at most, and needs two outlets that are not the group's own channels.
+a claim, gives L3 at most, and needs two sources that are not the group's own channels. One agency's text
+on three sites is one source.
 """
 import os
 import re
@@ -82,16 +83,29 @@ BLA says Pakistani forces killed ten civilians in Balochistan
 Gunmen kill five police in Iran's Sistan-Baluchistan""".split('\n')
 for t in FACTS:
     check('attack: ' + t, two(t), (3, 'baloch_attack'))
-for t in CLAIMS:
-    check('claim: ' + t, two(t), (3, 'baloch_claim'))
+GROUP = ('BLA', 'BLA', 'BLA', 'BLF', 'BRG', 'BLA', 'BLA', 'BLA', 'Baloch separatists')
+for g, t in zip(GROUP, CLAIMS):
+    other = g + ' say fighters attacked an army post in Pakistan at night'
+    check('claim: ' + t, line([('Dawn', t), ('AP', other)]), (3, 'baloch_claim'))
+    check('one text on two sites: ' + t, two(t)[0], 2)
 for t in NEITHER:
     check('neither: ' + t, two(t)[0] <= 2, True)
 
 C = CLAIMS[0]
 check('one outlet with a claim', line([('AP', C)])[0], 2)
 check("the group's own channels alone", line([('Hakkal Media', C), ('Telegram @BLA_Official', C)])[0], 2)
-check("the group's own channel and one outlet", line([('Hakkal Media', C), ('AP', C)])[0], 2)
-check('five outlets with a claim: L3 at most', line([(o, C) for o in ('AP', 'Dawn', 'AFP', 'Reuters', 'DW')])[0], 3)
+OWN_WORDS = 'BLA says it hit 19 army targets and killed 35 soldiers in Balochistan'
+check("the group's own channel and one outlet", line([('Hakkal Media', OWN_WORDS), ('AP', C)])[0], 2)
+check('five sites with one text: L2', line([(o, C) for o in ('AP', 'Dawn', 'AFP', 'Reuters', 'DW')])[0], 2)
+NEAR = 'BLA claims responsibility for 19 attacks across Balochistan; says 35 Pakistani personnel were killed'
+check('nearly the same text: L2', line([('AP', C), ('Dawn', NEAR), ('DW', C)])[0], 2)
+check('two sources in their own words: L3', line([('AP', C), ('Dawn', NEAR), ('Reuters', OWN_WORDS)]), (3, 'baloch_claim'))
+check('one outlet with two texts: L2', line([('AP', C), ('AP', OWN_WORDS)])[0], 2)
+check('eight sources: L3 at most', line([('Site %d' % i, w + ' in Pakistan, BLA claims' if i > 1 else w) for i, w in enumerate(
+    [C, OWN_WORDS] + ['Army post number %d burned at %s' % (n, x) for n, x in ((3, 'dawn'), (4, 'noon'))])])[0], 3)
+check('two groups, one source each: L2', line([('AP', C), ('Dawn', CLAIMS[4])])[0], 2)
+check('one reported attack and one claim: L2', line([('AP', C), ('Dawn', FACTS[0])])[0], 2)
+check('two sites with one text on a real attack: L3, as before', two(FACTS[0])[0], 3)
 
 # A claim never confirms an act for the shared level rule. The tracker leaves claims out before it asks.
 claims = arts([(o, C) for o in ('AP', 'Dawn', 'Reuters')])
@@ -106,20 +120,21 @@ def reason(items, level=3):
     return lr.build('pakistan', {'vector_matches': {'balochistan_insurgency': ex}}, level, 'Pakistan')
 
 
-r = reason([('AP', C), ('Dawn', C)])
+check('one text on two sites gives no reason', 'armed Baloch group' in reason([('AP', C), ('Dawn', C)])['reason'], False)
+r = reason([('AP', C), ('Dawn', OWN_WORDS)])
 check('the page says who claims it', 'says that it carried out attacks' in r['reason'] and 'own claim' in r['reason'], True)
 check('the page does not tell a claim as fact', 'An attack hit' in r['reason'], False)
-r = reason([('AP', FACTS[0]), ('Dawn', FACTS[0]), ('Reuters', C), ('AFP', C)])
+r = reason([('AP', FACTS[0]), ('Dawn', FACTS[0]), ('Reuters', C), ('AFP', OWN_WORDS)])
 check('a reported attack comes before a claim', r['reason'].startswith('An attack hit Balochistan'), True)
 
 # Khyber Pakhtunkhwa: the same word order.
 check('Gunmen kill five in Bannu', line([('Dawn', 'Gunmen kill five in Bannu'), ('AP', 'Militants kill five in Bannu')], 'afghanistan_border')[0], 3)
 check('an army raid with "kill" in Bannu', line([(o, 'Security forces kill two in Bannu operation') for o in ('Dawn', 'AP')], 'afghanistan_border')[0] <= 2, True)
 
-# Dec 28 2026: one outlet reported attacks (L2). Two of the outlets that carry the claim of Dec 25 make L3.
-LIVE = [('Telegram @Insurgent_Zone', CLAIMS[3])]
-check('before: one outlet', line(LIVE)[0], 2)
-check('after: the claim of Dec 25', line(LIVE + [('The Hans India', C), ('Morung Express', C)]), (3, 'baloch_claim'))
+# Dec 28 2026: one outlet reported attacks (L2). The claim of Dec 25 is one text on three sites, so the line stays.
+LIVE = [('Telegram @Insurgent_Zone', CLAIMS[3]), ('Telegram @Insurgent_Zone', 'Security forces and militants clash in Sibi, Balochistan, one soldier killed')]
+check('before', line(LIVE)[0], 2)
+check('after: still L2', line(LIVE + [('The Hans India', C), ('Morung Express', C), ('Social News XYZ', C)])[0], 2)
 
 print()
 print('ALL PASS' if not FAILS else '%d FAILED: %s' % (len(FAILS), '\n  '.join(FAILS)))

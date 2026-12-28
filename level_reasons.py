@@ -315,6 +315,10 @@ def _find(theatre, raw, level):
             if lv and rule in _SAY and not ((theatre, rule) in _THIRD_PARTY and _THIRD_PARTY[(theatre, rule)].search(a['title'])):
                 g = (groups if lv <= level else louder).setdefault((lv, rule), {})
                 g.setdefault((outlet(a) or '?').lower(), a)
+    for box in (groups, louder):    # a claim explains a level only when it set the line: the tracker saved it at L3 then
+        for k in [k for k in box if k[1] == 'baloch_claim' and (_m.claim_sources(list(box[k].values())) < 2
+                                                                or not any(int(a.get('level') or 0) >= 3 for a in box[k].values()))]:
+            del box[k]
     held = {k: g for k, g in louder.items() if len([a for a in g.values() if not _DOUBT.search(a['title'])]) >= 2}
     if level >= 3 and held and not any(lv == level for lv, _ in groups):
         groups = held

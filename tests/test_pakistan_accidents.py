@@ -78,7 +78,7 @@ ATTACKS = [
     'Dozens killed in blast targeting train in Pakistan [Balochistan]',
     # Written for the test.
     'Gunmen set fire to trucks in Balochistan, five workers dead',
-    'BLA claims responsibility for coal mine blast in Balochistan that killed 20',
+    'Coal mine blast in Balochistan kills 20, BLA claims responsibility',
     'Jaffar Express train derails after explosion in Balochistan, four dead',
     'Bomb derails train in Balochistan, four soldiers killed',
     'Train derails after blast targets track in Balochistan, police say; four dead',

@@ -379,6 +379,43 @@ _KILLERS = re.compile(r"^(?:(?!\b(?:forces|troops|soldiers|army|police|ctd|range
 _OWN_CHANNEL = re.compile(r"hakkal|zrumbesh|\bash[ou]b\b|baloch ?liberation|baloch ?republican|\b(?:bla|blf|brg)\b|bla_?(?:official|media)|majeed ?brigade", re.I)
 
 
+
+def _copies(a, b):
+    """Two headlines that are one text on two sites: the same letters, or nearly the same words."""
+    a, b = (re.findall(r"[a-z0-9]+", norm(x)) for x in (a, b))
+    if ''.join(a) == ''.join(b):
+        return True
+    sa, sb = set(a), set(b)
+    return min(len(sa), len(sb)) >= 6 and len(sa & sb) >= 0.75 * len(sa | sb)
+
+
+def _which_group(nhead):
+    hit = re.search(r"\b" + _GROUP + r"\b", nhead)
+    g = hit.group(0) if hit else ''
+    for short, words in (('bla', 'liberation army'), ('blf', 'liberation front'), ('brg', 'republican guard')):
+        if g == short or words in g:
+            return short
+    return 'other'
+
+
+def claim_sources(articles):
+    """How many sources carry one group's own claim, at best. One agency's text on three sites is one source, a group's
+    own channel is none, and the claims of two groups do not confirm each other."""
+    best = 0
+    items = [(headline_of(a), outlet_of(a)) for a in articles]
+    items = [(h, o, _which_group(norm(h))) for h, o in items if a_claim(norm(h)) and not _OWN_CHANNEL.search(o)]
+    for g in {i[2] for i in items}:
+        texts = []                                  # one entry a text: the outlets that carry it
+        for h, o, _ in (i for i in items if i[2] == g):
+            same = [t for t in texts if any(_copies(h, x) for x in t[0])]
+            for t in same:
+                texts.remove(t)
+            texts.append(([h] + [x for t in same for x in t[0]], {o}.union(*[t[1] for t in same])))
+        # Two texts count as two sources only when two outlets carry them.
+        best = max(best, min(len(texts), len(set().union(*[t[1] for t in texts]))))
+    return best
+
+
 def _R(name, level, groups, exclude=None, title=False, attack=False, told=None):
     """title=True: the headline itself has to say it. Used for rules at L4 and up
     where an article's body often names the same words about another story.
@@ -938,7 +975,7 @@ PAKISTAN_VECTORS = {
         # A group named as the attacker, beside a place or its target.
         _R('baloch_attack', 3, [GROUPS, DEEDS, BALOCH + ['pakistan*', 'soldiers', 'troops', 'militant*', 'fighters', 'police', 'train', 'convoy']],
            exclude=NOT_THE_GROUP, title=True, attack=True, told='fact'),
-        # The group's own word. L3 at most, on two outlets that are not its own channels (_scan), and told as a claim.
+        # The group's own word. L3 at most, on two sources that are not its own channels (claim_sources), told as a claim.
         _R('baloch_claim', 3, [GROUPS + ['baloch'], DEEDS + ['responsibility'],
                                BALOCH + ['pakistan*', 'responsibility', 'soldiers', 'troops', 'attack*', 'ambush*', 'bomb*', 'hijack*']],
            exclude=NOT_THE_GROUP + [_ACCUSES], title=True, told='claim'),
@@ -957,6 +994,7 @@ def _scan(articles, ladders):
     rule_at = {k: {} for k in ladders}
     examples = {k: [] for k in ladders}
     fired = {k: 0 for k in ladders}
+    claims = {k: [] for k in ladders}
     for a in articles:
         nt = norm(_text(a))
         outlet = outlet_of(a)
@@ -968,6 +1006,9 @@ def _scan(articles, ladders):
                 lvl = 2                     # an article that asks a question isn't an event
             if lvl >= 3 and k == 'balochistan' and _OWN_CHANNEL.search(outlet):
                 lvl = 2                     # the group's own channel confirms nothing
+            if lvl >= 3 and rname == 'baloch_claim':
+                claims[k].append(a)
+                lvl = 2                     # a claim never confirms an attack: claim_sources() decides below
             if lvl >= 4 and ev and any(_past_event(norm(e).rstrip('*'), nt) for e in ev if e in _NAMED_DRILLS):
                 lvl = 1                     # last year's named drill, retold
             fired[k] += 1
@@ -984,6 +1025,12 @@ def _scan(articles, ladders):
     out = {}
     for k in ladders:
         L = corroborated_level(per[k])
+        if L < 3 and claims[k] and claim_sources(claims[k]) >= 2:
+            L = 3                           # two sources with one group's claim: L3 at most
+            rule_at[k][3] = 'baloch_claim'
+            for e in examples[k]:
+                if e['rule'] == 'baloch_claim':
+                    e['level'] = 3
         # v1.1.0: the strongest stories first, not the first five read. v1.2.0: at
         # the same level, a headline an English reader can read goes first.
         examples[k] = sorted(examples[k], key=lambda e: (-e['level'], bool(_NONLATIN.search(e['title']))))[:5]
