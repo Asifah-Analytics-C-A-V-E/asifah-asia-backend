@@ -51,7 +51,7 @@ import re
 import unicodedata
 from urllib.parse import urlparse
 
-MATCHER_VERSION = '1.4.0'
+MATCHER_VERSION = '1.4.1'   # Dec 28 2026: a mine blast, a crash or a fire is not an attack (Pakistan)
 
 
 # ----------------------------------------------------------------------------
@@ -300,10 +300,49 @@ def _text(a):
     return re.sub(r'<[^>]+>|https?://\S+', ' ', head) + ' ' + body
 
 
-def _R(name, level, groups, exclude=None, title=False):
+# An accident (Dec 28 2026). "Pakistan coal mine explosion kills at least 32 miners" and "Seven navy
+# personnel martyred in Balochistan bus accident" had read as attacks: the rules saw a place, a death
+# and the word "mine" or "soldiers". The words below are matched in lower-case text from norm().
+_ACCIDENT = re.compile(
+    r"\baccident(?:s|al|ally)?\b|\bmishaps?\b|\bcrash(?:es|ed)?\b|\bcollisions?\b|\bcollid\w*\b|\boverturn\w*\b|\bturn(?:s|ed) turtle\b|\bderail\w*\b|\bcapsiz\w*\b|\bdrown\w*\b|"
+    r"\b(?:plung\w*|falls?|fell|veer\w*|skid\w*) (?:\w+ ){0,2}?(?:into|down|off) (?:an? |the )?(?:\w+ )?(?:ravine|gorge|ditch|valley|river|canal|well|road|bridge|cliff|nullah)\b|"
+    r"\b(?:forest|bush|house|home|building|market|shop|factory|warehouse|depot|hospital|school|hotel|prison|camp|mill|bus|coach|van|car|truck|vehicle|tanker|train|boat|ship|plaza|mine) fires?\b|"
+    r"\bfire at\b|\bfires? (?:in|aboard|inside|kills?|killed|guts?|engulfs?|destroys?|sweeps?|rips?|erupts?|breaks? out|broke out)\b|\b(?:catch(?:es)?|caught|on) fire\b|\bin(?:to)? flames\b|\bblaze\b|\binferno\b|"
+    r"\b(?:gas|methane|cylinder|lpg|boiler)\b(?: \w+)? (?:explosion|blast|leak\w*|build-?up)\b|\bcarbon monoxide\b|\bsuffocat\w*\b|\belectrocut\w*\b|\bshort[- ]circuit\w*\b|\blightning\b|\bstampedes?\b|"
+    r"\b(?:coal|chromite|marble|gold)[ -]?(?:mines?|pits?|field)\b[^.;]{0,30}\b(?:blasts?|explo\w*|collaps\w*|cave-?ins?|disaster|tragedy|flood\w*)\b|\b(?:blasts?|explosions?|collaps\w*|cave-?in|disaster) (?:at|in|inside|of) (?:an? |the )?(?:\w+ ){0,2}?(?:coal|chromite|marble|gold)?[ -]?(?:mines?|pits?|colliery)\b|"
+    r"\bmine (?:blast|explosion)\b(?=.*\b(?:miners?|coal|labou?rers|workers|colliers|trapped)\b)|\b(?:miners?|coal|labou?rers|workers|colliers|trapped)\b.*\bmine (?:blast|explosion)\b|"
+    r"\b(?:mines?|pit|quarry|tunnel|well|roof|wall|bridge|dam|building|house|school)\b(?: \w+)?[ ,-]+(?:partial(?:ly)? )?(?:collaps\w*|cave-?ins?|caves? in)\b|\bcollaps\w* of (?:an? |the )?(?:\w+ ){0,2}?(?:mine|pit|quarry|tunnel|well|roof|wall|bridge|dam|building|house|school)\b|"
+    r"\b(?:landslides?|mudslides?|avalanches?|flash floods?|floods?|earthquakes?|quake|heat ?waves?|cyclone|(?:rain|sand|dust|wind|snow|thunder)-?storms?|torrential rains?)\b|"
+    r"\bcauses? (?:of (?:\w+ ){1,4})?(?:is |are |was |remains? |still |yet )*(?:unknown|unclear|undetermined|under investigation|not (?:yet )?(?:known|clear))\b|\bunknown causes?\b")
+# Who did it. One of these words beside the accident keeps the attack.
+_DONE_BY = re.compile(
+    r"\battack(?:s|ed|ers?|ing)?\b|\bassail\w*\b|\bassault\w*\b|\bambush\w*\b|\braid(?:s|ed|ers|ing)?\b|\bbomb\w*\b|\bied\b|\bexplosive (?:devices?|vests?)\b|\bland ?mines?\b|\bsuicide\b|\bgrenades?\b|\brockets?\b|\bmissiles?\b|\b(?:air ?|drone )strikes?\b|\bshell(?:s|ed|ing)\b|"
+    r"\bgunm[ae]n\b|\bgunfire\b|\bgun ?(?:battle|fight)\w*\b|\bmilitants?\b|\bterroris\w*\b|\binsurgents?\b|\bseparatists?\b|\brebels?\b|\b(?:armed|unidentified|unknown) (?:men|persons|motorcyclists|assailants|suspects|groups?)\b|\b(?:bla|blf|bra|brg|ttp|iskp|isis|islamic state|baloch liberation army|baloch liberation front|tehreek-e-taliban|taliban)\b|"
+    r"\bshoot(?:s|ing|out)?\b|\bshot (?:dead|at|by|down|and)\b|\bfiring\b|\bgunned\b|\b(?:open(?:s|ed|ing)?|exchang\w*(?: of)?|under|cross|sniper) fire\b|\b(?:troops|soldiers?|police|army|forces|guards?|men) (?:\w+ )?fires? (?:at|on|in|into)\b|"
+    r"\bclaim\w* responsibility\b|\bhijack\w*\b|\bmassacres?\b|\bclash(?:es|ed)?\b|\barson\w*\b|\btorch(?:ed|es|ing)\b|\bset(?:s|ting)? (?:[\w'-]+ ){0,4}?(?:fire to|on fire|ablaze|alight)\b|\bsabotage\w*\b|\bblow(?:s|n)? up\b|\bblew up\b|\b(?:blast|explosion) (?:targets?|targeting|hits?|derails?)\b|\bderail\w* (?:\w+ ){0,2}?(?:after|by|in|following) (?:an? |the )?(?:\w+ )?(?:explosion|blast)\b|\btarget(?:s|ed|ing)\b")
+_NO_ATTACK = re.compile(
+    r"\b(?:no|not|without)\b(?:[ -]+(?:an?|any|the|of|to|by|signs?|evidence|linked|related|caused|result|act|suspected))*[ -]+(?:attacks?|bombs?|bombing|terror\w*|sabotage|arson|militants?)\b(?:,? (?:is |was )?suspected)?|"
+    r"\brul(?:es?|ed|ing) out (?:\w+ ){0,3}?(?:attacks?|terror\w*|sabotage|arson|bomb\w*)\b")
+_CLAIMED = re.compile(r"(?<!no group )(?<!no one )(?<!nobody )(?<!not )(?<!no group has )(?<!no one has )(?<!nobody has )(?<!has not )(?<!yet to )\bclaim(?:s|ed)? responsibility\b")
+
+
+def an_accident(nhead, ntext=''):
+    """The headline tells of a mine blast, a crash, a fire or a flood and names nobody who caused it.
+    A claim of responsibility in the summary also makes it an attack. Both texts come from norm()."""
+    def said(text):
+        t = _NO_ATTACK.sub(' ', re.sub(r"\bcease-?\s?fires?\b", ' ', text))
+        return bool(_ACCIDENT.search(t)), bool(_DONE_BY.search(t))
+    accident, done_by = said(nhead)
+    if done_by or _CLAIMED.search(ntext):
+        return False
+    return accident or said(ntext) == (True, False)     # "Death toll rises to 34": the summary says of what
+
+
+def _R(name, level, groups, exclude=None, title=False, attack=False):
     """title=True: the headline itself has to say it. Used for rules at L4 and up
-    where an article's body often names the same words about another story."""
-    return {'name': name, 'level': level, 'groups': groups, 'exclude': exclude or [], 'title': title}
+    where an article's body often names the same words about another story.
+    attack=True: the rule reads an attack, so an accident does not fire it."""
+    return {'name': name, 'level': level, 'groups': groups, 'exclude': exclude or [], 'title': title, 'attack': attack}
 
 
 def fire_rules(ntext, rules, ntitle=None):
@@ -311,6 +350,8 @@ def fire_rules(ntext, rules, ntitle=None):
     for r in sorted(rules, key=lambda x: -x['level']):
         ntext = ntitle if (r.get('title') and ntitle) else body
         if r.get('exclude') and has_any(ntext, r['exclude']):
+            continue
+        if r.get('attack') and an_accident(ntitle or body, body):
             continue
         hits = []
         for g in r['groups']:
@@ -835,12 +876,12 @@ PAKISTAN_VECTORS = {
     'afghanistan_border': [
         PROFILES['afghanistan']['pakistan_state'][0],
         PROFILES['afghanistan']['pakistan_state'][1],
-        _R('militant_attack', 3, [KPK, MILITANT + ['funeral', 'mosque', 'checkpost', 'police', 'convoy'], VIOLENCE], exclude=HISTORY),
+        _R('militant_attack', 3, [KPK, MILITANT + ['funeral', 'mosque', 'checkpost', 'police', 'convoy'], VIOLENCE], exclude=HISTORY, attack=True),
         PROFILES['afghanistan']['pakistan_state'][2],
     ],
     'balochistan': [
         _R('baloch_attack', 3, [BALOCH, ['killed', 'kills', 'dead', 'attack*', 'bomb*', 'blast*', 'ambush*', 'hijack*', 'siege'],
-                                MILITANT + ['separatist*', 'security forces', 'soldiers', 'mine', 'train', 'workers', 'police']], exclude=HISTORY),
+                                MILITANT + ['separatist*', 'security forces', 'soldiers', 'mine', 'train', 'workers', 'police']], exclude=HISTORY, attack=True),
         _R('baloch_unrest', 2, [BALOCH, ['protest*', 'insurgen*', 'separatist*', 'security forces', 'shutdown', 'missing persons']],
            exclude=HISTORY),
     ],
