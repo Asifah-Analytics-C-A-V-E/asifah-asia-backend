@@ -1360,7 +1360,12 @@ def scan_afghanistan_rhetoric(force=False, days=7):
     # stays in result['level_gate'].
     try:
         import level_gate
-        result = level_gate.apply(result, 'afghanistan',
+        try:
+            import war_floor
+            _ground = war_floor.news_act(all_articles, _ASM.pakistan_ground)     # Pakistani ground troops hold L4 alone
+        except Exception:
+            _ground = None
+        result = level_gate.apply(result, 'afghanistan', act=_ground,
                                   ladder={k: {'label': v} for k, v in label_map_afghanistan.items()},
                                   level_keys=('theatre_level',), articles=all_articles)
         # Threats aimed at Afghanistan (SCORING_NOTES.md): a flag first, and L3 at most from a pattern.
@@ -1376,6 +1381,19 @@ def scan_afghanistan_rhetoric(force=False, days=7):
             result['signal_text_long'] = signal_text['long']
     except Exception as _lg_err:
         print(f"[AFG Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
+    # Dec 28 2026, the site owner's rule: a country at war rests at L3. L4 and L5 keep their own
+    # rules. L2 needs a peace between the two sides and then 30 quiet days (war_floor.py).
+    try:
+        import war_floor
+        result = war_floor.hold(result, 'afghanistan', all_articles, _redis_get, lambda k, v, ttl: _redis_set(k, v, ttl_hours=ttl / 3600.0),
+                                ladder={k: {'label': v} for k, v in label_map_afghanistan.items()}, level_keys=('theatre_level',))
+        if result.get('theatre_level', theatre_level) != theatre_level:
+            theatre_level = result['theatre_level']
+            signal_text = _build_afghanistan_signal_text(theatre_level, theatre_score, vector_levels, actor_summaries, l5_capped)
+            result['signal_text_short'] = signal_text['short']
+            result['signal_text_long'] = signal_text['long']
+    except Exception as _wf_err:
+        print(f"[War Floor] afghanistan skipped: {str(_wf_err)[:80]}")
 
     save_cache(result)
 

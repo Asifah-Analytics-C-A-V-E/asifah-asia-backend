@@ -895,8 +895,31 @@ PROFILES['dprk'] = {
 AFG = ['afghan', 'afghans', 'afghanistan', 'taliban', 'kabul', 'kandahar', 'nangarhar', 'kunar', 'khost', 'paktika', 'nimroz',
        'spin boldak', 'torkham', 'chaman', 'durand line', 'islamic emirate', 'افغانستان', 'طالبان']
 _NOT_AFG_TALIBAN = RETOLD + ['1971', 'cricket', 'asia cup']
+# Dec 28 2026: Pakistan's ground forces go into Afghanistan. The headline tells it as done, so a plan, a
+# threat, a denial or a pull-out does not count. Afghan people who cross into Pakistan do not either.
+_AFG_LAND = (r"(?:(?:the|eastern|southern|northern|western|neighbou?ring|afghan|afghanistan's|remote|border) ){0,3}"
+             r"(?:afghanistan|afghan (?:territory|soil|border|province|side|districts?|villages?)|kabul|kandahar|nangarhar|kunar|khost|paktika|paktia|spin boldak|jalalabad)\b")
+_PAK_FORCE = r"\bpakistan(?:i|'s)?(?: (?:army|military|ground|special))*(?: (?:troops|forces|soldiers|army|military|tanks|commandos|infantry|armou?r|units|convoys?))?"
+_PAK_GROUND = re.compile(
+    r"^(?!.*\b(?:could|may|might|would|will|if|plans?|planning|threat\w*|warns?|warned|vows?|ready|prepar\w+|consider\w*|den(?:y|ies|ied)|reject\w*|no plans?|not|never|"
+    r"ahead of|unless|withdr[ae]w\w*|pull(?:s|ed)? (?:out|back)|leaves?|left|aid|relief|trucks|refugees|migrants|drill\w*|exercis\w*|call(?:s|ed)? for|urges?|to (?:send|enter|invade|launch|deploy|cross))\b).*?(?:"
+    + _PAK_FORCE + r" (?:have |has )?(?:enter(?:s|ed)?|cross(?:es|ed)?(?: (?:the )?(?:border|durand line))? (?:in)?to|cross(?:es|ed)? into|push(?:es|ed)? (?:deep(?:er)? )?into|roll(?:s|ed)? into|"
+    r"mov(?:e|es|ed) (?:deep(?:er)? )?into|advanc(?:e|es|ed) (?:deep(?:er)? )?into|march(?:es|ed)? into|invad(?:e|es|ed)|storm(?:s|ed)? into|seiz(?:e|es|ed)|captur(?:e|es|ed)|occup(?:y|ies|ied)) " + _AFG_LAND
+    + r"|\bpakistan (?:sends?|sent|deploys|deployed|moves|moved|orders|ordered) (?:[\w,-]+ ){0,3}?(?:troops|soldiers|forces|tanks|commandos|infantry) (?:[\w-]+ ){0,4}?(?:in|into|inside|to) " + _AFG_LAND
+    + r"|\bpakistan(?:i|'s)?(?: (?:army|military|forces|troops))? (?:launch(?:es|ed)?|begins?|began|starts?|started|mounts?|opens?) (?:[\w-]+ ){0,3}?ground (?:offensive|operation|invasion|incursion|assault|war|attack) (?:in|into|inside|on|against) " + _AFG_LAND + r")(?! (?:talks|series|tour|match|final|deal|trade|market))", re.S)
+
+
+def pakistan_ground(head):
+    """The name of the act when a headline tells that Pakistan's ground forces went into Afghanistan, or ''."""
+    h = norm(head)
+    if h.rstrip().endswith('?') or has_any(h, _NOT_AFG_TALIBAN + ['fact check', 'fact-check']):
+        return ''
+    return 'ground' if _PAK_GROUND.search(h) else ''
+
+
 PROFILES['afghanistan'] = {
     'pakistan_state': [
+        _R('pakistan_ground', 4, [[_PAK_GROUND]], exclude=_NOT_AFG_TALIBAN + ['fact check', 'fact-check'], title=True),
         # Dec 24 2026: the headline has to say it, and a militant bombing inside
         # Pakistan is not a Pakistani strike on Afghanistan.
         _R('pakistan_strikes', 4, [PAK, ['airstrike*', 'air strike*', 'air raid*', 'airstrikes', 'drone strike*', 'fighter jets',
@@ -963,10 +986,12 @@ DEEDS = ['killed', 'kills', 'dead', 'attack*', 'bomb*', 'blast*', 'ambush*', 'hi
 BALOCH = ['balochistan', 'baluchistan', 'baloch', 'baluch', 'quetta', 'gwadar', 'reko diq', 'nushki', 'noshki', 'turbat', 'panjgur']
 PAKISTAN_VECTORS = {
     'afghanistan_border': [
-        PROFILES['afghanistan']['pakistan_state'][0],
+        # "Pakistan invades Afghanistan" is L5 on this page's own ladder. Two outlets have to report it.
+        _R('pakistan_ground', 5, [[_PAK_GROUND]], exclude=_NOT_AFG_TALIBAN + ['fact check', 'fact-check'], title=True),
         PROFILES['afghanistan']['pakistan_state'][1],
-        _R('militant_attack', 3, [KPK, MILITANT + ['funeral', 'mosque', 'checkpost', 'police', 'convoy', _KILLERS], VIOLENCE + [_KILLERS]], exclude=HISTORY, attack=True),
         PROFILES['afghanistan']['pakistan_state'][2],
+        _R('militant_attack', 3, [KPK, MILITANT + ['funeral', 'mosque', 'checkpost', 'police', 'convoy', _KILLERS], VIOLENCE + [_KILLERS]], exclude=HISTORY, attack=True),
+        PROFILES['afghanistan']['pakistan_state'][3],
     ],
     'balochistan': [
         _R('baloch_attack', 3, [BALOCH + SOUTHWEST, DEEDS, MILITANT + ['separatist*', 'security forces', 'soldiers', 'mine', 'train', 'workers', 'police',

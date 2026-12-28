@@ -1885,7 +1885,12 @@ def run_pakistan_rhetoric_scan():
     # history and the cache read it. The raw level stays in result['level_gate'].
     try:
         import level_gate
-        result = level_gate.apply(result, 'pakistan', level_keys=('theatre_level',),
+        try:
+            import war_floor
+            _ground = war_floor.news_act(all_articles, _ASM.pakistan_ground)     # ground troops in Afghanistan hold L4 alone
+        except Exception:
+            _ground = None
+        result = level_gate.apply(result, 'pakistan', level_keys=('theatre_level',), act=_ground,
                                   # An armed group's own claim is L3 at most, so it never confirms an L4 (Dec 28 2026).
                                   articles=[a for a in all_articles if not _ASM.a_claim(_ASM.norm(_ASM.headline_of(a)))])
         # Threats aimed at Pakistan (SCORING_NOTES.md): a flag first, and L3 at most from a pattern.
@@ -1894,6 +1899,14 @@ def run_pakistan_rhetoric_scan():
         theatre_level = result.get('theatre_level', theatre_level)
     except Exception as _lg_err:
         print(f"[Pakistan Rhetoric] level gate skipped: {str(_lg_err)[:80]}")
+    # Dec 28 2026, the site owner's rule: a country at war rests at L3. L4 and L5 keep their own
+    # rules. L2 needs a peace between the two sides and then 30 quiet days (war_floor.py).
+    try:
+        import war_floor
+        result = war_floor.hold(result, 'pakistan', all_articles, _redis_get, _redis_set, level_keys=('theatre_level',))
+        theatre_level = result.get('theatre_level', theatre_level)
+    except Exception as _wf_err:
+        print(f"[War Floor] pakistan skipped: {str(_wf_err)[:80]}")
 
     # ================================================================
     # PHASE 9 — Run interpreter (red lines + so-what + historical)

@@ -729,6 +729,16 @@ def _read_all_trackers():
 # ============================================================
 # POSTURE DETERMINATION
 # ============================================================
+def _wars_at_rest(trackers, levels):
+    """The countries at war that this week's news does not hold at their level (war_floor.py)."""
+    try:
+        import war_floor
+        return [t for t, d in trackers.items() if war_floor.at_rest(_safe_dict(_safe_dict(d).get('raw')), _safe_int(levels.get(t)))]
+    except Exception as e:
+        print('[Asia BLUF] wars at rest skipped: %s' % str(e)[:80])
+        return []
+
+
 def _determine_regional_posture(trackers):
     """
     Roll up posture across ALL live Asia trackers (v2.5, Jun 2026).
@@ -784,6 +794,7 @@ def _determine_regional_posture(trackers):
         'peak_level':        max_level,
         'peak_theatre':      peak_theatre,
         'levels_by_theatre': levels,
+        'wars_at_rest':      _wars_at_rest(trackers, levels),
         'cn_level':          cn_level,
         'tw_level':          tw_level,
         'breached_count':    total_breached,
@@ -811,6 +822,11 @@ def _level_reason(theatre, data):
     try:
         import level_reasons
         why = level_reasons.build(theatre, _safe_dict(data.get('raw')), lvl, _plain_name(theatre))
+        try:            # a country at war rests at L3: then the war is the reason (war_floor.py)
+            import war_floor
+            why = war_floor.on_reason(why, _safe_dict(data.get('raw')), lvl)
+        except Exception as _wf_err:
+            print('[Asia BLUF] war line skipped: %s' % str(_wf_err)[:80])
     except Exception as e:
         print('[Asia BLUF] level reasons unavailable: %s' % str(e)[:120])
         why = None
@@ -842,7 +858,7 @@ def _bottom_line(posture, order, levels):
 def _watch_line(posture, order, levels):
     """What to watch next, when more than one country is high at once."""
     cn_l, tw_l = _safe_int(levels.get('china')), _safe_int(levels.get('taiwan'))
-    high = [t for t in order if _safe_int(levels.get(t)) >= 3]
+    high = [t for t in order if _safe_int(levels.get(t)) >= 3 and t not in (posture.get('wars_at_rest') or [])]
     if cn_l >= 3 and tw_l >= 3:
         return ('China and Taiwan are both at L%d%s. Watch how closely the US, Taiwan and Japan act together.'
                 % (min(cn_l, tw_l), '' if cn_l == tw_l else ' or higher'))
