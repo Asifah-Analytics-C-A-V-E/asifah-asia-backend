@@ -37,7 +37,7 @@ import re
 
 import asia_signal_matcher as _m
 
-VERSION = '1.1.0'   # Dec 24 2026: no reason from a neighbor's level; threats aimed at the country (threat_pairs.py)
+VERSION = '1.1.1'   # Dec 28 2026: politics at home, capped at L2, never explains a higher level. Dec 24 2026: no reason from a neighbor's level; threats aimed at the country (threat_pairs.py)
 _WORD = {0: 'monitoring', 1: 'rhetoric', 2: 'warning', 3: 'confrontation', 4: 'coercion', 5: 'active conflict',
          6: 'red line breached'}
 
@@ -177,12 +177,18 @@ _SOFT = set(list(_SAY)[_ORDER['tao_statement']:]) | {'court_case', 'faction'}
 _LEADS = re.compile(r"^\s*(?:[(\[](?:\d+\w* )?(?:LEAD|LD|URGENT|BREAKING|EDITORIAL|WATCH|VIDEO|UPDATED?)[)\]]|(?:BREAKING|WATCH|VIDEO|EXCLUSIVE|UPDATED?)\s*[:|])\s*", re.I)
 
 # A headline that names a plain event no rule reads: (level, rule, words).
-_NAMED = {'philippines': [(2, 'wps_presence', re.compile(r"\bchin(?:a|ese)\b.{0,40}\bpatrol\w*\b.{0,30}\b(?:sabina|scarborough|second thomas|thitu)\b", re.I))]}
+_CANNON = re.compile(r"\bchin(?:a|ese)\b.{0,60}\bwater[- ]?cannon\w*\b.{0,60}\b(?:philippine\w*|filipino\w*|manila|pcg|bfar|brp)\b"
+                     r"|\b(?:philippine\w*|filipino\w*|pcg|bfar|brp)\b.{0,60}\bwater[- ]?cannon\w*\b.{0,60}\bchin(?:a|ese)\b", re.I)
+_NAMED = {'philippines': [(3, 'gray_zone', _CANNON), (2, 'wps_presence', re.compile(r"\bchin(?:a|ese)\b.{0,40}\bpatrol\w*\b.{0,30}\b(?:sabina|scarborough|second thomas|thitu)\b", re.I))]}
 # China's protest here is to Japan. The Philippines only shares the headline.
 _THIRD_PARTY = {('philippines', 'beijing_words'): re.compile(r"\bback\w*\b.{0,20}\bjapan\b", re.I),
                 ('philippines', 'diplomatic_protest'): re.compile(r"\bback\w*\b.{0,20}\bjapan\b", re.I)}
+# The tracker stops these at a level (ACTOR_LEVEL_CAP), so they never explain a higher one. On Dec 28 a Chinese
+# water cannon attack put the Philippines at L3, and the regional page gave Sara Duterte's conviction as the reason.
+_STOPS_AT = {('philippines', 'duterte_faction'): 2}
 # A more exact first sentence, used only when a saved headline says it.
 _EXACT = {
+    'gray_zone': [(_CANNON, 'Chinese ships used a water cannon on a Philippine ship this week.')],
     'wps_presence': [(re.compile(r"\bchin(?:a|ese)\b.{0,40}\bpatrol\w*\b.{0,30}\bsabina\b", re.I),
                       'China patrols near Sabina Shoal, which the Philippines also claims.')],
     'build_up': [(re.compile(r"\b(?:vow\w*|pledg\w*|call\w*|order\w*)\b.{0,60}\b(?:nuclear expansion|expand\w* (?:its )?nuclear|more nuke\w*|more nuclear)\b", re.I),
@@ -283,7 +289,7 @@ def _stored(theatre, raw, level):
     for box in ('actors', 'vectors'):
         for key, r in (cooc.get(box) or {}).items() if isinstance(cooc.get(box), dict) else []:
             for a in (r or {}).get('examples') or []:
-                if key in _SETS.get(theatre, {}) and a.get('level') == level and a.get('rule') in _SAY and a.get('title') \
+                if key in _SETS.get(theatre, {}) and level <= _STOPS_AT.get((theatre, key), 6) and a.get('level') == level and a.get('rule') in _SAY and a.get('title') \
                         and not _m.asking(a) and (r.get('level') or 0) >= level:
                     if best is None or int(r.get('outlets') or 0) > best[2]:
                         best = (a['rule'], [a], int(r.get('outlets') or 0))
@@ -300,8 +306,11 @@ def _find(theatre, raw, level):
         for lv, rule, rx in _NAMED.get(theatre, ()):
             if lv <= level and rx.search(a['title']):
                 groups.setdefault((lv, rule), {}).setdefault((outlet(a) or '?').lower(), a)
-        for rules in _SETS.get(theatre, {}).values():
+        for actor, rules in _SETS.get(theatre, {}).items():
+            if level > _STOPS_AT.get((theatre, actor), 6):
+                continue
             lv, rule, _ = _m.fire_rules(nt, rules, nt)
+            lv = min(lv, _STOPS_AT.get((theatre, actor), 6))
             if lv and rule in _SAY and not ((theatre, rule) in _THIRD_PARTY and _THIRD_PARTY[(theatre, rule)].search(a['title'])):
                 g = (groups if lv <= level else louder).setdefault((lv, rule), {})
                 g.setdefault((outlet(a) or '?').lower(), a)
