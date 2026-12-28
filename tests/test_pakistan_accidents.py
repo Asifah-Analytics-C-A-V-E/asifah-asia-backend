@@ -78,7 +78,7 @@ ATTACKS = [
     'Dozens killed in blast targeting train in Pakistan [Balochistan]',
     # Written for the test.
     'Gunmen set fire to trucks in Balochistan, five workers dead',
-    'BLA claims responsibility for coal mine blast in Balochistan that killed 20',
+    'Coal mine blast in Balochistan kills 20, BLA claims responsibility',
     'Jaffar Express train derails after explosion in Balochistan, four dead',
     'Bomb derails train in Balochistan, four soldiers killed',
     'Train derails after blast targets track in Balochistan, police say; four dead',
@@ -99,8 +99,7 @@ for t in ACCIDENTS:
     check('accident: ' + t, reads('balochistan', t) >= 3, False)
 for t in ATTACKS:
     check('attack: ' + t, reads('balochistan', t), 3)
-# The rule knows "killed" and "kills" but not "Gunmen kill 11". That gap is older and stays as it was;
-# these headlines are not accidents, and a summary with "killed" makes them count.
+# "Gunmen kill 11" is not an accident either. tests/test_pakistan_gunmen.py has more of these.
 for t in ATTACKS_KILL:
     check('not an accident: ' + t, m.an_accident(m.norm(t)), False)
     check('attack, summary with "killed": ' + t, reads('balochistan', t, 'Workers were killed in Balochistan, police said.'), 3)
