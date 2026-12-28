@@ -75,6 +75,7 @@ _SAY = {
     'militant_attack': {'philippines': 'Militants attacked in the southern Philippines this week.',
                         'pakistan': 'Militants attacked in northwest Pakistan this week.'},
     'baloch_attack': 'An attack hit Balochistan, in southwest Pakistan, this week.',
+    'baloch_claim': 'An armed Baloch group says that it carried out attacks in Pakistan this week. This is the group\u2019s own claim.',
     'ttp_attack': 'The Pakistani Taliban are linked to an attack this week.',
     'attack_on_chinese': 'An attack on Chinese people in Afghanistan is in the news this week.',
     'missile_launch': 'North Korea launched a missile this week.',

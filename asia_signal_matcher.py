@@ -53,7 +53,7 @@ from urllib.parse import urlparse
 
 import strike_words as _SW     # who struck: a state, an army, jets, drones
 
-MATCHER_VERSION = '1.4.1'   # Dec 28 2026: a mine blast, a crash or a fire is not an attack (Pakistan)
+MATCHER_VERSION = '1.5.0'   # Dec 28 2026: gunmen who kill, and a Baloch group's own claim; and a mine blast, a crash or a fire is not an attack (Pakistan)
 
 
 # ----------------------------------------------------------------------------
@@ -89,7 +89,11 @@ def _term_rx(term):
 
 def has_any(ntext, terms):
     for t in terms:
-        if _term_rx(t).search(ntext):
+        if hasattr(t, 'search'):                    # a pattern, for word order: "gunmen kill"
+            hit = t.search(ntext)
+            if hit:
+                return hit.group(0)[-60:]
+        elif _term_rx(t).search(ntext):
             return t
     return None
 
@@ -341,11 +345,47 @@ def an_accident(nhead, ntext=''):
     return accident or said(ntext) == (True, False)     # "Death toll rises to 34": the summary says of what
 
 
-def _R(name, level, groups, exclude=None, title=False, attack=False):
+# Pakistan's Baloch armed groups (Dec 28 2026). The short names mean other things too (a BLA is also a
+# drug license), so the rules below ask for a place or an attack word beside them.
+_GROUP = (r"(?:bla|blf|brg|baloch(?:istan)? liberation (?:army|front)|baloch republican (?:guards?|army)|majeed brigade|"
+          r"baloch (?:separatists?|militants?|insurgents?|rebels?|armed groups?|fighters))")
+_CLAIM = re.compile(r"\b" + _GROUP + r"\b(?: \([^)]{1,12}\))?(?: (?:has|have|had|also|again|group|spokes\w+|fighters|militants))* "
+                    r"(?:claim(?:s|ed|ing)?|says?|said|announc\w+|(?:takes?|took|taken) responsibility|releas\w+ (?:\w+ )?(?:video|footage))\b"
+                    r"|\b(?:claims?|says?|said|according to|claimed by) (?:the )?(?:banned |outlawed )?" + _GROUP + r"\b")
+_DEED = re.compile(r"\b(?:kill(?:s|ed|ing)?|dead|deaths?|attack(?:s|ed)?|bomb\w*|blasts?|explosions?|ambush\w*|hijack\w*|raid(?:s|ed)?|shot|gunm[ae]n|storm(?:s|ed)?)\b")
+
+# "BLA says Pakistani forces killed ten" accuses the army. It is not an attack by the group.
+_ACCUSES = re.compile(r"\b(?:claims?|says?|said|claimed) (?:that )?(?:the )?(?:pakistan(?:i|'s)?|islamabad's|state|occupying) ?(?:army|forces|troops|military|jets|drones?|agencies|air force|police)?(?: \w+){0,2}? "
+                      r"(?:kill(?:s|ed)?|attack(?:s|ed)?|bomb(?:s|ed)?|abduct\w*|raid(?:s|ed)?|struck|strikes|shell(?:s|ed)?)\b(?! (?:in|by|as|during|near|after)\b)(?!\s*(?:[,.;:]|$))")
+
+
+def a_claim(nhead):
+    """The headline tells what a Baloch armed group says that it did: "BLA claims 19 attacks", "35 soldiers killed,
+    says BLA". Not a claim: "Blast kills 20 in Quetta, BLA claims responsibility" also tells the attack itself."""
+    hit = _CLAIM.search(nhead)
+    if not hit:
+        return False
+    if re.match(r"(?:says?|said|claims?|according)\b", hit.group(0)):
+        return True                                 # "..., says BLA": the whole headline is the group's word
+    return not _DEED.search(nhead[:hit.start()])
+
+
+# "Gunmen kill 11 coal miners" had read as nothing: the rules knew "killed" and "kills" only. The attackers have to
+# do it. "Security forces kill 20 terrorists" is an army raid, and it stays out.
+_KILLERS = re.compile(r"^(?:(?!\b(?:forces|troops|soldiers|army|police|ctd|rangers|coal mines?)\b(?! (?:says?|said|confirms?)\b)).)*?"
+                      r"\b(?:gunm[ae]n|militants|separatists|insurgents|terrorists|rebels|(?:armed|unidentified|unknown) (?:men|assailants|persons|attackers)|"
+                      r"attackers|assailants|fighters|ttp|pakistani taliban|" + _GROUP + r")(?: [\w'-]+){0,4}? (?:kill|shoot dead|gun down|massacre)\b", re.S)
+# A group's own media repeats the group. It does not confirm it.
+_OWN_CHANNEL = re.compile(r"hakkal|zrumbesh|\bash[ou]b\b|baloch ?liberation|baloch ?republican|\b(?:bla|blf|brg)\b|bla_?(?:official|media)|majeed ?brigade", re.I)
+
+
+def _R(name, level, groups, exclude=None, title=False, attack=False, told=None):
     """title=True: the headline itself has to say it. Used for rules at L4 and up
     where an article's body often names the same words about another story.
-    attack=True: the rule reads an attack, so an accident does not fire it."""
-    return {'name': name, 'level': level, 'groups': groups, 'exclude': exclude or [], 'title': title, 'attack': attack}
+    attack=True: the rule reads an attack, so an accident does not fire it.
+    told: 'fact' leaves out a headline that is only an armed group's claim, 'claim' reads nothing else."""
+    return {'name': name, 'level': level, 'groups': groups, 'exclude': exclude or [], 'title': title, 'attack': attack,
+            'told': told}
 
 
 def fire_rules(ntext, rules, ntitle=None):
@@ -355,6 +395,8 @@ def fire_rules(ntext, rules, ntitle=None):
         if r.get('exclude') and has_any(ntext, r['exclude']):
             continue
         if r.get('attack') and an_accident(ntitle or body, body):
+            continue
+        if r.get('told') and a_claim(ntitle or body) != (r['told'] == 'claim'):
             continue
         hits = []
         for g in r['groups']:
@@ -874,17 +916,32 @@ MILITANT = ['ttp', 'pakistani taliban', 'tehreek-e-taliban', 'tehrik-i-taliban',
 KPK = ['khyber', 'pakhtunkhwa', 'peshawar', 'waziristan', 'bannu', 'bajaur', 'kurram', 'dera ismail khan', 'lakki marwat', 'swat',
        'tank district', 'kohat', 'hangu']
 VIOLENCE = ['killed', 'kills', 'dead', 'bomb*', 'blast*', 'attack*', 'ambush*', 'gun battle', 'raid*']
-BALOCH = ['balochistan', 'baloch', 'quetta', 'gwadar', 'reko diq', 'nushki', 'noshki', 'turbat', 'panjgur']
+SHORT_NAMES = ['bla', 'blf', 'brg']
+GROUPS = SHORT_NAMES + ['baloch liberation army', 'baloch liberation front', 'balochistan liberation army', 'balochistan liberation front',
+                        'baloch republican guards', 'majeed brigade']
+NOT_THE_GROUP = HISTORY + ['fda', 'ema', 'biologics', 'biologic', 'license application', 'licence application', 'vaccine*', 'therapy', 'patients', 'drug',
+                           'pharma*', 'heart attack*', 'lung', 'life support', 'bla bla', 'black lives', 'bar association', 'sistan*']
+SOUTHWEST = ['southwest pakistan', 'southwestern pakistan', 'south-west pakistan', "pakistan's southwest"]
+DEEDS = ['killed', 'kills', 'dead', 'attack*', 'bomb*', 'blast*', 'ambush*', 'hijack*', 'siege', _KILLERS]
+BALOCH = ['balochistan', 'baluchistan', 'baloch', 'baluch', 'quetta', 'gwadar', 'reko diq', 'nushki', 'noshki', 'turbat', 'panjgur']
 PAKISTAN_VECTORS = {
     'afghanistan_border': [
         PROFILES['afghanistan']['pakistan_state'][0],
         PROFILES['afghanistan']['pakistan_state'][1],
-        _R('militant_attack', 3, [KPK, MILITANT + ['funeral', 'mosque', 'checkpost', 'police', 'convoy'], VIOLENCE], exclude=HISTORY, attack=True),
+        _R('militant_attack', 3, [KPK, MILITANT + ['funeral', 'mosque', 'checkpost', 'police', 'convoy', _KILLERS], VIOLENCE + [_KILLERS]], exclude=HISTORY, attack=True),
         PROFILES['afghanistan']['pakistan_state'][2],
     ],
     'balochistan': [
-        _R('baloch_attack', 3, [BALOCH, ['killed', 'kills', 'dead', 'attack*', 'bomb*', 'blast*', 'ambush*', 'hijack*', 'siege'],
-                                MILITANT + ['separatist*', 'security forces', 'soldiers', 'mine', 'train', 'workers', 'police']], exclude=HISTORY, attack=True),
+        _R('baloch_attack', 3, [BALOCH + SOUTHWEST, DEEDS, MILITANT + ['separatist*', 'security forces', 'soldiers', 'mine', 'train', 'workers', 'police',
+                                                                       'attackers', 'assailants', 'armed men', _KILLERS]],
+           exclude=HISTORY + ['sistan*'], attack=True, told='fact'),
+        # A group named as the attacker, beside a place or its target.
+        _R('baloch_attack', 3, [GROUPS, DEEDS, BALOCH + ['pakistan*', 'soldiers', 'troops', 'militant*', 'fighters', 'police', 'train', 'convoy']],
+           exclude=NOT_THE_GROUP, title=True, attack=True, told='fact'),
+        # The group's own word. L3 at most, on two outlets that are not its own channels (_scan), and told as a claim.
+        _R('baloch_claim', 3, [GROUPS + ['baloch'], DEEDS + ['responsibility'],
+                               BALOCH + ['pakistan*', 'responsibility', 'soldiers', 'troops', 'attack*', 'ambush*', 'bomb*', 'hijack*']],
+           exclude=NOT_THE_GROUP + [_ACCUSES], title=True, told='claim'),
         _R('baloch_unrest', 2, [BALOCH, ['protest*', 'insurgen*', 'separatist*', 'security forces', 'shutdown', 'missing persons']],
            exclude=HISTORY),
     ],
@@ -909,6 +966,8 @@ def _scan(articles, ladders):
                 continue
             if lvl >= 3 and asking(a):
                 lvl = 2                     # an article that asks a question isn't an event
+            if lvl >= 3 and k == 'balochistan' and _OWN_CHANNEL.search(outlet):
+                lvl = 2                     # the group's own channel confirms nothing
             if lvl >= 4 and ev and any(_past_event(norm(e).rstrip('*'), nt) for e in ev if e in _NAMED_DRILLS):
                 lvl = 1                     # last year's named drill, retold
             fired[k] += 1
