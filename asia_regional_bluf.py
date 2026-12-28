@@ -825,6 +825,8 @@ def _level_reason(theatre, data):
         try:            # a country at war rests at L3: then the war is the reason (war_floor.py)
             import war_floor
             why = war_floor.on_reason(why, _safe_dict(data.get('raw')), lvl)
+            import act_watch                    # an act that sets the level is the reason (act_watch.py)
+            why = act_watch.on_reason(why, _safe_dict(data.get('raw')), lvl)
         except Exception as _wf_err:
             print('[Asia BLUF] war line skipped: %s' % str(_wf_err)[:80])
     except Exception as e:
