@@ -123,7 +123,8 @@ try:
 except ImportError:
     TELEGRAM_AVAILABLE = False
 
-TRACKER_VERSION = '1.3.0-philippines'   # Dec 19 2026: Tagalog searches (Google News PH + GDELT) and Tagalog keywords
+TRACKER_VERSION = '1.3.1-philippines'   # Dec 28 2026: the shared date gate (old re-dated stories left out)
+# v1.3.0 Dec 19 2026: Tagalog searches (Google News PH + GDELT) and Tagalog keywords
 
 # ============================================
 # CONFIG
@@ -722,20 +723,13 @@ def _gather_articles():
         if t:
             seen_t.add(t)
         out.append(a)
-    # Drop anything older than 7 days (undated items kept -- RSS often omits dates)
-    cutoff = datetime.now(timezone.utc) - timedelta(days=7)
-    fresh = []
-    for a in out:
-        d = _parse_pub_date(a.get('publishedAt'))
-        if d is not None and d.tzinfo is None:
-            d = d.replace(tzinfo=timezone.utc)
-        if d is None or d >= cutoff:
-            fresh.append(a)
-    try:                            # Dec 26 2026: year-end lists are not this week's news
-        from look_back import drop_look_backs
-        fresh, _ = drop_look_backs(fresh)
-    except Exception as e:
-        print(f'[Philippines Rhetoric] look back rule skipped: {str(e)[:80]}')
+    # Dec 28 2026: the shared date gate, as on the other Asia pages (recency_gate via
+    # asia_signal_matcher.fresh). Older than 7 days plus one day of grace is dropped,
+    # undated items are kept and counted, and year-end lists (look_back.py) and old
+    # stories that Google News re-dated (redated.py) are left out. Before this, the page
+    # kept its own 7-day cutoff and never ran redated.py, so Manila Standard stories from
+    # 2024 and 2025 with a new Google News date set the page at L3.
+    fresh, _ = _ASM.fresh(out, 'Philippines Rhetoric')
     return fresh, health
 
 

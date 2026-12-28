@@ -964,67 +964,18 @@ def _write_afghanistan_fingerprints(actor_levels, vector_scores, tripwires_globa
     print(f"[AFG Rhetoric] Crosstheater slice written -- wheels_active={wheels_active}, "
           f"contested_signal={wheels_active >= 3}")
 
-def _compute_afghanistan_l5_gate(tripwires_global, actor_summaries, vector_scores):
-    """
-    Per platform L5 Reservation Contract: Afghanistan L5 "Active Crisis" requires
-    an explicit kinetic / humanitarian / economic / diplomatic L5 trigger.
-
-    Afghanistan is a contested-node tracker. L5 'Active Crisis' is reserved for
-    crisis-class events: ISKP mass-casualty external operation, open cross-border
-    war (Pakistan or Iran), catastrophic Hindu Kush quake with state-capacity
-    collapse, or famine-scale humanitarian rupture. Scaffold today -- the
-    weekend audit adds severity-5 tripwires per axis; until then the gate
-    correctly returns any=False.
-
-    Returns dict with axis flags + reason string.
-    """
-    gate = {
-        'kinetic':      False,
-        'humanitarian': False,
-        'economic':     False,
-        'diplomatic':   False,
-        'reason':       '',
-        'any':          False,
-    }
-
-    # Convert tripwires_global to a flat set for lookup by (actor_id, tw_id)
-    fired_tws = set()
-    for entry in tripwires_global or []:
-        if isinstance(entry, (list, tuple)) and len(entry) >= 2:
-            fired_tws.add(f"{entry[0]}:{entry[1]}")
-        elif isinstance(entry, dict):
-            actor = entry.get('actor_id', '')
-            twid  = entry.get('tw_id', '')
-            if actor and twid:
-                fired_tws.add(f"{actor}:{twid}")
-
-    reasons = []
-
-    # ── KINETIC L5 (scaffold — refine in weekend audit) ──
-    # Would fire on: ISKP mass-casualty external op, Pakistan/Iran cross-border war,
-    # Kabul-regime collapse with kinetic contest. No severity-5 tripwires
-    # currently defined in Afghanistan's ACTORS dict. Awaits weekend audit.
-    # Today: never fires.
-
-    # ── HUMANITARIAN L5 (scaffold — refine in weekend audit) ──
-    # Would fire on: famine-scale rupture, catastrophic quake displacement,
-    # deportation-wave humanitarian collapse. No severity-5 tripwires currently defined.
-    # Today: never fires.
-
-    # ── ECONOMIC L5 (scaffold — refine in weekend audit) ──
-    # Would fire on: afghani collapse, banking-system failure,
-    # total aid-pipeline shutdown. No severity-5 tripwires currently defined.
-    # Today: never fires.
-
-    # ── DIPLOMATIC L5 (scaffold — refine in weekend audit) ──
-    # Would fire on: recognition-cascade rupture, wheel-power embassy
-    # closures, UN-mandate collapse. No severity-5 tripwires currently defined.
-    # Today: never fires.
-
-    gate['any']    = any(gate[k] for k in ('kinetic', 'humanitarian', 'economic', 'diplomatic'))
-    gate['reason'] = '; '.join(reasons) if reasons else 'No L5 axis trigger fired (L5 reserved for crisis-class events: ISKP mass-casualty external op, cross-border war, catastrophic quake)'
-
-    return gate
+def _compute_afghanistan_l5_gate(event):
+    """L5 needs one of the events in afghanistan_l5.py, told as done by two or more outlets (the site
+    owner's rule, Dec 28 2026). event is what afghanistan_l5.read() found, or None."""
+    rule = ''
+    try:
+        import afghanistan_l5
+        rule = afghanistan_l5.RULE
+        said = '%s %s' % (afghanistan_l5.SAYS[event['id']], afghanistan_l5.WHY[event['id']]) if event else ''
+    except Exception:
+        event, said = None, ''
+    return {'kinetic': bool(event), 'humanitarian': False, 'economic': False, 'diplomatic': False, 'any': bool(event),
+            'reason': said or ('No L5 event. ' + rule).strip(), 'event': event}
 
 
 def _build_afghanistan_signal_text(theatre_level, theatre_score, vector_levels, actor_summaries, l5_capped=False):
@@ -1052,7 +1003,7 @@ def _build_afghanistan_signal_text(theatre_level, theatre_score, vector_levels, 
     actors_brief = ', '.join(actors_active[:3]) if actors_active else ''
 
     label_map = {0: 'Monitoring', 1: 'Rhetoric', 2: 'Warning',
-                 3: 'Direct Threat', 4: 'Coercion', 5: 'Active Crisis'}
+                 3: 'Direct Threat', 4: 'Coercion', 5: 'Active Conflict'}
     label = label_map.get(theatre_level, 'Monitoring')
 
     short = f"🇦🇫 AFGHANISTAN L{theatre_level} {label} — {vectors_brief}"
@@ -1288,11 +1239,18 @@ def scan_afghanistan_rhetoric(force=False, days=7):
     # Cap theatre_score at 100 — composite_score is unbounded by design
     theatre_score = min(100, int(composite_score))
 
-    # ── L5 RESERVATION CONTRACT (v1.0.0 May 21 2026) ──
-    # Compute L5 gate; cap theatre_level at L4 if raw is L5 but gate didn't fire.
-    # Afghanistan scaffolds today — no severity-5 tripwires yet. Gate is silent until
-    # weekend audit adds real L5-class triggers per axis.
-    l5_gate = _compute_afghanistan_l5_gate(tripwires_global, actor_summaries, vector_scores)
+    # ── L5 RESERVATION CONTRACT ──
+    # Dec 28 2026: the news ladder above stops at L4. L5 comes only from an event in afghanistan_l5.py
+    # that two or more outlets report as done. level_gate.py below then asks for a second sign.
+    try:
+        import afghanistan_l5
+        _l5_event = afghanistan_l5.read(all_articles, _redis_get, lambda k, v, ttl: _redis_set(k, v, ttl_hours=ttl / 3600.0))
+    except Exception as _l5_err:
+        print(f"[AFG Rhetoric] L5 rule skipped: {str(_l5_err)[:80]}")
+        _l5_event = None
+    l5_gate = _compute_afghanistan_l5_gate(_l5_event)
+    if _l5_event:
+        raw_theatre_level = 5
     if raw_theatre_level >= 5 and not l5_gate['any']:
         theatre_level = 4
         l5_capped = True
@@ -1304,7 +1262,7 @@ def scan_afghanistan_rhetoric(force=False, days=7):
 
     # ── Build label + signal text for BLUF consumption ──
     label_map_afghanistan = {0: 'Monitoring', 1: 'Rhetoric', 2: 'Warning',
-                      3: 'Direct Threat', 4: 'Coercion', 5: 'Active Crisis'}
+                      3: 'Direct Threat', 4: 'Coercion', 5: 'Active Conflict'}
     theatre_label = label_map_afghanistan.get(theatre_level, 'Monitoring')
 
     signal_text = _build_afghanistan_signal_text(
@@ -1327,6 +1285,7 @@ def scan_afghanistan_rhetoric(force=False, days=7):
         'signal_text_short':     signal_text['short'],
         'signal_text_long':      signal_text['long'],
         'l5_gate':               l5_gate,
+        'l5_event':              dict(_l5_event, evidence='corroborated') if _l5_event else None,   # two outlets: one of the two signs that L5 needs
         'raw_theatre_level':     raw_theatre_level,
         'l5_capped':             l5_capped,
         'source_class':          'contested_node',  # four-wheel contested node (AZ schema)
@@ -1365,9 +1324,16 @@ def scan_afghanistan_rhetoric(force=False, days=7):
             _ground = war_floor.news_act(all_articles, _ASM.pakistan_ground)     # Pakistani ground troops hold L4 alone
         except Exception:
             _ground = None
+        if _l5_event:
+            import act_watch
+            _ground = act_watch.as_act(_l5_event, 4)
         result = level_gate.apply(result, 'afghanistan', act=_ground,
                                   ladder={k: {'label': v} for k, v in label_map_afghanistan.items()},
                                   level_keys=('theatre_level',), articles=all_articles)
+        if _l5_event and result.get('theatre_level') in (4, 5) and not result.get('level_act'):
+            import act_watch
+            result = act_watch.explain(result, 'Afghanistan', _l5_event, afghanistan_l5.SAYS, afghanistan_l5.WHY, result['theatre_level'])
+            result['top_signals'] = [act_watch.signal('afghanistan', 'Afghanistan', '\U0001f1e6\U0001f1eb', _l5_event, afghanistan_l5.SAYS, afghanistan_l5.WHY, result['theatre_level'])] + list(result.get('top_signals') or [])
         # Threats aimed at Afghanistan (SCORING_NOTES.md): a flag first, and L3 at most from a pattern.
         import threat_pairs
         result = threat_pairs.apply(result, 'afghanistan', all_articles,
