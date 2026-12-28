@@ -51,9 +51,10 @@ import re
 import unicodedata
 from urllib.parse import urlparse
 
+import army_toll
 import strike_words as _SW     # who struck: a state, an army, jets, drones
 
-MATCHER_VERSION = '1.5.0'   # Dec 28 2026: gunmen who kill, and a Baloch group's own claim; and a mine blast, a crash or a fire is not an attack (Pakistan)
+MATCHER_VERSION = '1.6.0'   # Dec 28 2026: dead militants are not an attack, and ten or more people killed is L4 (Pakistan); gunmen who kill, and a Baloch group's own claim; and a mine blast, a crash or a fire is not an attack (Pakistan)
 
 
 # ----------------------------------------------------------------------------
@@ -416,19 +417,25 @@ def claim_sources(articles):
     return best
 
 
-def _R(name, level, groups, exclude=None, title=False, attack=False, told=None):
+def _R(name, level, groups, exclude=None, title=False, attack=False, told=None, by_group=False, victims=False):
     """title=True: the headline itself has to say it. Used for rules at L4 and up
     where an article's body often names the same words about another story.
     attack=True: the rule reads an attack, so an accident does not fire it.
-    told: 'fact' leaves out a headline that is only an armed group's claim, 'claim' reads nothing else."""
+    told: 'fact' leaves out a headline that is only an armed group's claim, 'claim' reads nothing else.
+    by_group=True: the group has to be the attacker, so its own dead do not fire it (army_toll.py).
+    victims=True: the rule counts the dead, and dead militants are not among them."""
     return {'name': name, 'level': level, 'groups': groups, 'exclude': exclude or [], 'title': title, 'attack': attack,
-            'told': told}
+            'told': told, 'by_group': by_group, 'victims': victims}
 
 
 def fire_rules(ntext, rules, ntitle=None):
     body = ntext
     for r in sorted(rules, key=lambda x: -x['level']):
         ntext = ntitle if (r.get('title') and ntitle) else body
+        if r.get('by_group'):
+            ntext = army_toll.without_fighters(ntext, mixed=False)
+        elif r.get('victims'):
+            ntext = army_toll.without_fighters(ntext)
         if r.get('exclude') and has_any(ntext, r['exclude']):
             continue
         if r.get('attack') and an_accident(ntitle or body, body):
@@ -776,7 +783,7 @@ PROFILES['philippines'] = {
     'bangsamoro_security': [
         _R('militant_attack', 4, [MINDANAO_ARMED, ['bomb*', 'ambush*', 'killed', 'beheaded', 'kidnap*', 'attack*',
                                                   'clash*', 'firefight'], MINDANAO],
-           exclude=MINDANAO_PAST),
+           exclude=MINDANAO_PAST, by_group=True),
         _R('militant_activity', 3, [MINDANAO_ARMED, MINDANAO + PH], exclude=MINDANAO_PAST),
         _R('process_strain', 3, [['bangsamoro', 'barmm', 'milf', 'moro islamic liberation front'],
                                  ['decommissioning', 'stall*', 'walk out', 'walkout', 'collapse*', 'deadlock*',
@@ -948,7 +955,7 @@ PROFILES['afghanistan'] = {
     ],
     'iskp': [
         _R('iskp_attack', 4, [['iskp', 'isis-k', 'is-k', 'isis khorasan', 'islamic state khorasan', 'islamic state in khorasan', 'داعش'],
-                              ['attack*', 'bomb*', 'killed', 'claim*', 'blast']], exclude=RETOLD),
+                              ['attack*', 'bomb*', 'killed', 'claim*', 'blast']], exclude=RETOLD, by_group=True),
         _R('iskp_activity', 2, [['iskp', 'isis-k', 'is-k', 'isis khorasan', 'islamic state khorasan', 'داعش']]),
     ],
     'ttp': [
@@ -984,16 +991,37 @@ NOT_THE_GROUP = HISTORY + ['fda', 'ema', 'biologics', 'biologic', 'license appli
 SOUTHWEST = ['southwest pakistan', 'southwestern pakistan', 'south-west pakistan', "pakistan's southwest"]
 DEEDS = ['killed', 'kills', 'dead', 'attack*', 'bomb*', 'blast*', 'ambush*', 'hijack*', 'siege', _KILLERS]
 BALOCH = ['balochistan', 'baluchistan', 'baloch', 'baluch', 'quetta', 'gwadar', 'reko diq', 'nushki', 'noshki', 'turbat', 'panjgur']
+NORTHWEST = ['northwest pakistan', 'northwestern pakistan', 'north-west pakistan', 'north-western pakistan', "pakistan's northwest", 'tirah', 'hangu', 'karak',
+             'mohmand', 'orakzai', 'mardan', 'nowshera', 'charsadda', 'swabi', 'buner', 'dera ismail khan']
+# An attack that kills ten or more people is L4, on two outlets, as on the Africa pages (Dec 28 2026). "Militants attack
+# kills 40 civilians in Khyber Pakhtunkhwa" read L3 on three outlets. The number has to count the dead of this attack:
+# not the wounded, not a year's total, not the militants, and not a number that the army gives for its own raid.
+_TEN = r"(?:1\d|[2-9]\d|[1-9]\d\d|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[- ]\w+)?|(?:a |two )?dozens?|scores|hundreds)(?![\w,.%-]*\d)(?!-|%)"
+_SOME = r"(?:(?:at least|more than|over|nearly|almost|about|around|some|up to|as many as) )?"
+_NOT_DEAD = r"(?:injur\w*|wound\w*|hurt|attacks?|hostages?|missing|others|percent|years?|days?|months?|weeks?|hours?|km|houses?|homes|vehicles?|trucks?|locations?|sites?|targets?)"
+_MASS_TOLL = re.compile(
+    r"\b(?:kill(?:s|ed|ing)?|massacre[sd]?|gun(?:s|ned)? down|shot dead|shoot dead|claims?(?= (?:at least |over |more than )?\S+ (?:more )?lives)) (?:off )?" + _SOME + _TEN + r"(?! (?:(?!and\b|as\b|in\b|at\b)\w+ )?" + _NOT_DEAD + r"\b)"
+    r"|\b" + _TEN + r" (?:(?!" + _NOT_DEAD + r"\b)[a-z'-]+ ){0,4}?(?:killed|dead|die|died|slain|massacred|martyred|gunned down|shot dead|lose their lives)\b"
+    r"|\bdeath toll\b(?: \w+){0,6}? (?:to|at|hits|reaches|passes) " + _SOME + _TEN)
+_ATTACKED = ['attack*', 'ambush*', 'bomb*', 'bomber', 'blast*', 'explosion*', 'gunmen', 'gunman', 'gun down', 'gunned down', 'massacre*', 'militant*',
+             'suicide', 'hijack*', 'siege', 'storm*', _KILLERS]
+# "Security forces kill 20 in Bannu raid on militants": the army's own number. Civilians among the dead make it count.
+_ARMY_RAID = re.compile(r"^(?!.*\b(?:civilians?|villagers|children|women|worshippers|mourners)\b).*?\b(?:forces|troops|soldiers|army|military|police|ctd|rangers|jets)\b"
+                        r"(?: [\w'-]+){0,3}? (?:kill|kills|killed|gun down|eliminate[sd]?|neutrali[sz]e[sd]?) " + _SOME + _TEN + r"|\b(?:in|during) (?:\w+ ){0,3}(?:raids?|operations?|ibos?)\b(?!.*\battack)", re.S)
+_TOTAL = re.compile(r"\b(?:this|last|past) (?:year|month|decade)\b|\bin (?:20\d\d|january|february|march|april|may|june|july|august|september|october|november|a (?:month|year)|(?:\w+|\d+) (?:weeks|months|years))\b|\bso far\b|\bsince\b")
+_NOT_NOW = HISTORY + ['sistan*', _ARMY_RAID, _TOTAL]
 PAKISTAN_VECTORS = {
     'afghanistan_border': [
         # "Pakistan invades Afghanistan" is L5 on this page's own ladder. Two outlets have to report it.
         _R('pakistan_ground', 5, [[_PAK_GROUND]], exclude=_NOT_AFG_TALIBAN + ['fact check', 'fact-check'], title=True),
         PROFILES['afghanistan']['pakistan_state'][1],
         PROFILES['afghanistan']['pakistan_state'][2],
+        _R('mass_killing', 4, [KPK + NORTHWEST, _ATTACKED, [_MASS_TOLL]], exclude=_NOT_NOW, title=True, attack=True, victims=True),
         _R('militant_attack', 3, [KPK, MILITANT + ['funeral', 'mosque', 'checkpost', 'police', 'convoy', _KILLERS], VIOLENCE + [_KILLERS]], exclude=HISTORY, attack=True),
         PROFILES['afghanistan']['pakistan_state'][3],
     ],
     'balochistan': [
+        # Ten or more people killed is L4 on the border line above. Here it waits: L4 on this line also lights China's.
         _R('baloch_attack', 3, [BALOCH + SOUTHWEST, DEEDS, MILITANT + ['separatist*', 'security forces', 'soldiers', 'mine', 'train', 'workers', 'police',
                                                                        'attackers', 'assailants', 'armed men', _KILLERS]],
            exclude=HISTORY + ['sistan*'], attack=True, told='fact'),

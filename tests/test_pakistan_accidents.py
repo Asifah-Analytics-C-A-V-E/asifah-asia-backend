@@ -149,7 +149,8 @@ for t in ('Five police killed as van falls into gorge in Khyber Pakhtunkhwa', 'G
     check('accident: ' + t, reads('afghanistan_border', t) >= 3, False)
 for t in ('Suicide bombing at funeral in Khyber Pakhtunkhwa kills 14', 'Militants attack police convoy in Bannu, five killed',
           'Blast at Peshawar mosque kills 59', 'Police van catches fire in militant attack in Bannu, four killed'):
-    check('attack: ' + t, reads('afghanistan_border', t), 3)
+    # Ten or more people killed is L4 on this line (tests/test_army_toll.py).
+    check('attack: ' + t, reads('afghanistan_border', t), 4 if 'kills 14' in t or 'kills 59' in t else 3)
 
 # The summary can settle it: what the event was, or who claims it.
 T = 'Death toll rises to 40 in Balochistan'
