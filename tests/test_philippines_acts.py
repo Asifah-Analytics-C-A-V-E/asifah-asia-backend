@@ -42,12 +42,21 @@ check('no higher than L2: China says it patrolled Scarborough', sea('China Says 
 
 print('\nAn act on two outlets is L3; ramming, water cannon and blocking keep L4')
 for t in ('Chinese vessels swarm Philippine-held Thitu Island', 'Chinese jet makes unsafe intercept of Philippine plane over Scarborough',
+          'Chinese ship cuts across bow of Philippine coast guard vessel at Scarborough',
+          'Chinese coast guard prevents Filipino fishermen from entering Scarborough Shoal',
+          'Chinese ship comes within metres of Philippine vessel in West Philippine Sea',
           'Chinese coast guard blocks Philippine resupply mission to Second Thomas Shoal',
-          "Philippines accuses Chinese boats of 'dangerous' actions in high-seas medevac", 'China Coast Guard shadows Philippine patrol boat near Second Thomas Shoal'):
+          "Philippines accuses Chinese boats of 'dangerous' actions in high-seas medevac"):
     check('L3: ' + t, sea(t), 3)
 for t in ('Chinese coast guard rams Philippine vessel near Second Thomas Shoal', 'China Coast Guard fires water cannon at Philippine boat at Scarborough',
           'Chinese coast guard blocked Philippine resupply boats at Second Thomas Shoal'):
     check('L4 kept: ' + t, sea(t), 4)
+
+print('\nThe Philippines acting, words about past acts, and shadowing alone stay at L2')
+for t in ('Philippines drives away Chinese research vessel from its waters', "Marcos slams China's aggressive actions in West Philippine Sea",
+          "Philippines says China's dangerous actions will not deter resupply", 'Philippines, US hold sail near Scarborough as Chinese navy shadows',
+          'China Coast Guard shadows Philippine patrol boat near Second Thomas Shoal'):
+    check('L2: ' + t, sea(t), 2)
 
 print('\nOne outlet is not enough for L3')
 for t in ('Chinese vessels swarm Philippine-held Thitu Island', "Philippines accuses Chinese boats of 'dangerous' actions in high-seas medevac"):

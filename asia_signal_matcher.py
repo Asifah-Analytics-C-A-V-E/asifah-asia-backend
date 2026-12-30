@@ -719,11 +719,20 @@ MINDANAO_ARMED = ['dawlah islamiyah', 'abu sayyaf', 'maute', 'biff', 'bangsamoro
 MINDANAO_PAST = ['anniversary', 'years after', 'years since', 'memorial', 'rehabilitation', 'rebuild*',
                  'film', 'movie', 'documentary', 'remembers', 'compensation']
 
-# What counts as an act at sea for the Philippines' L3. Ramming, water cannon, lasers, flares, boarding and blocking
-# are L4 on the contact rule above it.
-PH_SEA_ACT = ['block', 'blocks', 'swarm*', 'dangerous*', 'unsafe', 'harass*', 'shadow*', 'tailed', 'tailing', 'intercept*', 'aggressive*',
-              'encircl*', 'risky', 'obstruct*', 'drove away', 'driven away', 'drive away', 'drives away', 'chased away',
-              'chases away', 'expel*', 'cut across', 'cut in front', 'close-quarters']
+# What counts as an act at sea for the Philippines' L3, judged in the clause that holds it (Dec 30 2026):
+# - a Chinese ship, jet or crew as the one who acts: swarms, blocks, cuts across, prevents, comes within metres;
+# - or a named dangerous or unsafe move during one operation ("'dangerous' actions in high-seas medevac").
+# Words about past acts ("Marcos slams China's aggressive actions"), the Philippines acting ("drives away Chinese
+# vessel") and shadowing or tailing with no close approach are not one. Ramming, water cannon, lasers, flares and
+# boarding are L4 on the contact rule above it.
+_PH_ACT_VERB = (r"(?:swarm(?:s|ed|ing)?|block(?:s|ed|ing|ades?|aded)?|cut(?:s|ting)?\s+(?:across|in front|off)|prevent(?:s|ed|ing)?|"
+                r"bar(?:s|red|ring)|stop(?:s|ped|ping)|obstruct\w*|harass(?:es|ed|ing)?|intercept(?:s|ed|ing)?|encircl\w*|"
+                r"(?:comes?|came|coming|sail(?:s|ed|ing)?|gets?|got|getting|moves?|moved)\s+(?:within|dangerously close|too close|close to)|"
+                r"nearly\s+(?:collid\w*|ram\w*|hit\w*)|near-collision|drives?\s+away|drove\s+away|chase[sd]?\s+(?:away|off)|expel(?:s|led|ling)?)")
+PH_SEA_ACT = [re.compile(r"(?<![a-z])(?:chinese|china|ccg|pla|plan|maritime militia)(?:'s)?(?:\s+[\w'-]+){0,3}?\s+" + _PH_ACT_VERB + r"(?![a-z])"),
+              re.compile(r"(?<![a-z])(?:dangerous|unsafe|aggressive|risky|reckless)['\"]?\s+(?:actions?|man(?:eu|oeu)vers?|man(?:eu|oeu)vres?|moves?|behaviou?r|conduct|intercepts?)"
+                         r"\s+(?:in|during|at|near|against|toward|towards|on)\s+(?:a\s+|the\s+|an\s+)?(?:[\w'-]+\s+){0,2}?"
+                         r"(?:medevac|medical evacuation|evacuation|resupply|rotation|mission|patrol boat|vessel|vessels|ship|ships|boat|boats|aircraft|plane|fishermen|fisherfolk|crew)(?![a-z])")]
 
 PROFILES['philippines'] = {
     'china_scs_pressure': [
