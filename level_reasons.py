@@ -28,7 +28,8 @@ HOW IT STAYS HONEST
 
 PUBLIC API
   build(theatre, raw, level, name) -> {'level', 'label', 'lead', 'reason', 'source',
-                                       'headline', 'outlet', 'url', 'text'}
+                                       'headline', 'outlet', 'url', 'text', 'pressure_type'}
+  'pressure_type' is there only for a country in _TYPES at L2 or higher.
 Never raises.
 
 COPYRIGHT (c) 2025-2026 Asifah Analytics. All rights reserved.
@@ -37,7 +38,7 @@ import re
 
 import asia_signal_matcher as _m
 
-VERSION = '1.1.1'   # Dec 28 2026: politics at home, capped at L2, never explains a higher level. Dec 24 2026: no reason from a neighbor's level; threats aimed at the country (threat_pairs.py)
+VERSION = '1.2.0'   # Dec 30 2026: India's reason states its type of pressure, for the GPI map. Dec 28 2026: politics at home, capped at L2, never explains a higher level. Dec 24 2026: no reason from a neighbor's level; threats aimed at the country (threat_pairs.py)
 _WORD = {0: 'monitoring', 1: 'rhetoric', 2: 'warning', 3: 'confrontation', 4: 'coercion', 5: 'active conflict',
          6: 'red line breached'}
 
@@ -227,6 +228,39 @@ _SHORT = {'nbc', 'bbc', 'cnn', 'abc', 'cbs', 'npr', 'ani', 'nhk', 'kbs', 'mbc', 
 _NONLATIN = _m._NONLATIN
 
 
+# Dec 30 2026: India's tracker sends no signals, so nothing told the GPI map which type of
+# pressure it is under, and the Overlap view counted zero for it at L2. The type goes with the
+# reason: the rule that the reason comes from, or else the strongest line that is at the level.
+# It names a type and nothing else. No level, score or signal reads it.
+_TYPES = {
+    'india': {
+        'rules': {'lac_clash': 'kinetic', 'lac_buildup': 'kinetic', 'cross_border_strikes': 'kinetic', 'loc_fire': 'kinetic',
+                  'kashmir_militancy': 'kinetic', 'china_claims': 'diplomatic', 'china_india_tension': 'diplomatic',
+                  'india_pak_threat': 'diplomatic', 'india_pak_tension': 'diplomatic',
+                  'us_trade_coercion': 'economic', 'us_india_trade': 'economic'},
+        'actors': {'adversary_crossreads': 'diplomatic', 'mea': 'diplomatic', 'armed_forces': 'kinetic',
+                   'economic_statecraft': 'economic', 'pmo': 'governance', 'opposition': 'governance',
+                   'hindutva_ideological': 'governance'},
+    },
+}
+
+
+def _pressure_type(theatre, raw, level, rule):
+    """The type of pressure behind the level, or '' when nothing states one."""
+    types = _TYPES.get(theatre)
+    if not types or level < 2:
+        return ''
+    if rule in types['rules']:
+        return types['rules'][rule]
+    actors = raw.get('actors') if isinstance(raw.get('actors'), dict) else {}
+    at = {}
+    for key in types['actors']:
+        lv = (actors.get(key) or {}).get('level') if isinstance(actors.get(key), dict) else 0
+        at[key] = lv if isinstance(lv, int) else 0
+    top = max(at, key=at.get)       # a tie goes to the first in the list
+    return types['actors'][top] if at[top] >= 2 else ''
+
+
 def _s(x):
     if isinstance(x, dict):
         x = x.get('name')
@@ -388,7 +422,7 @@ def _build(theatre, raw, level, name):
         ex = raw['level_explainer']
         return {'level': level, 'label': word, 'lead': old[0], 'reason': old[1], 'source': '', 'headline': _s(ex.get('headline')),
                 'outlet': _s(ex.get('outlet')), 'url': '', 'text': ' '.join(x for x in old if x)}
-    reason, item = '', None
+    reason, item, kind = '', None, ''
     found = _find(theatre, raw, level) if level and theatre in _SETS else None
     # Threats aimed at the country (SCORING_NOTES.md): a pattern that set the level is the reason.
     lift, watch = None, ''
@@ -407,14 +441,16 @@ def _build(theatre, raw, level, name):
         reason = 'No report shows pressure above normal this week.'
     elif fell:                      # Dec 27 2026: a leader's exit set the level (leader_exit.py)
         reason, item = fell
+        kind = 'governance'
     elif lift:
         reason, item = lift
+        kind = 'diplomatic'         # words aimed at the country, not an act
     elif found:
         rule, arts = found
         say = _SAY[rule]
         reason = say.get(theatre) if isinstance(say, dict) else say
         if reason:
-            item = arts[0]
+            item, kind = arts[0], _pressure_type(theatre, raw, level, rule)
             for rx, exact in _EXACT.get(rule, ()):
                 hit = next((a for a in arts if rx.search(_m.headline_of(a)) and not _DOUBT.search(a['title'])), None)
                 if hit:
@@ -446,6 +482,11 @@ def _build(theatre, raw, level, name):
     paper = outlet(item) if item else ''
     source = 'Source: \u201c%s\u201d%s.' % (head, ' (%s)' % paper if paper else '') if head else ''
     url = _s(item.get('url') or item.get('link')) if item else ''
-    return {'level': level, 'label': word, 'lead': lead, 'reason': reason, 'source': source, 'headline': head,
-            'outlet': paper, 'url': url if url.startswith('https://') else '',
-            'text': ' '.join(x for x in (lead, reason, source) if x)}
+    out = {'level': level, 'label': word, 'lead': lead, 'reason': reason, 'source': source, 'headline': head,
+           'outlet': paper, 'url': url if url.startswith('https://') else '',
+           'text': ' '.join(x for x in (lead, reason, source) if x)}
+    if theatre in _TYPES and level >= 2:
+        kind = kind or _pressure_type(theatre, raw, level, '')
+        if kind:
+            out['pressure_type'] = kind
+    return out
