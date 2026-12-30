@@ -719,12 +719,21 @@ MINDANAO_ARMED = ['dawlah islamiyah', 'abu sayyaf', 'maute', 'biff', 'bangsamoro
 MINDANAO_PAST = ['anniversary', 'years after', 'years since', 'memorial', 'rehabilitation', 'rebuild*',
                  'film', 'movie', 'documentary', 'remembers', 'compensation']
 
+# What counts as an act at sea for the Philippines' L3. Ramming, water cannon, lasers, flares, boarding and blocking
+# are L4 on the contact rule above it.
+PH_SEA_ACT = ['block', 'blocks', 'swarm*', 'dangerous*', 'unsafe', 'harass*', 'shadow*', 'tailed', 'tailing', 'intercept*', 'aggressive*',
+              'encircl*', 'risky', 'obstruct*', 'drove away', 'driven away', 'drive away', 'drives away', 'chased away',
+              'chases away', 'expel*', 'cut across', 'cut in front', 'close-quarters']
+
 PROFILES['philippines'] = {
     'china_scs_pressure': [
         _R('lethal', 5, [CN_ACT, ['killed', 'sank', 'sunk', 'dead', 'drown*'], PH + WPS], exclude=WEATHER),
         _R('contact', 4, [CN_ACT, KINETIC_SEA + ['dangerous maneuver*', 'dangerous manoeuvre*'], PH + WPS], exclude=WEATHER + JOINT),
-        _R('gray_zone', 3, [CN_ACT, GRAY, WPS + PH], exclude=JOINT),
+        # L3 needs an act against Philippine ships or people: blocking, swarming, a dangerous move. Patrols and ships
+        # seen at a shoal stay at L2 (her yes, Dec 30 2026). Two outlets still decide, as on every L3 rule.
+        _R('gray_zone', 3, [CN_ACT, PH_SEA_ACT, WPS + PH], exclude=JOINT),
         _R('wps_presence', 2, [CN_ACT, WPS]),
+        _R('wps_presence', 2, [CN_ACT, GRAY, PH]),
     ],
     'beijing_coercion': [
         _R('sovereignty_claim', 3, [CN, ['sovereignty', 'nature reserve', 'baseline*', 'indisputable', 'territorial sea',
