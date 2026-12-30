@@ -54,7 +54,7 @@ from urllib.parse import urlparse
 import army_toll
 import strike_words as _SW     # who struck: a state, an army, jets, drones
 
-MATCHER_VERSION = '1.6.0'   # Dec 28 2026: dead militants are not an attack, and ten or more people killed is L4 (Pakistan); gunmen who kill, and a Baloch group's own claim; and a mine blast, a crash or a fire is not an attack (Pakistan)
+MATCHER_VERSION = '1.7.0'   # Dec 30 2026: India: a border alone is not tension, fewer troops is not a build-up, one report is one source. Dec 28 2026: dead militants are not an attack, and ten or more people killed is L4 (Pakistan); gunmen who kill, and a Baloch group's own claim; and a mine blast, a crash or a fire is not an attack (Pakistan)
 
 
 # ----------------------------------------------------------------------------
@@ -814,16 +814,27 @@ LOC = ['loc', 'line of control', 'kashmir', 'pahalgam', 'poonch', 'kupwara', 'ur
 NOT_KASHMIR = HISTORY + ['afghan', 'afghans', 'afghanistan', 'taliban', 'kabul', 'nangarhar', 'kunar', 'khost', 'paktika',
                          'award', 'awards', 'news wrap', 'cricket', 'hockey', 'asia cup', 'accident', 'plunge*', 'gorge',
                          'fact check', 'fact-check', 'court', 'chargesheet']
+# Dec 30 2026: what held India at L2 on Dec 29 and 30 was an essay ("Queering the India-Pakistan Border")
+# and three stories on one Pentagon report, one of them "Fewer troops at LAC", read as a build-up.
+FEWER_TROOPS = ['fewer troops', 'fewer chinese troops', 'fewer pla troops', 'fewer soldiers', 'troop reduction*', 'reduces troops',
+                'reduced troops', 'cuts troops', 'withdraws troops', 'withdrew troops', 'troop withdrawal*', 'troops withdraw*',
+                'pulls back troops', 'pulled back troops', 'troops pull back', 'troops pulled back']
+# Two countries and the word 'border' are a place, not an event. One of these words makes it an event.
+AT_THE_BORDER = ['kill*', 'shot', 'shoot*', 'fires', 'fired', 'firing', 'clash*', 'incident*', 'standoff', 'stand-off', 'face-off',
+                 'attack*', 'drone*', 'closes', 'closed', 'closure', 'shuts', 'shut', 'seal*', 'violat*', 'transgress*', 'incursion*',
+                 'accus*', 'blam*', 'row', 'spat', 'collapse*', 'fail*', 'stall*', 'called off', 'calls off', 'cancel*', 'suspend*',
+                 'deploy*', 'scrambl*', 'buildup', 'build-up', 'reinforc*', 'war games', 'missile*']
 INDIA_VECTORS = {
     'china_lac': [
         _R('lac_clash', 4, [CN, ['clash*', 'killed', 'skirmish*', 'firing', 'brawl*', 'scuffle*'], LAC],
            exclude=HISTORY),
         _R('lac_buildup', 3, [CN, ['troops', 'standoff', 'face-off', 'incursion*', 'transgress*', 'buildup',
                                    'build-up', 'deploy*', 'infrastructure', 'village*'], LAC],
-           exclude=HISTORY + ['disengagement complete', 'patrolling resumed', 'patrolling arrangement']),
+           exclude=HISTORY + ['disengagement complete', 'patrolling resumed', 'patrolling arrangement'] + FEWER_TROOPS),
         _R('china_claims', 2, [CN, ['zangnan', 'renam*', 'stapled visa', 'yarlung', 'brahmaputra', 'medog', 'dam'],
                                IND + ['arunachal']]),
-        _R('china_india_tension', 2, [CN, IND, ['border', 'tension*', 'warn*', 'protest*', 'dispute*']]),
+        _R('china_india_tension', 2, [CN, IND, ['tension*', 'warn*', 'protest*', 'dispute*']]),
+        _R('china_india_tension', 2, [CN, IND, ['border', 'lac'], AT_THE_BORDER], exclude=FEWER_TROOPS),
     ],
     'pakistan_loc': [
         # Dec 24 2026: both countries in the headline and no Afghan place in it.
@@ -848,8 +859,10 @@ INDIA_VECTORS = {
                                               'airspace', 'expel*', 'downgrad*', 'mobiliz*']],
            exclude=NOT_KASHMIR, title=True),
         # Dec 24 2026: a diplomat summoned, or an intruder shot on the border, reads L2 too.
-        _R('india_pak_tension', 2, [PAK, IND + ['bsf'], ['tension*', 'border', 'talks', 'dispute*', 'summon*', 'intruder*',
+        _R('india_pak_tension', 2, [PAK, IND + ['bsf'], ['tension*', 'dispute*', 'summon*', 'intruder*',
                                                          'infiltrat*', 'intrusion*', 'demarche']],
+           exclude=['cricket', 'hockey', 'asia cup', 'world cup']),
+        _R('india_pak_tension', 2, [PAK, IND + ['bsf'], ['border', 'loc', 'line of control', 'talks'], AT_THE_BORDER],
            exclude=['cricket', 'hockey', 'asia cup', 'world cup']),
     ],
     'us_pressure': [
@@ -1052,14 +1065,37 @@ PAKISTAN_VECTORS = {
         _R('baloch_unrest', 2, [BALOCH, ['protest*', 'insurgen*', 'separatist*', 'security forces', 'shutdown', 'missing persons']],
            exclude=HISTORY),
     ],
-    'kashmir': INDIA_VECTORS['pakistan_loc'],
+    # India's own rules, but with the wider L2 rule that India's page left on Dec 30 2026: Pakistan's reading did not change that day.
+    'kashmir': [r for r in INDIA_VECTORS['pakistan_loc'] if r['name'] != 'india_pak_tension'] + [
+        _R('india_pak_tension', 2, [PAK, IND + ['bsf'], ['tension*', 'border', 'talks', 'dispute*', 'summon*', 'intruder*',
+                                                         'infiltrat*', 'intrusion*', 'demarche']],
+           exclude=['cricket', 'hockey', 'asia cup', 'world cup']),
+    ],
 }
 
 
 # ----------------------------------------------------------------------------
 # ENTRY POINTS
 # ----------------------------------------------------------------------------
-def _scan(articles, ladders):
+# INDIA ONLY SO FAR (Dec 30 2026). Both read the headline, because a news story's text can name a film or a report.
+# An essay or an opinion piece is not an event; a story about a film or a book can only count from L3 up.
+_AN_ESSAY = re.compile(r"\b(?:editorial|opinion|op-ed|essay|explainer|explained|book review)\b", re.I)
+_CULTURE = re.compile(r"\b(?:film|movie|bollywood|novel|poems?|poetry|memoir|documentary|podcast)\b", re.I)
+# A US report on what China did, told by many papers, is one source. It tells what already happened,
+# so it never reads above REPORT_MAX.
+_US_REPORT = re.compile(r"\bpentagon\b|\b(?:us|u\.s\.|american) (?:(?:defen[cs]e|war) (?:department|dept)|(?:military |congress\w* |annual )?report)\b"
+                        r"|\bchina military power report\b", re.I)
+REPORT_MAX = 2
+
+
+def india_story(a):
+    """{'skip', 'min', 'report'}: how much one story can count for India's lines."""
+    head = headline_of(a).strip()
+    return {'skip': bool(_AN_ESSAY.search(head)), 'min': 3 if _CULTURE.search(head) else 1,
+            'report': 'us report on china' if _US_REPORT.search(head) and has_any(norm(head), CN) else ''}
+
+
+def _scan(articles, ladders, story=None):
     per = {k: {} for k in ladders}
     rule_at = {k: {} for k in ladders}
     examples = {k: [] for k in ladders}
@@ -1067,11 +1103,18 @@ def _scan(articles, ladders):
     claims = {k: [] for k in ladders}
     for a in articles:
         nt = norm(_text(a))
-        outlet = outlet_of(a)
+        kind = story(a) if story else {}
+        if kind.get('skip'):
+            continue
+        outlet = kind.get('report') or outlet_of(a)
         for k, rules in ladders.items():
             lvl, rname, ev = fire_rules(nt, rules, norm(headline_of(a)))
             if not lvl:
                 continue
+            if lvl < kind.get('min', 1):
+                continue
+            if kind.get('report'):
+                lvl = min(lvl, REPORT_MAX)
             if lvl >= 3 and asking(a):
                 lvl = 2                     # an article that asks a question isn't an event
             if lvl >= 3 and k == 'balochistan' and _OWN_CHANNEL.search(outlet):
@@ -1197,6 +1240,6 @@ def actors_named(tracker, article):
 def vector_cooccurrence(tracker, articles):
     """-> (vector_levels {name: level}, report). 'india' and 'pakistan'."""
     ladders = {'india': INDIA_VECTORS, 'pakistan': PAKISTAN_VECTORS}.get(tracker, {})
-    reads = _scan(articles, ladders)
+    reads = _scan(articles, ladders, india_story if tracker == 'india' else None)
     levels = {k: r['level'] for k, r in reads.items()}
     return levels, {'version': MATCHER_VERSION, 'tracker': tracker, 'vectors': reads}
