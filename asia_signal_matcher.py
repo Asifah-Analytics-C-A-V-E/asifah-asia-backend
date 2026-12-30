@@ -560,7 +560,10 @@ PROFILES['japan'] = {
     'dprk_threat': [
         _R('missile_at_japan', 4, [NK, ['missile*', 'icbm', 'ballistic', 'rocket*'],
                                    ['eez', 'over japan', 'j-alert', 'hokkaido', 'sea of japan', 'japan']]),
-        _R('missile_launch', 3, [NK, ['missile*', 'icbm', 'ballistic', 'launch*', 'fired']]),
+        # A launch needs a launch word beside the missile: "two missile units on combat alert" or Russia's use of
+        # missiles it bought from the North is no launch this week (Dec 30 2026).
+        _R('missile_launch', 3, [NK, ['missile*', 'icbm', 'ballistic', 'rocket*', 'projectile*'], ['launch*', 'fired', 'fires', 'firing', 'test-fire*', 'lobs', 'shoots']],
+           exclude=['alert', 'will', 'plans', 'prepar*', 'ready', 'could', 'may', 'russia*', 'ukrain*', 'kyiv', 'deliver*', 'anniversary', 'years ago']),
         _R('nk_threat_japan', 2, [NK, WORDS + ['nuclear'], JP]),
     ],
     'russia_threat': [
@@ -862,6 +865,11 @@ FIRE = ['fires', 'fired', 'fire', 'firing', 'launch*', 'test-fire*', 'tests', 't
 KP_WAR = ['troop*', 'soldier*', 'shells', 'shell', 'munition*', 'artillery', 'missile*', 'drone*', 'weapon*', 'arms',
           'ammunition', 'kursk', 'deploy*', 'casualt*', 'sapper*', 'combat']
 
+# An army raid that kills militants is no attack on Balochistan: "Six terrorists killed in separate operations
+# in Balochistan" (Dec 30 2026). An attack that the army then answers names the attackers' act and stays.
+ARMY_OPS = ['separate operations', 'intelligence-based operation*', 'ibo', 'operation against', 'operations against', 'killed in operation*',
+            'security forces kill*', 'troops kill*', 'forces neutralise*', 'forces neutralize*', 'terrorists killed in', 'militants killed in']
+
 PROFILES['dprk'] = {
     'kpa_missile_forces': [
         _R('nuclear_test', 5, [NKR, ['nuclear test'], ['conducts', 'conducted', 'carried out', 'carries out', 'detonat*']],
@@ -1024,7 +1032,7 @@ PAKISTAN_VECTORS = {
         # Ten or more people killed is L4 on the border line above. Here it waits: L4 on this line also lights China's.
         _R('baloch_attack', 3, [BALOCH + SOUTHWEST, DEEDS, MILITANT + ['separatist*', 'security forces', 'soldiers', 'mine', 'train', 'workers', 'police',
                                                                        'attackers', 'assailants', 'armed men', _KILLERS]],
-           exclude=HISTORY + ['sistan*'], attack=True, told='fact'),
+           exclude=HISTORY + ['sistan*'] + ARMY_OPS, attack=True, told='fact'),
         # A group named as the attacker, beside a place or its target.
         _R('baloch_attack', 3, [GROUPS, DEEDS, BALOCH + ['pakistan*', 'soldiers', 'troops', 'militant*', 'fighters', 'police', 'train', 'convoy']],
            exclude=NOT_THE_GROUP, title=True, attack=True, told='fact'),
