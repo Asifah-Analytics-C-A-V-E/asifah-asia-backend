@@ -725,7 +725,7 @@ MINDANAO_PAST = ['anniversary', 'years after', 'years since', 'memorial', 'rehab
 # Words about past acts ("Marcos slams China's aggressive actions"), the Philippines acting ("drives away Chinese
 # vessel") and shadowing or tailing with no close approach are not one. Ramming, water cannon, lasers, flares and
 # boarding are L4 on the contact rule above it.
-_PH_ACT_VERB = (r"(?:swarm(?:s|ed|ing)?|block(?:s|ed|ing|ades?|aded)?|cut(?:s|ting)?\s+(?:across|in front|off)|prevent(?:s|ed|ing)?|"
+_PH_ACT_VERB = (r"(?:swarm(?:s|ed|ing)?|surround(?:s|ed|ing)?|box(?:es|ed|ing)?\s+in|corner(?:s|ed|ing)?|block(?:s|ed|ing|ades?|aded)?|cut(?:s|ting)?\s+(?:across|in front|off)|prevent(?:s|ed|ing)?|"
                 r"bar(?:s|red|ring)|stop(?:s|ped|ping)|obstruct\w*|harass(?:es|ed|ing)?|intercept(?:s|ed|ing)?|encircl\w*|"
                 r"(?:comes?|came|coming|sail(?:s|ed|ing)?|gets?|got|getting|moves?|moved)\s+(?:within|dangerously close|too close|close to)|"
                 r"nearly\s+(?:collid\w*|ram\w*|hit\w*)|near-collision|drives?\s+away|drove\s+away|chase[sd]?\s+(?:away|off)|expel(?:s|led|ling)?)")

@@ -45,6 +45,9 @@ for t in ('Chinese vessels swarm Philippine-held Thitu Island', 'Chinese jet mak
           'Chinese ship cuts across bow of Philippine coast guard vessel at Scarborough',
           'Chinese coast guard prevents Filipino fishermen from entering Scarborough Shoal',
           'Chinese ship comes within metres of Philippine vessel in West Philippine Sea',
+          'Chinese vessels surround BRP Teresa Magbanua near Escoda Shoal',
+          'Chinese coast guard ships box in Philippine patrol boat at Scarborough',
+          'Chinese militia boats corner Filipino fishermen near Sabina Shoal',
           'Chinese coast guard blocks Philippine resupply mission to Second Thomas Shoal',
           "Philippines accuses Chinese boats of 'dangerous' actions in high-seas medevac"):
     check('L3: ' + t, sea(t), 3)
