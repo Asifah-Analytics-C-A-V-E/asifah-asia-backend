@@ -47,6 +47,10 @@ for t in ('Six terrorists killed in separate operations in Balochistan', 'Securi
 for t in ('Gunmen kill 11 coal miners in southwestern Pakistan', 'Militants attack security post in Kharan, Balochistan, killing four soldiers',
           'BLA attack kills 10 soldiers in Balochistan'):
     check('still an attack: ' + t, baloch(t), 'baloch_attack')
+for t in ('Terrorists attack police station in Quetta, 12 officers and 5 terrorists killed in firefight',
+          'Gunmen storm bank in Balochistan, security forces kill 7 attackers', 'Seven soldiers, 10 militants killed in Balochistan attack',
+          'Suicide bomber hits convoy in Balochistan; troops kill three attackers', 'Blast kills 9 in Quetta during operation against militants'):
+    check('an attack the army answered is still an attack: ' + t, baloch(t), 'baloch_attack')
 
 print('\nJapan: a missile launch needs a launch word')
 for t in ('Kim Jong Un announces two North Korean missile units on combat alert', 'Kim says two North Korean missile units will enter combat alert in January',
@@ -54,6 +58,10 @@ for t in ('Kim Jong Un announces two North Korean missile units on combat alert'
     check('no launch: ' + t, 'missile_launch' in dprk_rules(t) or 'missile_at_japan' in dprk_rules(t), False)
 for t in ('North Korea fires ballistic missile, South Korea says', 'North Korea launches short-range missiles off east coast'):
     check('a launch: ' + t, 'missile_launch' in dprk_rules(t), True)
+for t in ('North Korea fires ballistic missile, Seoul says it will respond', 'North Korea test-fires ICBM that could reach US',
+          'North Korea launches missiles as Russia talks loom', 'North Korea conducts missile test',
+          'N. Korea fires several short-range ballistic missiles into sea'):
+    check('a launch, whatever else the title says: ' + t, 'missile_launch' in dprk_rules(t) or 'missile_at_japan' in dprk_rules(t), True)
 
 print('\n%s' % ('ALL PASS' if not FAILS else '%d FAIL' % len(FAILS)))
 sys.exit(1 if FAILS else 0)

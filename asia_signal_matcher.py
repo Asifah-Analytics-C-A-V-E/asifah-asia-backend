@@ -492,6 +492,12 @@ SCS = ['south china sea', 'east sea', 'bien dong', 'biển đông', 'spratly', '
 US = ['united states', 'u.s.', 'us forces', 'us military', 'us navy', 'american', 'washington', 'pentagon',
       'hegseth', 'trump', 'rubio', 'indopacom', 'indo-pacific command', '7th fleet', 'seventh fleet']
 NK = ['north korea', 'north korean', 'dprk', 'pyongyang', 'kim jong un', 'kim yo jong', '北朝鮮', '북한', '朝鲜']
+# A launch is a launch verb beside the missile, in the same clause: "fires ballistic missile", "missile test".
+# "Missile units on combat alert" has no launch verb; "fires missile, Seoul says it will respond" keeps its launch,
+# so words such as will, could or Russia elsewhere in the title do not cancel it (Dec 30 2026).
+NK_LAUNCH = [re.compile(r"(?<![a-z])(?:fire[sd]?|firing|launch(?:es|ed|ing)?|test-fir(?:e[sd]?|ing)|test-launch\w*|lobs?|shoots?)"
+                        r"(?:\s+[\w.-]+){0,5}?\s+(?:missile|icbm|ballistic|rocket|projectile)"),
+             re.compile(r"(?:missile|icbm|rocket|projectile)s?(?:\s+[\w-]+){0,2}?\s+(?:launch\w*|tests?|test-fire\w*|fired)(?![a-z])")]
 RU = ['russia', 'russian', 'moscow', 'kremlin']
 IND = ['india', 'indian', 'new delhi', 'delhi', 'modi', 'jaishankar', 'rajnath', 'indian army']
 PAK = ['pakistan', 'pakistani', 'islamabad', 'rawalpindi', 'shehbaz', 'munir', 'ispr', 'pakistan army']
@@ -562,8 +568,8 @@ PROFILES['japan'] = {
                                    ['eez', 'over japan', 'j-alert', 'hokkaido', 'sea of japan', 'japan']]),
         # A launch needs a launch word beside the missile: "two missile units on combat alert" or Russia's use of
         # missiles it bought from the North is no launch this week (Dec 30 2026).
-        _R('missile_launch', 3, [NK, ['missile*', 'icbm', 'ballistic', 'rocket*', 'projectile*'], ['launch*', 'fired', 'fires', 'firing', 'test-fire*', 'lobs', 'shoots']],
-           exclude=['alert', 'will', 'plans', 'prepar*', 'ready', 'could', 'may', 'russia*', 'ukrain*', 'kyiv', 'deliver*', 'anniversary', 'years ago']),
+        _R('missile_launch', 3, [NK + ['n. korea', 'n. korean', 'n.korea', 'n korea', 'kim jong-un', 'kcna'], NK_LAUNCH],
+           exclude=['ukrain*', 'kyiv', 'kharkiv', 'anniversary', 'years ago']),
         _R('nk_threat_japan', 2, [NK, WORDS + ['nuclear'], JP]),
     ],
     'russia_threat': [
@@ -867,8 +873,11 @@ KP_WAR = ['troop*', 'soldier*', 'shells', 'shell', 'munition*', 'artillery', 'mi
 
 # An army raid that kills militants is no attack on Balochistan: "Six terrorists killed in separate operations
 # in Balochistan" (Dec 30 2026). An attack that the army then answers names the attackers' act and stays.
-ARMY_OPS = ['separate operations', 'intelligence-based operation*', 'ibo', 'operation against', 'operations against', 'killed in operation*',
-            'security forces kill*', 'troops kill*', 'forces neutralise*', 'forces neutralize*', 'terrorists killed in', 'militants killed in']
+# It counts as a raid only when no attack by the group is told: "Gunmen storm bank, security forces kill 7 attackers"
+# and "Blast kills 9 during operation against militants" stay attacks.
+ARMY_OPS = [re.compile(r"^(?!.*(?:attack|storm|stormed|bomb|blast|ambush|suicide|firefight|gunmen|explosion|ied\b|hijack|siege|assault|raided|struck|hits?\b))"
+                       r".*(?:separate operations|intelligence-based operation|\bibo\b|operations? against|killed in (?:an? )?operation|"
+                       r"security forces kill|troops kill|forces neutrali[sz]e|terrorists killed in|militants killed in)", re.S)]
 
 PROFILES['dprk'] = {
     'kpa_missile_forces': [
