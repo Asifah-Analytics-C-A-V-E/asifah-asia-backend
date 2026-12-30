@@ -172,6 +172,78 @@ CHECKED_WITH = [
     (2, 'Pakistan shoots down Indian drone as Kashmir tensions rise'),
 ]
 
+# The biggest attacks are told in other words. Forms and mirror forms, some of them made up for the test.
+BIG_ATTACKS = [
+    (3, 'Terrorists open fire on bus of Amarnath pilgrims in Anantnag, 7 dead'),
+    (3, 'Militants storm army camp in Uri, 5 soldiers dead'),
+    (3, 'Blast near army convoy in Pulwama kills 12'),
+    (5, 'India launches airstrikes on terror camps in Muzaffarabad'),
+    (4, 'Pakistan shoots down two Indian jets over Kashmir'),
+    (3, 'Army camp in Uri stormed by militants, five soldiers die'),
+    (3, 'Bus of pilgrims attacked by gunmen in Reasi, 9 dead'),
+    (3, 'Seven die as gunmen fire on workers in Ganderbal'),
+    (3, '12 killed as bomb hits police bus in Srinagar'),
+    (3, 'Suicide bomber rams car into convoy in Kashmir, 30 troops dead'),
+    (5, 'Pakistan launches drones and missiles at Srinagar airbase'),
+    (5, 'Indian missiles hit Bahawalpur and Muridke, eight dead'),
+    (5, 'Indian Air Force strikes Jaish camp in Balakot'),
+    (5, 'Pakistani jets bomb targets across Line of Control in Rajouri'),
+    (4, 'Two Indian jets shot down by Pakistan over Line of Control'),
+    (4, 'India downs Pakistani F-16 in dogfight over Nowshera sector'),
+    (4, 'IAF shoots down Pakistani warplane near Poonch'),
+    (5, 'भारत की पाकिस्तान पर एयर स्ट्राइक, बालाकोट में आतंकी कैंप तबाह'),
+    (4, 'پاکستان نے بھارت کے دو طیارے مار گرائے'),
+    (3, 'जम्मू-कश्मीर में आतंकी हमले में पांच जवान शहीद'),
+    (0, 'Gas cylinder blast in Srinagar police colony kills two'),
+    (0, 'Accidental blast at Nowgam police station kills nine'),
+    (0, 'India test-fires missile that can reach all of Pakistan'),
+    (0, 'Trump says eight jets were shot down in India-Pakistan conflict'),
+    (0, 'Indian jets shot down in May were Rafales, Pakistan air chief says'),
+    (2, 'Pakistan shoots down Indian drone as Kashmir tensions rise'),
+    (0, 'Two soldiers die in avalanche in Gulmarg, Kashmir'),
+    (0, 'Army jawan dies of heart attack in Kupwara'),
+    (0, 'Bus falls into gorge in Doda, 12 dead'),
+    (0, 'Militants who stormed army camp in Uri had help, court told'),
+    (0, 'Pakistan army carries out airstrike in Afghanistan, India condemns'),
+    (2, 'Police open fire on protesters in Rawalakot, 14 dead'),
+    (0, 'Terrorist hideout busted in Kupwara, arms recovered'),
+    (0, 'India strikes trade deal with US; Pakistan watches'),
+    (0, 'India, Pakistan hockey players strike a pose in Lahore'),
+    (0, 'Winter havoc leaves six dead, triggers low flood in Chenab'),
+    (0, 'Flood alert in Jammu as Chenab swells, India Meteorological Department says'),
+    (0, 'Chenab in flood in Pakistan after rain in Indian-held Kashmir'),
+    (2, 'India stops flow of Chenab to Pakistan'),
+]
+# Real headlines from 2019, 2024 and 2025, put aside before the patterns were written. None was used to correct them.
+PAST_CRISES = [
+    (5, 'Indian air strikes target militants in Pakistan'),
+    (5, 'Indian Air Force jets attack terrorist camp in Pakistan'),
+    (5, 'India launches airstrike in Pakistan territory, raising stakes in already tense Kashmir region'),
+    (5, 'India fires missiles into Pakistani territory in what Islamabad calls ‘act of war’'),
+    (5, 'India conducts air strikes across LoC, Pakistan says payload released early'),
+    (5, 'India and Pakistan exchange overnight strikes: What happens and how world responds'),
+    (5, '8 Pakistani missiles intercepted amid drone attacks; blackout in Jammu, other strategic areas'),
+    (5, 'India foils Pakistan’s drone attack on Jammu airport, Pathankot airbase'),
+    (4, 'Pakistan shoots down two Indian fighter jets: Military'),
+    (4, 'Pakistan Downs Two Indian Jets, Pilot Arrested, Army Says'),
+    (4, 'Pakistan says 2 Indian warplanes downed, 2 pilots captured'),
+    (4, 'Pakistan, India say shot down each other’s warplanes'),
+    (3, '44 Indian soldiers killed in IHK car bomb attack'),
+    (3, 'At least 20 CRPF personnel killed in terrorist attack in J&K’s Pulwama'),
+    (3, 'Explosive-laden vehicle kills 40 soldiers in Kashmir'),
+    (3, 'Gunmen kill 26 tourists in India-administered Kashmir'),
+    (3, 'Attack on tourists kills 26 in Indian-administered Kashmir: Police'),
+    (3, 'Two dozen dead as tourists targeted in held Kashmir'),
+    (3, 'At least 10 dead after militants shoot at bus in Indian-controlled Kashmir'),
+    (3, 'J&K: 9 killed as bus carrying Vaishno Devi pilgrims comes under ambush by terrorists in Reasi'),
+    (3, 'At least 9 dead after suspected militants in Kashmir fire at Hindu pilgrims, sending bus into gorge'),
+    (0, 'Pulwama attack 7th anniversary: from PM Modi to CRPF, tributes pour in for the braveheart soldiers'),
+    (0, '5 years of Pulwama attack: Staining the glorious history of Kashmir'),
+    (0, 'Pulwama Attack: What happened on February 14, 2019'),
+    (0, 'Modi leads nation in paying tributes to Pulwama martyrs'),
+    (0, "Factbox: Major militant attacks in India's restive Kashmir region"),
+]
+
 
 def vector(line, *stories, days=1):
     tracker = 'india' if line == 'pakistan_loc' else 'pakistan'
@@ -180,7 +252,7 @@ def vector(line, *stories, days=1):
     return m.vector_cooccurrence(tracker, arts)[1]['vectors'][line]
 
 
-for name, rows in (('built from', BUILT_FROM), ('checked with', CHECKED_WITH)):
+for name, rows in (('built from', BUILT_FROM), ('checked with', CHECKED_WITH), ('extended with', BIG_ATTACKS), ('tried on, 2019 to 2025', PAST_CRISES)):
     for want, title in rows:
         for line in ('pakistan_loc', 'kashmir'):
             got = max([e['level'] for e in vector(line, (title, 'Dawn'))['examples']], default=0)
@@ -206,6 +278,13 @@ FIRE = ('Pakistan Violates Ceasefire Along LoC in Rajouri; Indian Army Responds 
 assert vector('pakistan_loc', FIRE)['level'] == 2
 assert vector('pakistan_loc', FIRE, ('Pakistani troops resort to unprovoked firing along LoC', 'NDTV'))['level'] == 4
 print('ok  fire across the line is L4 in two outlets')
+
+# A shared river needs an act or an accusation, in two outlets.
+RIVER = [('Chenab swells after India releases dam water', 'The Express Tribune'), ('PDMA blames India\u2019s unannounced water release for Chenab flooding', 'The Nation')]
+assert vector('pakistan_loc', RIVER[0])['level'] == 1 and vector('pakistan_loc', RIVER[0], (RIVER[0][0], 'The Express Tribune'))['level'] == 1
+assert vector('pakistan_loc', *RIVER)['level'] == 2
+assert vector('pakistan_loc', ('Winter havoc triggers low flood in Chenab', 'The Nation'), ('Chenab in flood after rain in India', 'Dawn'))['level'] == 0
+print('ok  a river counts only for an act or an accusation in two outlets, never for a flood')
 
 # The sentence under the level names the leader and the source.
 raw = {'cooccurrence': {'vectors': {'pakistan_loc': {'examples': [{'title': t, 'source': o, 'level': 3} for t, o in ASIF]}}},

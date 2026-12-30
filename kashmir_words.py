@@ -30,9 +30,9 @@ RIVERS = ['chenab', 'jhelum', 'indus', 'ravi river', 'sutlej', 'neelum river', '
 TREATY = ['indus waters', 'indus water treaty', 'water treaty', 'iwt', 'سندھ طاس', 'सिंधु जल']
 
 # ---------------------------------------------------------------- countries and the people who speak for them
-INDIA = ['india', "india's", 'indian', 'new delhi', 'delhi', 'modi', 'jaishankar', 'rajnath', 'indian army', 'bsf', 'بھارت', 'بھارتی',
+INDIA = ['india', "india's", 'indian', 'new delhi', 'delhi', 'modi', 'jaishankar', 'rajnath', 'indian army', 'iaf', 'bsf', 'بھارت', 'بھارتی',
          'انڈیا', 'مودی', 'भारत', 'भारतीय', 'बीएसएफ']
-PAKISTAN = ['pakistan', "pakistan's", 'pakistani', 'pak', 'islamabad', 'rawalpindi', 'shehbaz', 'munir', 'ispr', 'pakistan army',
+PAKISTAN = ['pakistan', "pakistan's", 'pakistani', 'pak', 'islamabad', 'rawalpindi', 'shehbaz', 'munir', 'ispr', 'pakistan army', 'paf',
             'khawaja asif', 'ishaq dar', 'bilawal', 'پاکستان', 'پاکستانی', 'پاک فوج', 'خواجہ آصف', 'عاصم منیر', 'وزیر دفاع', 'पाकिस्तान',
             'पाकिस्तानी', 'पाक']
 ASIF = re.compile(r"^asif\b|\basif (?:warns|says|threatens)")      # the defense minister by his last name alone
@@ -79,6 +79,37 @@ MILITANCY = ['infiltration bid*', 'infiltration attempt*', 'infiltrator*', 'trie
 # "Kulgam encounter: Lashkar commander shot dead": the order of the words changes, so these two are patterns.
 MILITANCY += [re.compile(r"\b(?:terrorists?|militants?|rebels?|intruders?|commander|lashkar|jaish|hizbul|\btrf\b).{0,60}\b(?:killed|shot dead|gunned down|eliminated|neutrali[sz]ed|slain)\b"),
               re.compile(r"\b(?:kills?|killed|guns? down|eliminates?|neutrali[sz]es?)\b.{0,40}\b(?:terrorists?|militants?|rebels?|intruders?|soldiers?|jawans?|tourists?|pilgrims?|policem[ea]n|labou?rers?)\b")]
+# The biggest attacks are told in other words: who did it ("gunmen open fire on a bus"), what was hit ("blast near army
+# convoy kills 12"), or who died. Each pattern needs an attacker, or a target and deaths, so a gas blast is not in it.
+_BY = r"(?:terrorists?|militants?|gunm[ae]n|rebels?|insurgents?|extremists?|fidayeen|attackers?|assailants?|suicide (?:bomber|attacker)s?)"
+_DID = r"(?:open(?:s|ed)? fire|opening fire|fir(?:e|es|ed|ing) (?:on|at|upon)|storm(?:s|ed)?|attack(?:s|ed)?|ambush(?:es|ed)?|target(?:s|ed)?|strikes?|struck|raid(?:s|ed)?|barged?|shoots?|shot|guns? down|gunned down|hurl(?:s|ed)?|lob(?:s|bed)?|rams?|rammed|kill(?:s|ed)?|massacred?|spray(?:s|ed)?|blow(?:s)? up|blew up)"
+_HIT = r"(?:army|soldiers?|troops|convoy|crpf|bsf|police(?!men? station)|cops?|jawans?|security forces|camp|patrol|paramilitar\w*|tourists?|pilgrims?|yatris?|bus|workers|labou?rers|villagers|civilians)"
+_DEAD = r"(?:kill(?:s|ed)?|dead|dies?|died|deaths?|martyred|slain|massacred?)"
+_BANG = r"(?:blasts?|explosions?|explosive\S*|bomb(?:s|ing)?|ied|grenades?|car bomb)"
+MILITANCY += [re.compile(rf"\b{_BY}\b.{{0,50}}\b{_DID}\b"),
+              re.compile(rf"\b(?:attacked|stormed|ambushed|killed|shot|fired (?:on|at|upon)|gunned down|targeted|ambush|attack|hit|raided)\b.{{0,25}}\bby (?:\w+ )?{_BY}\b"),
+              re.compile(rf"^(?=.*\b{_BANG}(?!\w))(?=.*\b{_HIT}\b)(?=.*\b{_DEAD}\b).+"),
+              re.compile(rf"^(?=.*\b(?:attack(?:ed)?|targeted|gunfire|shooting)\b)(?=.*\b{_HIT}\b)(?=.*\b{_DEAD}\b).+"),
+              re.compile(r"आतंकी हमले में.*(?:शहीद|मौत|मारे)"), re.compile(r"دہشت ?گردوں? (?:کا|کے) حمل")]
+# Not an attack, although a blast, a target and deaths are in the headline.
+MISHAP = ['accidental*', 'accidentally', 'cylinder', 'gas leak', 'boiler', 'transformer', 'heart attack', 'cardiac', 'suicide by', 'dies by suicide', 'fratricid*', 'court told']
+
+# ---------------------------------------------------------------- one army against the other
+# A town across the line is enough: "airstrikes on terror camps in Muzaffarabad" does not name Pakistan.
+PAKISTANI_TARGETS = PAKISTANI_SIDE + ['balakot', 'bahawalpur', 'muridke', 'sialkot', 'lahore', 'sargodha', 'nur khan', 'chakwal', 'rahim yar khan',
+                                      'terror camp*', 'बालाकोट', 'मुरीदके', 'बहावलपुर', 'بالاکوٹ']
+INDIAN_TARGETS = INDIAN_SIDE + ['pathankot', 'amritsar', 'adampur', 'bhuj', 'udhampur', 'ladakh']
+STRIKE = ['airstrike*', 'air strike*', 'air raid*', 'missile strike*', 'missile attack*', 'drone strike*', 'drone attack*', 'precision strike*', 'surgical strike*',
+          'operation sindoor', 'overnight strikes',
+          re.compile(r"\b(?:fir(?:es|ed|ing)|launch(?:es|ed|ing)?|rain(?:s|ed)?|lobs?)\b.{0,30}\b(?:missiles?|drones? and missiles?|missiles? and drones?)\b"),
+          re.compile(r"\bmissiles?\b.{0,20}\b(?:hit|hits|strike|strikes|struck|intercepted|slam|pound)\b"),
+          re.compile(r"\b(?:jets?|warplanes?|air force|iaf|paf|fighters?)\b.{0,20}\b(?:strikes?|struck|bombs?|bombed|attacks?|attacked|hits?|pounds?|pounded|targets?)\b"),
+          'एयर स्ट्राइक', 'हवाई हमला', 'मिसाइल हमला', 'فضائی حملہ', 'فضائی حملے', 'میزائل حملہ', 'میزائل حملے']
+JETS = ['jet', 'jets', 'warplane*', 'fighter plane*', 'aircraft', 'mig', 'mig-21', 'rafale*', 'f-16*', 'jf-17*', 'sukhoi', 'su-30', 'helicopter*', 'طیارہ', 'طیارے', 'विमान']
+SHOT_DOWN = [re.compile(r"\b(?:shoots?|shot|shooting|brings?|brought)\b.{0,30}\bdown\b|\bdown(?:s|ed)\b|\bdogfight\b|\bshootdown\b"), 'مار گرا', 'मार गिरा*']
+# The same words about May 2025, retold: "Trump says eight jets were shot down".
+RETOLD_JETS = ['trump', 'last year', 'conflict', 'in may', 'may 2025', 'rafale debate', re.compile(r"\b(?:were|was|had been) (?:shot down|downed)\b"), re.compile(r"\bshot down (?:in|during|last)\b")]
+NOT_A_STRIKE = ['test-fire*', 'test fire*', 'test-launch*', 'tests', 'tested', 'can reach', 'range', 'drill*', 'exercise*', 'factbox', 'what happened', 'timeline', 'condemns']
 WARNING = ['warn*', 'threat', 'threats', 'threaten*', 'confrontation', 'military conflict', 'possible conflict', 'war with', 'risk of war', 'ready for war', 'misadventure',
            'painful consequences', 'far-reaching', 'befitting', 'crushing response', 'decisive response', 'stronger response', 'strong response',
            'prepared to strike', 'bigger strike', 'was just a trailer', 'will not spare', re.compile(r"\bteach\w* .{0,25}lesson"),
@@ -87,8 +118,10 @@ MEASURE = ['retaliat*', 'expel*', 'downgrad*', 'mobiliz*', 'mobilis*', 'airspace
            'suspends visas', 'revokes visas', 'blockade*', 'فضائی حدود', 'हवाई क्षेत्र']
 TREATY_ACT = ['suspends', 'suspended', 'scraps', 'scrapped', 'revokes', 'halts', 'stops', 'blocks', 'cuts off', 'withdraws', 'tears up', 'freezes']
 # What a river story has to say to be an event between the two countries. "Asks India to restore the treaty" is a standing position.
-WATER_ACT = ['releases', 'released', 'release', 'releasing', 'discharge*', 'swell*', 'flood*', 'blame*', 'accus*', 'stops flow', 'stopped flow',
-             'halts flow', 'dries', 'پانی چھوڑ*', 'سیلاب', 'पानी छोड़']
+# It is an act (water let go or held back) or an accusation. A river in flood is weather, and one outlet is not enough (_scan).
+WATER_ACT = ['releases', 'released', 'release', 'releasing', 'blame*', 'accus*', 'stops flow', 'stopped flow', 'halts flow', 'without notice', 'unannounced',
+             re.compile(r"\b(?:stops?|stopped|halts?|halted|cuts?|blocks?|blocked|holds? back)\b.{0,20}\b(?:flow|water|river|chenab|jhelum)\b"),
+             'پانی چھوڑ', 'पानी छोड़']
 TENSION = ['tension*', 'summon*', 'intruder*', 'infiltrat*', 'intrusion*', 'demarche', 'lodges protest', 'lodges strong protest', 'protests pakistan*',
            'protests india*', 'strong protest', 'strongly protests', 'کشیدگی', 'तनाव']
 DRONE = ['drone*', 'quadcopter*', 'uav', 'uavs', 'ڈرون', 'ड्रोन']
@@ -102,6 +135,7 @@ OLD_NEWS = ['anniversary', 'years after', 'years since', 'year after', 'years ag
             'tribute*', 'chargesheet*', 'charge sheet*', 'charge-sheet*', 'nia names', 'nia files', 'verdict', 'convict*', 'sentenced', 'acquit*',
             'in connection with', 'probe widens', 'survivor*', 'year ender', 'year-ender', 'so far this year', 'killed this year', 'this year:',
             'no local terrorist', 'zero local', 'no active', 'terror-free', 'mock drill', 'برسی', 'बरसी',
+            'factbox', 'what happened', 'timeline', 'looking back', 'martyrs', re.compile(r"\b\d+(?:st|nd|rd|th)? years? (?:of|on|since|after)\b"),
             re.compile(r"\bends 20\d\d\b"), re.compile(r"\bin 20\d\d[:,]"), re.compile(r"\b(?:court|tribunal)\b"),
             re.compile(r"\b(?:19|20)\d\d (?:attack|massacre|war|clash)")]
 PAST_OPERATION = [re.compile(r"\b(?:since|after|during|like|of|following|was just a trailer.*|anniversary of) (?:operation|op) sindoor"), re.compile(r"\bmarka-?i-?haq|marka-?e-?haq|معرکہ حق")]

@@ -73,6 +73,7 @@ _SAY = {
     'long_range_launch': 'North Korea launched a long-range missile or a satellite this week.',
     'lac_clash': 'A clash on the border between India and China is in the news this week.',
     'loc_fire': 'India and Pakistan exchanged fire across the line that divides Kashmir this week.',
+    'air_combat': 'India or Pakistan shot down the other\u2019s aircraft this week.',
     'iskp_attack': 'The Islamic State group is linked to an attack this week.',
     'militant_attack': {'philippines': 'Militants attacked in the southern Philippines this week.',
                         'pakistan': 'Militants attacked in northwest Pakistan this week.'},
@@ -247,7 +248,7 @@ _NONLATIN = _m._NONLATIN
 # It names a type and nothing else. No level, score or signal reads it.
 _TYPES = {
     'india': {
-        'rules': {'lac_clash': 'kinetic', 'lac_buildup': 'kinetic', 'cross_border_strikes': 'kinetic', 'loc_fire': 'kinetic',
+        'rules': {'lac_clash': 'kinetic', 'lac_buildup': 'kinetic', 'cross_border_strikes': 'kinetic', 'loc_fire': 'kinetic', 'air_combat': 'kinetic',
                   'kashmir_militancy': 'kinetic', 'china_claims': 'diplomatic', 'china_india_tension': 'diplomatic',
                   'india_pak_threat': 'diplomatic', 'india_pak_measure': 'diplomatic', 'india_pak_tension': 'diplomatic',
                   'border_drone': 'kinetic', 'river_dispute': 'diplomatic', 'kashmir_unrest': 'governance',

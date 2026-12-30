@@ -836,17 +836,21 @@ INDIA_VECTORS = {
     'pakistan_loc': [
         # Dec 24 2026: both countries in the headline and no Afghan place in it.
         # Pakistan's airstrikes in Afghanistan had read as an India-Pakistan war.
-        _R('cross_border_strikes', 5, [_K.PAKISTAN, _K.INDIA, ['airstrike*', 'air strike*', 'missile strike*', 'drone strike*',
-                                                               'operation sindoor', 'precision strike*'],
-                                       ['killed', 'kills', 'dead', 'casualt*', 'hits', 'launch*', 'strikes']],
-           exclude=_K.NOT_KASHMIR + _K.PAST_OPERATION, title=True),
+        _R('cross_border_strikes', 5, [_K.PAKISTAN + _K.PAKISTANI_TARGETS, _K.INDIA, _K.STRIKE],
+           exclude=_K.NOT_KASHMIR + _K.PAST_OPERATION + _K.WARNING + _K.NOT_A_STRIKE, title=True),
+        _R('cross_border_strikes', 5, [_K.PAKISTAN, _K.INDIAN_TARGETS + _K.LINE, _K.STRIKE],
+           exclude=_K.NOT_KASHMIR + _K.PAST_OPERATION + _K.WARNING + _K.NOT_A_STRIKE, title=True),
+        # One side's jet shot down by the other: the two armies in combat, L4 like fire across the line.
+        _R('air_combat', 4, [_K.PAKISTAN, _K.INDIA + _K.PLACES, _K.JETS, _K.SHOT_DOWN],
+           exclude=_K.NOT_KASHMIR + _K.PAST_OPERATION + _K.RETOLD_JETS + _K.DRONE + _K.NOT_A_STRIKE, title=True),
         # Fire across the line itself. Dec 30 2026: gunmen "opened fire on a Pakistan Coast Guards" boat off Gwadar had read
         # as fire across the line, so the headline has to name Kashmir or India too. A police shooting at a protest is unrest.
         _R('loc_fire', 4, [_K.PLACES + _K.INDIA, _K.LINE + _K.PAKISTAN + ['international border'], _K.FIRE_ACROSS],
            exclude=_K.NOT_KASHMIR + _K.DRONE + ['protest*', 'police firing'], title=True),
         _R('loc_fire', 4, [_K.LINE, _K.FIRE_ACROSS_LOCAL], exclude=_K.NOT_KASHMIR + ['دراندازی', 'घुसपैठ', 'आतंक'], title=True),
         # Militant violence inside Kashmir: serious, but not the two armies.
-        _R('kashmir_militancy', 3, [_K.PLACES, _K.MILITANCY], exclude=_K.NOT_KASHMIR + ['protest*'], title=True),
+        _R('kashmir_militancy', 3, [_K.PLACES + ['ihk', 'iiojk'], _K.MILITANCY],
+           exclude=[w for w in _K.NOT_KASHMIR if w not in ('gorge', 'plunge*')] + _K.MISHAP + ['protest*'], title=True),
         # What one country does to the other. Talk about the water treaty is a standing position; an act on it is not.
         _R('india_pak_measure', 3, [_K.PAKISTAN, _K.INDIA, _K.MEASURE], exclude=_K.NOT_KASHMIR, title=True),
         _R('india_pak_measure', 3, [_K.INDIA + _K.PAKISTAN, _K.TREATY, _K.TREATY_ACT], exclude=_K.NOT_KASHMIR, title=True),
@@ -1107,6 +1111,8 @@ def _leaders(per, carried):
     for o in [o for o in per if o.startswith('said by ')]:
         if len(carried.get(o, ())) < 2:
             per[o] = min(per[o], 2)
+    if len(carried.get('river', ())) < 2 and 'river' in per:
+        per['river'] = 1                    # one outlet's story on a shared river moves nothing
 
 
 def _scan(articles, ladders):
@@ -1136,6 +1142,9 @@ def _scan(articles, ladders):
                     if _said_long_ago(a):
                         continue
                     outlet = 'said by ' + _K.speaker(headline_of(a))
+                    carried.setdefault(outlet, set()).add(own_outlet)
+                if rname == 'river_dispute':
+                    outlet = 'river'
                     carried.setdefault(outlet, set()).add(own_outlet)
             if lvl >= 3 and asking(a):
                 lvl = 2                     # an article that asks a question isn't an event
@@ -1192,7 +1201,7 @@ _PLAIN = {
     'loc_fire': 'fire across the Line of Control', 'lac_clash': 'clash on the China border',
     'lac_buildup': 'build-up on the China border', 'india_pak_tension': 'India and Pakistan tension',
     'india_pak_threat': 'India and Pakistan threats', 'india_pak_measure': 'India and Pakistan measures',
-    'river_dispute': 'India and Pakistan river dispute', 'kashmir_unrest': 'unrest in Kashmir', 'border_drone': 'drone over the India-Pakistan line', 'china_india_tension': 'China and India tension',
+    'river_dispute': 'India and Pakistan river dispute', 'kashmir_unrest': 'unrest in Kashmir', 'border_drone': 'drone over the India-Pakistan line', 'air_combat': 'aircraft shot down', 'china_india_tension': 'China and India tension',
     'mdt_invoked': 'defense treaty invoked', 'process': 'talks', 'process_strain': 'talks under strain',
     'scs_presence': 'presence in the South China Sea', 'wps_presence': 'presence in the West Philippine Sea',
     'ttp_activity': 'Pakistani Taliban activity', 'ttp_attack': 'Pakistani Taliban attack',
