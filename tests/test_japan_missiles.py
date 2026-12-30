@@ -37,7 +37,16 @@ def dprk(t):
 
 print('L4: a missile reaches Japan')
 for t in ('North Korean missile flies over Japan, J-Alert tells residents to take cover', 'North Korea fires ICBM that lands inside Japan\'s EEZ',
-          'North Korean ballistic missile fell in Japan\'s exclusive economic zone, Tokyo says', 'North Korea launches missile over Hokkaido'):
+          'North Korean ballistic missile fell in Japan\'s exclusive economic zone, Tokyo says', 'North Korea launches missile over Hokkaido',
+          'North Korean missile flies over Japan, could be new ICBM',
+          "North Korean missile falls in Japan's exclusive economic zone during US-South Korea drills",
+          'North Korea fires missile over Hokkaido; residents told to shelter, more launches may follow',
+          'North Korean missile flew over northern Japan before falling into the Pacific', 'Missile from North Korea passes over Japan',
+          'North Korea fires ballistic missile that flies over Japan', 'N. Korea missile overflies Japan for first time since 2022',
+          'Japan issues J-Alert as North Korean missile heads east', 'North Korea launches ICBM over Japan into Pacific Ocean',
+          'North Korean missile lands inside Japanese territorial waters', 'Japan says North Korean missile likely fell within its EEZ',
+          'North Korea sends missile over Japan, Tokyo condemns launch', 'Overflight of Japan by North Korean missile triggers alerts',
+          'North Korean missile fell outside the EEZ after flying over Japan', 'North Korea lobs missile across Japan, could be Hwasong-20'):
     check('L4: ' + t, dprk(t)[0], 4)
 
 print('\nL3: a launch that does not reach Japan')
@@ -49,7 +58,9 @@ for t in ('North Korea launches missile, Japan says', 'North Korea fires ballist
 print('\nA plan, a warning, a threat or a drill is no launch')
 for t in ('Seoul warns North Korea may launch missile soon', 'North Korea plans to launch satellite rocket',
           'North Korea says it will fire missiles if provoked', 'South Korea launches drill against North Korean missiles',
-          'Kim Jong Un announces two North Korean missile units on combat alert'):
+          'Kim Jong Un announces two North Korean missile units on combat alert',
+          'North Korea may fire missile over Japan, Seoul warns', 'North Korea threatens to fire missiles over Japan',
+          'Japan holds J-Alert drill for North Korean missile'):
     lvl, rules = dprk(t)
     check('no launch: ' + t, bool(rules & {'missile_launch', 'missile_at_japan'}), False)
 
