@@ -49,12 +49,14 @@ WHAT IT DOES
 
 import re
 import unicodedata
+from datetime import datetime as _datetime, timezone as _timezone
 from urllib.parse import urlparse
 
 import army_toll
+import kashmir_words as _K      # Kashmir's places, acts and leaders, one list for two pages
 import strike_words as _SW     # who struck: a state, an army, jets, drones
 
-MATCHER_VERSION = '1.7.0'   # Dec 30 2026: India: a border alone is not tension, fewer troops is not a build-up, one report is one source. Dec 28 2026: dead militants are not an attack, and ten or more people killed is L4 (Pakistan); gunmen who kill, and a Baloch group's own claim; and a mine blast, a crash or a fire is not an attack (Pakistan)
+MATCHER_VERSION = '1.8.0'   # Dec 30 2026: India: a border alone is not tension, fewer troops is not a build-up, last year's US report is no event; Kashmir's words in one list (India and Pakistan). Dec 28 2026: dead militants are not an attack, and ten or more people killed is L4 (Pakistan); gunmen who kill, and a Baloch group's own claim; and a mine blast, a crash or a fire is not an attack (Pakistan)
 
 
 # ----------------------------------------------------------------------------
@@ -808,12 +810,7 @@ PROFILES['philippines'] = {
 HISTORY = ['anniversary', 'years after', 'years since', 'memorial', 'film', 'movie', 'book', 'remembers', 'documentary']
 LAC = ['lac', 'line of actual control', 'ladakh', 'galwan', 'arunachal', 'depsang', 'demchok', 'doklam', 'sikkim',
        'tawang', 'eastern ladakh', 'yangtse', 'chumar']
-LOC = ['loc', 'line of control', 'kashmir', 'pahalgam', 'poonch', 'kupwara', 'uri', 'rajouri', 'jammu',
-       'pok', 'pakistan-occupied kashmir', 'azad kashmir']
-# Stories that name Kashmir or both countries but are about something else.
-NOT_KASHMIR = HISTORY + ['afghan', 'afghans', 'afghanistan', 'taliban', 'kabul', 'nangarhar', 'kunar', 'khost', 'paktika',
-                         'award', 'awards', 'news wrap', 'cricket', 'hockey', 'asia cup', 'accident', 'plunge*', 'gorge',
-                         'fact check', 'fact-check', 'court', 'chargesheet']
+# Kashmir's words are in kashmir_words.py, one list for the India page and the Pakistan page (Dec 30 2026).
 # Dec 30 2026: what held India at L2 on Dec 29 and 30 was an essay ("Queering the India-Pakistan Border")
 # and three stories on one Pentagon report, one of them "Fewer troops at LAC", read as a build-up.
 FEWER_TROOPS = ['fewer troops', 'fewer chinese troops', 'fewer pla troops', 'fewer soldiers', 'troop reduction*', 'reduces troops',
@@ -839,31 +836,30 @@ INDIA_VECTORS = {
     'pakistan_loc': [
         # Dec 24 2026: both countries in the headline and no Afghan place in it.
         # Pakistan's airstrikes in Afghanistan had read as an India-Pakistan war.
-        _R('cross_border_strikes', 5, [PAK, IND, ['airstrike*', 'air strike*', 'missile strike*', 'drone strike*',
-                                                  'operation sindoor', 'precision strike*'],
+        _R('cross_border_strikes', 5, [_K.PAKISTAN, _K.INDIA, ['airstrike*', 'air strike*', 'missile strike*', 'drone strike*',
+                                                               'operation sindoor', 'precision strike*'],
                                        ['killed', 'kills', 'dead', 'casualt*', 'hits', 'launch*', 'strikes']],
-           exclude=NOT_KASHMIR, title=True),
-        # Fire across the line itself.
-        _R('loc_fire', 4, [LOC + ['pakistan', 'pakistani'], ['loc', 'line of control', 'international border', 'pakistan',
-                                                             'pakistani'],
-                           ['ceasefire violation*', 'violates ceasefire', 'cross-border firing', 'exchange* fire',
-                            'exchang* fire', 'opened fire', 'opens fire', 'shelling', 'shelled', 'firing along',
-                            'firing across', 'unprovoked firing']],
-           exclude=NOT_KASHMIR, title=True),
+           exclude=_K.NOT_KASHMIR + _K.PAST_OPERATION, title=True),
+        # Fire across the line itself. Dec 30 2026: gunmen "opened fire on a Pakistan Coast Guards" boat off Gwadar had read
+        # as fire across the line, so the headline has to name Kashmir or India too. A police shooting at a protest is unrest.
+        _R('loc_fire', 4, [_K.PLACES + _K.INDIA, _K.LINE + _K.PAKISTAN + ['international border'], _K.FIRE_ACROSS],
+           exclude=_K.NOT_KASHMIR + _K.DRONE + ['protest*', 'police firing'], title=True),
+        _R('loc_fire', 4, [_K.LINE, _K.FIRE_ACROSS_LOCAL], exclude=_K.NOT_KASHMIR + ['دراندازی', 'घुसपैठ', 'आतंक'], title=True),
         # Militant violence inside Kashmir: serious, but not the two armies.
-        _R('kashmir_militancy', 3, [LOC, ['infiltrat*', 'encounter', 'gunfight', 'gun battle', 'terror attack*',
-                                          'terrorist attack*', 'militants killed', 'terrorists killed', 'ambush*',
-                                          'grenade attack*']],
-           exclude=NOT_KASHMIR, title=True),
-        _R('india_pak_threat', 3, [PAK, IND, ['warn*', 'threat*', 'indus waters', 'water treaty', 'retaliat*',
-                                              'airspace', 'expel*', 'downgrad*', 'mobiliz*']],
-           exclude=NOT_KASHMIR, title=True),
+        _R('kashmir_militancy', 3, [_K.PLACES, _K.MILITANCY], exclude=_K.NOT_KASHMIR + ['protest*'], title=True),
+        # What one country does to the other. Talk about the water treaty is a standing position; an act on it is not.
+        _R('india_pak_measure', 3, [_K.PAKISTAN, _K.INDIA, _K.MEASURE], exclude=_K.NOT_KASHMIR, title=True),
+        _R('india_pak_measure', 3, [_K.INDIA + _K.PAKISTAN, _K.TREATY, _K.TREATY_ACT], exclude=_K.NOT_KASHMIR, title=True),
+        # What one leader says to the other country. In _scan() one leader is one source, however many outlets carry it:
+        # one leader's warning is L2 for the seven days of the scan, and L3 needs two leaders (Dec 30 2026).
+        _R('india_pak_threat', 3, [_K.PAKISTAN + [_K.ASIF], _K.INDIA, _K.WARNING], exclude=_K.NOT_CONFLICT + _K.NOT_YET + _K.AFGHAN + _K.RIVERS + ['flood*'], title=True),
         # Dec 24 2026: a diplomat summoned, or an intruder shot on the border, reads L2 too.
-        _R('india_pak_tension', 2, [PAK, IND + ['bsf'], ['tension*', 'dispute*', 'summon*', 'intruder*',
-                                                         'infiltrat*', 'intrusion*', 'demarche']],
-           exclude=['cricket', 'hockey', 'asia cup', 'world cup']),
-        _R('india_pak_tension', 2, [PAK, IND + ['bsf'], ['border', 'loc', 'line of control', 'talks'], AT_THE_BORDER],
-           exclude=['cricket', 'hockey', 'asia cup', 'world cup']),
+        _R('india_pak_tension', 2, [_K.PAKISTAN + ['intruder*'], _K.INDIA, _K.TENSION], exclude=_K.NOT_KASHMIR, title=True),
+        _R('india_pak_tension', 2, [_K.PAKISTAN, _K.INDIA, ['border', 'talks'] + _K.LINE, AT_THE_BORDER], exclude=_K.NOT_KASHMIR, title=True),
+        # A Pakistani drone over the line, or an Indian one: an incursion, not yet a fight.
+        _R('border_drone', 2, [_K.DRONE, _K.PLACES + ['punjab'], _K.CROSS_BORDER + _K.PAKISTAN], exclude=_K.NOT_KASHMIR, title=True),
+        _R('river_dispute', 2, [_K.RIVERS, _K.INDIA, _K.WATER_ACT], exclude=_K.OLD_NEWS, title=True),
+        _R('kashmir_unrest', 2, [_K.PLACES, _K.UNREST], exclude=_K.OLD_NEWS + ['film', 'movie', 'book'], title=True),
     ],
     'us_pressure': [
         _R('us_trade_coercion', 3, [US, IND, ['tariff*', 'sanction*', 'h-1b', 'h1b', 'penalt*']]),
@@ -1065,56 +1061,82 @@ PAKISTAN_VECTORS = {
         _R('baloch_unrest', 2, [BALOCH, ['protest*', 'insurgen*', 'separatist*', 'security forces', 'shutdown', 'missing persons']],
            exclude=HISTORY),
     ],
-    # India's own rules, but with the wider L2 rule that India's page left on Dec 30 2026: Pakistan's reading did not change that day.
-    'kashmir': [r for r in INDIA_VECTORS['pakistan_loc'] if r['name'] != 'india_pak_tension'] + [
-        _R('india_pak_tension', 2, [PAK, IND + ['bsf'], ['tension*', 'border', 'talks', 'dispute*', 'summon*', 'intruder*',
-                                                         'infiltrat*', 'intrusion*', 'demarche']],
-           exclude=['cricket', 'hockey', 'asia cup', 'world cup']),
-    ],
+    'kashmir': INDIA_VECTORS['pakistan_loc'],
 }
 
 
 # ----------------------------------------------------------------------------
 # ENTRY POINTS
 # ----------------------------------------------------------------------------
-# INDIA ONLY SO FAR (Dec 30 2026). Both read the headline, because a news story's text can name a film or a report.
-# An essay or an opinion piece is not an event; a story about a film or a book can only count from L3 up.
+# INDIA'S LINES, AND PAKISTAN'S KASHMIR LINE (Dec 30 2026). Both read the headline, because a news story's text can
+# name a film or a report. An essay or an opinion piece is not an event; a story about a film or a book counts from L3 up.
 _AN_ESSAY = re.compile(r"\b(?:editorial|opinion|op-ed|essay|explainer|explained|book review)\b", re.I)
 _CULTURE = re.compile(r"\b(?:film|movie|bollywood|novel|poems?|poetry|memoir|documentary|podcast)\b", re.I)
-# A US report on what China did, told by many papers, is one source. It tells what already happened,
-# so it never reads above REPORT_MAX.
-_US_REPORT = re.compile(r"\bpentagon\b|\b(?:us|u\.s\.|american) (?:(?:defen[cs]e|war) (?:department|dept)|(?:military |congress\w* |annual )?report)\b"
-                        r"|\bchina military power report\b", re.I)
-REPORT_MAX = 2
+# A US report on what China did last year is no event of this week, so it never lifts India above L1. What the
+# Pentagon says about a new act is one source, however many papers carry it: L2 at most.
+_US_REPORT = re.compile(r"\b(?:pentagon|china military power|us|u\.s\.|american)(?:'s)? (?:(?:defen[cs]e|war) (?:department|dept)(?:'s)? |military |congress\w* |annual )*report\b", re.I)
+_US_SAYS = re.compile(r"\bpentagon\b|\b(?:us|u\.s\.|american) (?:defen[cs]e|war) (?:department|dept)\b", re.I)
+_STORY_LINES = ('china_lac', 'pakistan_loc', 'us_pressure', 'kashmir')
 
 
-def india_story(a):
-    """{'skip', 'min', 'report'}: how much one story can count for India's lines."""
+def story_kind(a):
+    """{'skip', 'min', 'max', 'source'}: how much one story can count for the lines above."""
     head = headline_of(a).strip()
+    china = has_any(norm(head), CN)
+    report, says = china and _US_REPORT.search(head), china and _US_SAYS.search(head)
     return {'skip': bool(_AN_ESSAY.search(head)), 'min': 3 if _CULTURE.search(head) else 1,
-            'report': 'us report on china' if _US_REPORT.search(head) and has_any(norm(head), CN) else ''}
+            'max': 1 if report else 2 if says else 5, 'source': 'us on china' if report or says else ''}
 
 
-def _scan(articles, ladders, story=None):
+def _said_long_ago(a):
+    """A leader's warning counts for the seven days of the scan, not for the extra day that recency_gate.py allows."""
+    try:
+        import recency_gate
+        when = recency_gate.parse_published(a.get('publishedAt') or a.get('published'))
+        return bool(when) and (_datetime.now(_timezone.utc) - when).total_seconds() > SCAN_WINDOW_DAYS * 86400
+    except Exception:
+        return False
+
+
+def _leaders(per, carried):
+    """One leader's warning is L2, however many outlets carry it. Two leaders make L3, and each needs two outlets:
+    Google News put a Dec 29 2026 date on a warning that India's defense minister made in April, in one outlet.
+    A warning that names no speaker is the named leader's warning again."""
+    if any(o.startswith('said by ') and o != 'said by ?' for o in per):
+        per.pop('said by ?', None)
+    for o in [o for o in per if o.startswith('said by ')]:
+        if len(carried.get(o, ())) < 2:
+            per[o] = min(per[o], 2)
+
+
+def _scan(articles, ladders):
     per = {k: {} for k in ladders}
     rule_at = {k: {} for k in ladders}
     examples = {k: [] for k in ladders}
     fired = {k: 0 for k in ladders}
     claims = {k: [] for k in ladders}
+    carried = {}                            # which outlets carry each leader's warning
     for a in articles:
         nt = norm(_text(a))
-        kind = story(a) if story else {}
-        if kind.get('skip'):
-            continue
-        outlet = kind.get('report') or outlet_of(a)
+        kind = story_kind(a) if any(k in _STORY_LINES for k in ladders) else {}
+        own_outlet = outlet_of(a)
         for k, rules in ladders.items():
+            outlet = own_outlet
+            if kind and k in _STORY_LINES and kind['skip']:
+                continue
             lvl, rname, ev = fire_rules(nt, rules, norm(headline_of(a)))
             if not lvl:
                 continue
-            if lvl < kind.get('min', 1):
-                continue
-            if kind.get('report'):
-                lvl = min(lvl, REPORT_MAX)
+            if kind and k in _STORY_LINES:
+                if lvl < kind['min']:
+                    continue
+                if kind['source'] and k == 'china_lac':
+                    outlet, lvl = kind['source'], min(lvl, kind['max'])
+                if rname == 'india_pak_threat':
+                    if _said_long_ago(a):
+                        continue
+                    outlet = 'said by ' + _K.speaker(headline_of(a))
+                    carried.setdefault(outlet, set()).add(own_outlet)
             if lvl >= 3 and asking(a):
                 lvl = 2                     # an article that asks a question isn't an event
             if lvl >= 3 and k == 'balochistan' and _OWN_CHANNEL.search(outlet):
@@ -1131,12 +1153,13 @@ def _scan(articles, ladders, story=None):
             if lvl >= 2:
                 src = a.get('source')
                 examples[k].append({'level': lvl, 'rule': rname, 'evidence': ev,
-                                    'title': str(a.get('title', ''))[:150], 'outlet': outlet,
+                                    'title': str(a.get('title', ''))[:150], 'outlet': own_outlet,
                                     'url': a.get('url', ''),
                                     'source': src.get('name', '') if isinstance(src, dict) else str(src or ''),
                                     'publishedAt': a.get('publishedAt') or a.get('published') or ''})
     out = {}
     for k in ladders:
+        _leaders(per[k], carried)
         L = corroborated_level(per[k])
         if L < 3 and claims[k] and claim_sources(claims[k]) >= 2:
             L = 3                           # two sources with one group's claim: L3 at most
@@ -1168,7 +1191,8 @@ _PLAIN = {
     'vn_sovereignty': 'Vietnam sovereignty claim', 'vn_maritime_action': 'Vietnam action at sea',
     'loc_fire': 'fire across the Line of Control', 'lac_clash': 'clash on the China border',
     'lac_buildup': 'build-up on the China border', 'india_pak_tension': 'India and Pakistan tension',
-    'india_pak_threat': 'India and Pakistan threats', 'china_india_tension': 'China and India tension',
+    'india_pak_threat': 'India and Pakistan threats', 'india_pak_measure': 'India and Pakistan measures',
+    'river_dispute': 'India and Pakistan river dispute', 'kashmir_unrest': 'unrest in Kashmir', 'border_drone': 'drone over the India-Pakistan line', 'china_india_tension': 'China and India tension',
     'mdt_invoked': 'defense treaty invoked', 'process': 'talks', 'process_strain': 'talks under strain',
     'scs_presence': 'presence in the South China Sea', 'wps_presence': 'presence in the West Philippine Sea',
     'ttp_activity': 'Pakistani Taliban activity', 'ttp_attack': 'Pakistani Taliban attack',
@@ -1240,6 +1264,6 @@ def actors_named(tracker, article):
 def vector_cooccurrence(tracker, articles):
     """-> (vector_levels {name: level}, report). 'india' and 'pakistan'."""
     ladders = {'india': INDIA_VECTORS, 'pakistan': PAKISTAN_VECTORS}.get(tracker, {})
-    reads = _scan(articles, ladders, india_story if tracker == 'india' else None)
+    reads = _scan(articles, ladders)
     levels = {k: r['level'] for k, r in reads.items()}
     return levels, {'version': MATCHER_VERSION, 'tracker': tracker, 'vectors': reads}

@@ -1,0 +1,119 @@
+"""The words for Kashmir and for India against Pakistan. One list, read by the India page, the Pakistan page
+and the Asia matcher (Dec 30 2026).
+
+Why one file: the India list and the Pakistan list had grown apart, and both missed plain headlines. "Army foils
+infiltration bid, one terrorist killed" read as nothing when the headline named only Baramulla or Muzaffarabad,
+and no Hindi or Urdu headline could read above L1. In the other direction, any story that named both countries and
+a word such as "border" read as tension.
+
+How to add a word: a * at the end finds every ending ("infiltrat*"). Names with another meaning stay out:
+Mirpur (Dhaka), Nowshera (northwest Pakistan) and Samba (the dance) need the word "sector" or "border" beside them.
+Words are plain text here. The levels are in asia_signal_matcher.py."""
+import re
+
+# ---------------------------------------------------------------- places
+LINE = ['loc', 'line of control', 'ceasefire line', 'لائن آف کنٹرول', 'کنٹرول لائن', 'ایل او سی', 'नियंत्रण रेखा', 'एलओसी']
+INDIAN_SIDE = ['jammu', 'j&k', 'j-k', 'srinagar', 'pahalgam', 'baisaran', 'poonch', 'kupwara', 'uri', 'rajouri', 'baramulla', 'sopore',
+               'handwara', 'bandipora', 'ganderbal', 'budgam', 'anantnag', 'kulgam', 'pulwama', 'shopian', 'tral', 'kishtwar', 'doda',
+               'ramban', 'reasi', 'udhampur', 'kathua', 'akhnoor', 'mendhar', 'sunderbani', 'nowshera sector', 'samba sector',
+               'samba border', 'keran', 'machil', 'tangdhar', 'karnah', 'gurez', 'pir panjal', 'rs pura', 'arnia',
+               'جموں', 'سری نگر', 'سرینگر', 'پہلگام', 'پونچھ', 'راجوری', 'کپواڑہ', 'بارہمولہ', 'پلوامہ', 'شوپیاں', 'کولگام', 'اننت ناگ',
+               'जम्मू', 'श्रीनगर', 'पहलगाम', 'पुंछ', 'राजौरी', 'कुपवाड़ा', 'बारामूला', 'उरी सेक्टर', 'पुलवामा', 'शोपियां', 'कुलगाम',
+               'अनंतनाग', 'किश्तवाड़', 'डोडा', 'उधमपुर', 'कठुआ']
+PAKISTANI_SIDE = ['azad kashmir', 'azad jammu', 'ajk', 'pok', 'pojk', 'pajk', 'pakistan-occupied kashmir', 'pakistan-administered kashmir',
+                  'pakistan-controlled kashmir', 'muzaffarabad', 'rawalakot', 'neelum', 'leepa', 'kotli', 'hajira',
+                  'gilgit*', 'skardu', 'آزاد کشمیر', 'مظفرآباد', 'راولاکوٹ', 'وادی نیلم', 'نیلم ویلی', 'کوٹلی', 'گلگت',
+                  'पीओके', 'पीओजेके', 'मुजफ्फराबाद', 'गिलगित']
+PLACES = LINE + ['kashmir', 'kashmiri', 'kashmiris', 'کشمیر', 'مقبوضہ کشمیر', 'कश्मीर'] + INDIAN_SIDE + PAKISTANI_SIDE
+RIVERS = ['chenab', 'jhelum', 'indus', 'ravi river', 'sutlej', 'neelum river', 'kishanganga', 'ratle', 'pakal dul', 'salal', 'baglihar',
+          'tulbul', 'sawalkot', 'چناب', 'جہلم', 'سندھ طاس', 'चिनाब', 'सिंधु जल', 'झेलम']
+TREATY = ['indus waters', 'indus water treaty', 'water treaty', 'iwt', 'سندھ طاس', 'सिंधु जल']
+
+# ---------------------------------------------------------------- countries and the people who speak for them
+INDIA = ['india', "india's", 'indian', 'new delhi', 'delhi', 'modi', 'jaishankar', 'rajnath', 'indian army', 'bsf', 'بھارت', 'بھارتی',
+         'انڈیا', 'مودی', 'भारत', 'भारतीय', 'बीएसएफ']
+PAKISTAN = ['pakistan', "pakistan's", 'pakistani', 'pak', 'islamabad', 'rawalpindi', 'shehbaz', 'munir', 'ispr', 'pakistan army',
+            'khawaja asif', 'ishaq dar', 'bilawal', 'پاکستان', 'پاکستانی', 'پاک فوج', 'خواجہ آصف', 'عاصم منیر', 'وزیر دفاع', 'पाकिस्तान',
+            'पाकिस्तानी', 'पाक']
+ASIF = re.compile(r"^asif\b|\basif (?:warns|says|threatens)")      # the defense minister by his last name alone
+_SPEAKERS = [
+    ('pakistan', 'defence minister', r"khawaja asif|^asif\b|\basif warns|pakistan(?:'s|i)? defen[cs]e minister|خواجہ آصف|ख्वाजा आसिफ|وزیر دفاع"),
+    ('pakistan', 'army chief', r"\bmunir\b|pakistan(?:'s|i)? army chief|\bcdf\b|\bcoas\b|عاصم منیر|मुनीर"),
+    ('pakistan', 'army spokesman', r"\bispr\b|\bdg ispr\b|ahmed sharif|آئی ایس پی آر"),
+    ('pakistan', 'prime minister', r"shehbaz|\bpm sharif\b|pakistan(?:'s|i)? (?:pm|prime minister)|شہباز|शहबाज"),
+    ('pakistan', 'foreign minister', r"ishaq dar|\bdar (?:warns|says)|pakistan(?:'s|i)? foreign (?:minister|office)|اسحاق ڈار"),
+    ('pakistan', 'party leader', r"bilawal|zardari|بلاول|بिलावल"),
+    ('india', 'defence minister', r"rajnath|india(?:'s|n)? defen[cs]e minister|राजनाथ|راج ناتھ"),
+    ('india', 'prime minister', r"\bmodi\b|india(?:'s|n)? (?:pm|prime minister)|मोदी|مودی"),
+    ('india', 'home minister', r"amit shah|अमित शाह"),
+    ('india', 'foreign minister', r"jaishankar|\bmea\b|जयशंकर|جے شنکر"),
+    ('india', 'army chief', r"dwivedi|india(?:'s|n)? army chief|^army chief|\bcds\b|(?:air|navy|naval) chief|सेना प्रमुख|थलसेना"),
+    ('india', 'security adviser', r"\bdoval\b|डोभाल"),
+]
+_SPEAKERS = [(side + ' ' + who, re.compile(rx, re.I)) for side, who, rx in _SPEAKERS]
+
+
+def speaker(head):
+    """Who the warning in a headline comes from: 'pakistan defence minister', or '?' when it names nobody."""
+    hits = [(m.start(), key) for key, rx in _SPEAKERS for m in [rx.search(head)] if m]
+    return min(hits)[1] if hits else '?'
+
+
+# ---------------------------------------------------------------- acts
+FIRE_ACROSS = ['ceasefire violation*', 'violates ceasefire', 'violate ceasefire', 'violated ceasefire', 'violates truce', 'cross-border firing',
+               'cross-border fire', 'cross-loc firing', 'loc firing', 'exchange* fire', 'exchang* fire', 'exchange of fire', 'opened fire',
+               'opens fire', 'shelling', 'shelled', 'shells', 'mortar*', 'artillery', 'firing along', 'firing across', 'unprovoked fir*',
+               'resort* to firing', 'small arms fire']
+FIRE_ACROSS_LOCAL = ['فائرنگ', 'گولہ باری', 'سیز فائر', 'गोलीबारी', 'फायरिंग', 'संघर्ष विराम', 'सीजफायर', 'गोलाबारी']
+MILITANCY = ['infiltration bid*', 'infiltration attempt*', 'infiltrator*', 'tried to infiltrate', 'trying to infiltrate', 'attempting to infiltrate',
+             'infiltrates', 'infiltrated', 'encounter', 'gunfight', 'gun battle', 'firefight', 'terror attack*', 'terrorist attack*', 'militant attack*',
+             'militants attack*', 'terrorists attack*', 'terrorists strike', 'militants killed', 'terrorists killed', 'militant killed', 'terrorist killed',
+             'intruder killed', 'rebels killed', 'suspected rebels', 'militants gunned down', 'terrorists gunned down', 'terrorist gunned down',
+             'terrorists neutralised', 'terrorist neutralised', 'terrorists neutralized', 'terrorist neutralized', 'commander killed',
+             'ambush*', 'grenade attack*', 'grenade blast', 'grenade hurled', 'ied blast', 'ied attack', 'landmine blast', 'suicide attack*',
+             'suicide bomb*', 'fidayeen', 'car bomb*', 'tourists killed', 'kill* tourists', 'pilgrims killed', 'kill* pilgrims', 'soldier killed',
+             'soldiers killed', 'jawan killed', 'jawans killed', 'soldier martyred', 'soldiers martyred', 'jawan martyred', 'policeman killed',
+             'cop killed', 'security officer slain', 'officer killed',
+             'مقابلہ', 'دراندازی', 'جھڑپ', 'دہشت گرد حملہ', 'نوجوان شہید', 'मुठभेड़', 'घुसपैठ', 'आतंकी ढेर', 'आतंकवादी ढेर', 'आतंकियों को किया ढेर',
+             'आतंकी हमला', 'ग्रेनेड हमला', 'जवान शहीद']
+# "Kulgam encounter: Lashkar commander shot dead": the order of the words changes, so these two are patterns.
+MILITANCY += [re.compile(r"\b(?:terrorists?|militants?|rebels?|intruders?|commander|lashkar|jaish|hizbul|\btrf\b).{0,60}\b(?:killed|shot dead|gunned down|eliminated|neutrali[sz]ed|slain)\b"),
+              re.compile(r"\b(?:kills?|killed|guns? down|eliminates?|neutrali[sz]es?)\b.{0,40}\b(?:terrorists?|militants?|rebels?|intruders?|soldiers?|jawans?|tourists?|pilgrims?|policem[ea]n|labou?rers?)\b")]
+WARNING = ['warn*', 'threat', 'threats', 'threaten*', 'confrontation', 'military conflict', 'possible conflict', 'war with', 'risk of war', 'ready for war', 'misadventure',
+           'painful consequences', 'far-reaching', 'befitting', 'crushing response', 'decisive response', 'stronger response', 'strong response',
+           'prepared to strike', 'bigger strike', 'was just a trailer', 'will not spare', re.compile(r"\bteach\w* .{0,25}lesson"),
+           'ٹکراؤ', 'تصادم', 'خبردار', 'دھمکی', 'انتباہ', 'منہ توڑ جواب', 'चेतावनी', 'धमकी', 'करारा जवाब', 'मुंहतोड़']
+MEASURE = ['retaliat*', 'expel*', 'downgrad*', 'mobiliz*', 'mobilis*', 'airspace', 'recalls envoy', 'recalls high commissioner', 'closes border',
+           'suspends visas', 'revokes visas', 'blockade*', 'فضائی حدود', 'हवाई क्षेत्र']
+TREATY_ACT = ['suspends', 'suspended', 'scraps', 'scrapped', 'revokes', 'halts', 'stops', 'blocks', 'cuts off', 'withdraws', 'tears up', 'freezes']
+# What a river story has to say to be an event between the two countries. "Asks India to restore the treaty" is a standing position.
+WATER_ACT = ['releases', 'released', 'release', 'releasing', 'discharge*', 'swell*', 'flood*', 'blame*', 'accus*', 'stops flow', 'stopped flow',
+             'halts flow', 'dries', 'پانی چھوڑ*', 'سیلاب', 'पानी छोड़']
+TENSION = ['tension*', 'summon*', 'intruder*', 'infiltrat*', 'intrusion*', 'demarche', 'lodges protest', 'lodges strong protest', 'protests pakistan*',
+           'protests india*', 'strong protest', 'strongly protests', 'کشیدگی', 'तनाव']
+DRONE = ['drone*', 'quadcopter*', 'uav', 'uavs', 'ڈرون', 'ड्रोन']
+CROSS_BORDER = ['cross-border', 'international border', 'ib'] + LINE
+# Deaths, clashes or a lockdown in protests on either side of the line. Peaceful politics is not in it.
+UNREST = [re.compile(r"\b(?:protest\w*|unrest|march|rally|shutdown|strike)\b.{0,70}\b(?:killed|kill|dead|deadly|deaths?|death toll|firing|clash\w*|crackdown|curfew)\b"),
+          re.compile(r"\b(?:killed|kill|dead|deadly|deaths?|death toll|firing|clash\w*|crackdown|curfew)\b.{0,70}\b(?:protest\w*|unrest|march|rally|shutdown)\b"), 'deadly clash*']
+
+# ---------------------------------------------------------------- what is not an event of this week
+OLD_NEWS = ['anniversary', 'years after', 'years since', 'year after', 'years ago', 'a year of', 'year-long', 'memorial', 'remembers', 'remembering',
+            'tribute*', 'chargesheet*', 'charge sheet*', 'charge-sheet*', 'nia names', 'nia files', 'verdict', 'convict*', 'sentenced', 'acquit*',
+            'in connection with', 'probe widens', 'survivor*', 'year ender', 'year-ender', 'so far this year', 'killed this year', 'this year:',
+            'no local terrorist', 'zero local', 'no active', 'terror-free', 'mock drill', 'برسی', 'बरसी',
+            re.compile(r"\bends 20\d\d\b"), re.compile(r"\bin 20\d\d[:,]"), re.compile(r"\b(?:court|tribunal)\b"),
+            re.compile(r"\b(?:19|20)\d\d (?:attack|massacre|war|clash)")]
+PAST_OPERATION = [re.compile(r"\b(?:since|after|during|like|of|following|was just a trailer.*|anniversary of) (?:operation|op) sindoor"), re.compile(r"\bmarka-?i-?haq|marka-?e-?haq|معرکہ حق")]
+NOT_CONFLICT = ['film', 'movie', 'book', 'documentary', 'drama', 'finale', 'award', 'awards', 'news wrap', 'cricket', 'hockey', 'football', 'asia cup',
+                'world cup', 'ranji', 'trophy', 'wicket*', 'centuries', 'ipl', 'psl', 'match', 'olympic*', 'tourism', 'tourist rush', 'winter wonderland', 'skiing',
+                'snow', 'snowfall', 'snowstorm', 'avalanche*', 'landslide*', 'weather', 'heatwave', 'smog', 'chilla*', 'icy', 'cold wave',
+                'earthquake*', 'accident', 'plunge*', 'gorge', 'fact check', 'fact-check', 'recipe', 'security grid', 'security shield',
+                'multi-layer security', 'security arrangement*', 'over ground worker*', 'overground worker*', 'برفباری', 'بارش', 'बर्फबारी', 'क्रिकेट']
+# An alert is not an attack, a year's total is not a new fight, and nobody has checked a rumor.
+NOT_YET = ['unverified', 'no confirmed', 'rumour*', 'rumor*', 'think tank*', 'थिंक टैंक',
+           re.compile(r"\b(?:possible|likely|potential|feared|fears of|apprehension of|inputs? (?:on|of|about))\b.{0,30}\b(?:infiltrat|attack|terror)"),
+           re.compile(r"^(?!.*ढेर).*(?:अलर्?ट|आशंका)"), re.compile(r"20\d\d में \d+ आतंकी"), re.compile(r"\b(?:fatalities|deaths|killings|incidents)\b.{0,60}\bin 20\d\d\b"), re.compile(r"\bin 20\d\d$|\b20\d\d (?:saw|ends|review)\b")]
+AFGHAN = ['afghan', 'afghans', 'afghanistan', 'taliban', 'kabul', 'nangarhar', 'kunar', 'khost', 'paktika']
+
+NOT_KASHMIR = OLD_NEWS + NOT_CONFLICT + NOT_YET + AFGHAN

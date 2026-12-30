@@ -38,7 +38,8 @@ import re
 
 import asia_signal_matcher as _m
 
-VERSION = '1.2.0'   # Dec 30 2026: India's reason states its type of pressure, for the GPI map. Dec 28 2026: politics at home, capped at L2, never explains a higher level. Dec 24 2026: no reason from a neighbor's level; threats aimed at the country (threat_pairs.py)
+VERSION = '1.3.0'   # Dec 30 2026: one leader's warning is told as one side's words, with the river, drone and unrest lines.
+#                     Dec 30 2026: India's reason states its type of pressure, for the GPI map. Dec 28 2026: politics at home, capped at L2, never explains a higher level. Dec 24 2026: no reason from a neighbor's level; threats aimed at the country (threat_pairs.py)
 _WORD = {0: 'monitoring', 1: 'rhetoric', 2: 'warning', 3: 'confrontation', 4: 'coercion', 5: 'active conflict',
          6: 'red line breached'}
 
@@ -85,6 +86,7 @@ _SAY = {
     'border_clash': 'Clashes, closures or a truce on the Afghan border are in the news this week.',
     'kashmir_militancy': 'Militants and troops fought in Kashmir this week.',
     'india_pak_threat': 'India and Pakistan traded threats this week.',
+    'india_pak_measure': 'India and Pakistan took or announced measures against each other this week.',
     'lac_buildup': 'China and India added troops or works on their border.',
     'pla_presence': 'Chinese ships or aircraft operated near a neighbor this week.',
     'military_presence': 'Chinese ships or aircraft operated near Japan this week.',
@@ -137,6 +139,9 @@ _SAY = {
     'repression': 'Taliban limits on people\u2019s rights are in the news this week.',
     'china_india_tension': 'China and India argued over their border this week.',
     'india_pak_tension': 'India and Pakistan were at odds this week.',
+    'border_drone': 'A drone crossed, or came near, the line between India and Pakistan this week.',
+    'river_dispute': 'India and Pakistan are at odds this week over water in the rivers that they share.',
+    'kashmir_unrest': 'Protests in Kashmir turned deadly or violent this week.',
     'baloch_unrest': 'Unrest continued in Balochistan, in southwest Pakistan, this week.',
     'wps_presence': 'Chinese ships were in waters the Philippines claims this week.',
     'scs_presence': 'China and Vietnam are both active in the South China Sea this week.',
@@ -203,6 +208,14 @@ _EXACT = {
         (re.compile(r"\bbsf\b.{0,40}\b(?:kill\w*|shot|shoots|neutrali[sz]\w*)\b", re.I),
          'Indian border guards shot a man on the border with Pakistan.')],
 }
+# One leader's warning (kashmir_words.py): said as one side's words, not as threats traded.
+_ONE_LEADER = {'pakistan defence minister': 'Pakistan\u2019s defense minister warned India this week.', 'pakistan army chief': 'Pakistan\u2019s army chief warned India this week.',
+               'pakistan army spokesman': 'Pakistan\u2019s army warned India this week.', 'pakistan prime minister': 'Pakistan\u2019s prime minister warned India this week.',
+               'pakistan foreign minister': 'Pakistan\u2019s foreign ministry warned India this week.', 'pakistan party leader': 'A political leader in Pakistan warned India this week.',
+               'india defence minister': 'India\u2019s defense minister warned Pakistan this week.', 'india prime minister': 'India\u2019s prime minister warned Pakistan this week.',
+               'india home minister': 'India\u2019s home minister warned Pakistan this week.', 'india foreign minister': 'India\u2019s foreign ministry warned Pakistan this week.',
+               'india army chief': 'India\u2019s military chiefs warned Pakistan this week.', 'india security adviser': 'India\u2019s security adviser warned Pakistan this week.',
+               '?': 'India or Pakistan warned the other this week.'}
 # A second sentence, used only when a saved headline says it.
 _ALSO = {
     'build_up': [
@@ -236,7 +249,8 @@ _TYPES = {
     'india': {
         'rules': {'lac_clash': 'kinetic', 'lac_buildup': 'kinetic', 'cross_border_strikes': 'kinetic', 'loc_fire': 'kinetic',
                   'kashmir_militancy': 'kinetic', 'china_claims': 'diplomatic', 'china_india_tension': 'diplomatic',
-                  'india_pak_threat': 'diplomatic', 'india_pak_tension': 'diplomatic',
+                  'india_pak_threat': 'diplomatic', 'india_pak_measure': 'diplomatic', 'india_pak_tension': 'diplomatic',
+                  'border_drone': 'kinetic', 'river_dispute': 'diplomatic', 'kashmir_unrest': 'governance',
                   'us_trade_coercion': 'economic', 'us_india_trade': 'economic'},
         'actors': {'adversary_crossreads': 'diplomatic', 'mea': 'diplomatic', 'armed_forces': 'kinetic',
                    'economic_statecraft': 'economic', 'pmo': 'governance', 'opposition': 'governance',
@@ -331,12 +345,25 @@ def _stored(theatre, raw, level):
     return best[:2] if best else None
 
 
+def _leaders_heard(theatre, raw):
+    """The leaders of India and Pakistan whose warnings are in the saved headlines."""
+    out = set()
+    if theatre in ('india', 'pakistan'):
+        for a in _saved(raw):
+            nt = _m.norm(_m.headline_of(a))
+            if _m.fire_rules(nt, _m.INDIA_VECTORS['pakistan_loc'], nt)[1] == 'india_pak_threat':
+                out.add(_m._K.speaker(_m.headline_of(a)))
+    return out - {'?'} if len(out) > 1 else out
+
+
 def _find(theatre, raw, level):
     """(rule, [headlines]) that best explains the level, or None."""
     groups, louder = {}, {}
+    leaders = _leaders_heard(theatre, raw)
     for a in _saved(raw):
         if _m.asking(a):
             continue
+        story = _m.story_kind(a) if theatre in ('india', 'pakistan') else {}
         nt = _m.norm(_m.headline_of(a))
         for lv, rule, rx in _NAMED.get(theatre, ()):
             if lv <= level and rx.search(a['title']):
@@ -344,8 +371,14 @@ def _find(theatre, raw, level):
         for actor, rules in _SETS.get(theatre, {}).items():
             if level > _STOPS_AT.get((theatre, actor), 6):
                 continue
+            if story.get('skip') and actor in _m._STORY_LINES:
+                continue
             lv, rule, _ = _m.fire_rules(nt, rules, nt)
             lv = min(lv, _STOPS_AT.get((theatre, actor), 6))
+            if story and actor == 'china_lac':
+                lv = min(lv, story['max'])
+            if rule == 'india_pak_threat' and len(leaders) < 2:
+                lv = min(lv, 2)                 # one leader is one source: the matcher holds it at L2
             if lv and rule in _SAY and not ((theatre, rule) in _THIRD_PARTY and _THIRD_PARTY[(theatre, rule)].search(a['title'])):
                 g = (groups if lv <= level else louder).setdefault((lv, rule), {})
                 g.setdefault((outlet(a) or '?').lower(), a)
@@ -451,6 +484,9 @@ def _build(theatre, raw, level, name):
         reason = say.get(theatre) if isinstance(say, dict) else say
         if reason:
             item, kind = arts[0], _pressure_type(theatre, raw, level, rule)
+            heard = _leaders_heard(theatre, raw) if rule == 'india_pak_threat' else ()
+            if len(heard) == 1:
+                reason = _ONE_LEADER.get(next(iter(heard)), reason)
             for rx, exact in _EXACT.get(rule, ()):
                 hit = next((a for a in arts if rx.search(_m.headline_of(a)) and not _DOUBT.search(a['title'])), None)
                 if hit:

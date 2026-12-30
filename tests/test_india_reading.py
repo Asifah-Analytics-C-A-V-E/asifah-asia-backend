@@ -21,9 +21,9 @@ DAM2 = ('China\'s Support to Pakistan and Brahmaputra Dam Project Strain India T
 
 # The live scan of Dec 30 2026, 19:30 UTC
 cn, pk, rep = read(ESSAY, FEWER, DAM1, DAM2)
-assert (cn, pk) == (2, 0), (cn, pk)
-assert rep['china_lac']['outlets'] == 1 and rep['china_lac']['rule'] == 'china_claims', rep['china_lac']
-print('ok  the live scan: the essay reads nothing, the Pentagon report is one source at L2')
+assert (cn, pk) == (1, 0), (cn, pk)
+assert rep['china_lac']['outlets'] == 1, rep['china_lac']
+print('ok  the live scan: the essay reads nothing, and a US report on last year never lifts India above L1')
 
 NOTHING = [
     ESSAY,
@@ -61,20 +61,10 @@ print('ok  %d real events still read L2' % len(EVENTS))
 two = lambda t: read((t, 'The Hindu'), (t + ' today', 'Mint'))[:2]
 assert two('China deploys more troops along LAC in eastern Ladakh') == (3, 0)
 assert two('Chinese and Indian troops clash at LAC in Tawang, soldiers killed') == (4, 0)
-assert two('Pakistan warns India of retaliation over water treaty') == (0, 3)
+assert two('Pakistan closes its airspace to India in retaliation') == (0, 3)
 assert two('Pakistan opens fire across Line of Control, ceasefire violation in Poonch') == (0, 4)
 assert two('Fewer troops at LAC as China and India pull back') == (0, 0)
-assert read(('Pentagon report: China builds up infrastructure and troops along LAC', 'Mint'), ('China adds troops, villages near LAC: Pentagon report', 'NDTV'))[0] == 2
+assert read(('Pentagon says China adds troops along LAC', 'Mint'), ('China adds troops, villages near LAC: Pentagon', 'NDTV'))[0] == 2
 assert read(('Pentagon report: China adds troops along LAC', 'Mint'), ('China deploys troops in eastern Ladakh, India says', 'NDTV'),
             ('Army: Chinese troops at Demchok, standoff', 'The Hindu'))[0] == 3
 print('ok  a build-up, a clash, a threat and fire across the line read as before; one report never confirms itself')
-
-# Pakistan's page borrows India's rules for its Kashmir line. It keeps the wider L2 rule, so its reading does not move.
-def pak_read(*stories):
-    arts = [{'title': t, 'source': {'name': o}, 'url': 'https://x.example/%d' % i} for i, (t, o) in enumerate(stories)]
-    return m.vector_cooccurrence('pakistan', arts)[0]
-
-
-assert pak_read(('India and Pakistan hold talks at the border', 'Dawn'))['kashmir'] == 2
-assert pak_read(('Opinion: India-Pakistan tensions', 'Dawn'))['kashmir'] == 2
-print('ok  only India\u2019s reading changes')

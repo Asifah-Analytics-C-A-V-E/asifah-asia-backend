@@ -264,6 +264,7 @@ ACTORS = {
             'lac', 'line of actual control', 'galwan', 'depsang', 'demchok',
             'tawang', 'arunachal', 'ladakh', 'siachen',
             'loc', 'line of control', 'uri', 'pathankot', 'pulwama',
+            'poonch', 'rajouri', 'kupwara', 'baramulla', 'pahalgam', 'infiltration bid', 'ceasefire violation', 'bsf',
             'cross-border', 'surgical strike', 'pre-emptive',
             'forward posture', 'mobilization', 'mobilisation',
             'integrated theatre command', 'jointness',
@@ -479,6 +480,15 @@ RSS_FEEDS = [
      'source': 'The Wire', 'weight': 0.85, 'language': 'en'},
     {'url': 'https://news.google.com/rss/search?q=site:theprint.in+(Pakistan+OR+China+OR+border+OR+BSF+OR+Kashmir)+when:7d&hl=en-IN&gl=IN&ceid=IN:en',
      'source': 'The Print', 'weight': 0.85, 'language': 'en'},
+    # Dec 30 2026: no feed here read Pakistan's press, and most searches go back three days. So on Dec 30 the scan had
+    # not seen the Dec 26 warning by Pakistan's defense minister, and three lanes now ask every outlet for the whole week:
+    # Pakistan's words to India, events in Kashmir, and the shared rivers.
+    {'url': 'https://news.google.com/rss/search?q=India+(Pakistan+OR+Islamabad)+(warns+OR+threat+OR+confrontation+OR+summons+OR+retaliation+OR+airspace)+when:7d&hl=en-PK&gl=PK&ceid=PK:en',
+     'source': 'GoogleNews: Pakistan on India', 'weight': 0.85, 'language': 'en', 'max_items': 40},
+    {'url': 'https://news.google.com/rss/search?q=(Kashmir+OR+Jammu+OR+%22Line+of+Control%22)+(terrorists+OR+militants+OR+infiltration+OR+ceasefire+OR+encounter+OR+firing+OR+drone)+when:7d&hl=en-IN&gl=IN&ceid=IN:en',
+     'source': 'GoogleNews: Kashmir', 'weight': 0.85, 'language': 'en', 'max_items': 40},
+    {'url': 'https://news.google.com/rss/search?q=India+Pakistan+(Chenab+OR+Jhelum+OR+%22Indus+Waters%22)+when:7d&hl=en-PK&gl=PK&ceid=PK:en',
+     'source': 'GoogleNews: rivers', 'weight': 0.85, 'language': 'en'},
     # Dec 21 2026: Scroll's own feed through Feedburner (scroll.in/feed.xml is 403)
     {'url': 'https://feeds.feedburner.com/ScrollinArticles.rss',
      'source': 'Scroll', 'weight': 0.80, 'language': 'en'},
@@ -851,14 +861,14 @@ TRIGGER_MAP = {
 # Analytics scales beyond a single tracker.
 
 import re as _re_specificity
+import kashmir_words as _KW
 
 SPECIFIC_GEOGRAPHIES_INDIA = [
     # LAC frontier
     'galwan', 'depsang', 'demchok', 'pangong', 'tawang', 'arunachal',
     'ladakh', 'siachen', 'sikkim', 'nathula', 'dokalam', 'doklam',
-    # LoC / Kashmir
-    'loc', 'line of control', 'uri', 'pulwama', 'pathankot',
-    'kashmir', 'jammu', 'srinagar', 'baramulla', 'kupwara', 'shopian',
+    # LoC / Kashmir: the shared list (kashmir_words.py, Dec 30 2026), Latin script only
+    'pathankot', 'kashmir', *[w for w in _KW.LINE + _KW.INDIAN_SIDE if w.isascii()],
     # Internal flashpoints
     'manipur', 'imphal', 'churachandpur', 'gyanvapi', 'ayodhya', 'mathura',
     # Naval / Indo-Pacific
@@ -1363,9 +1373,8 @@ def _build_own_signals(actor_results):
     # Kashmir LoC activity — armed_forces active AND mentions LoC/Kashmir
     kashmir_loc_active = (
         armed.get('level', 0) >= 2 and (
-            _has_phrase(armed, ['loc', 'line of control', 'kashmir',
-                                'jammu', 'srinagar', 'pulwama', 'uri'])
-            or _articles_mention(armed, ['loc', 'kashmir', 'कश्मीर'])
+            _has_phrase(armed, _KW.PLACES)
+            or _articles_mention(armed, _KW.PLACES)
         )
     )
 
@@ -2489,7 +2498,7 @@ def fetch_india_rhetoric_articles(days=3):
                 feed['url'], feed['source'],
                 weight=feed.get('weight', 0.85),
                 language=feed.get('language', 'en'),
-                max_items=20,
+                max_items=feed.get('max_items', 20),
             )
             all_articles.extend(arts)
             source_breakdown['rss'] += len(arts)
@@ -2555,7 +2564,7 @@ def fetch_india_rhetoric_articles(days=3):
             tg_msgs = fetch_asia_telegram_signals(hours_back=72, include_extended=True)
             india_kws = ['india', 'modi', 'jaishankar', 'rbi', 'kashmir',
                          'pakistan india', 'china india', 'lac', 'mea',
-                         'मोदी', 'مودی']
+                         'मोदी', 'مودی', *_KW.LINE, *_KW.INDIAN_SIDE, 'کشمیر', 'कश्मीर']
             tg_count = 0
             for msg in (tg_msgs or []):
                 text = ((msg.get('text') or '') + ' ' + (msg.get('title') or '')).lower()
