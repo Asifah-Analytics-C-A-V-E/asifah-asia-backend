@@ -451,8 +451,19 @@ def fire_rules(ntext, rules, ntitle=None):
                 break
             hits.append(h)
         else:
+            if r['name'] == 'baloch_attack' and ARMY_OPS[0] in r['exclude'] and _FORCES_AMBUSH.search(ntitle or body):
+                _shadow_ambush(ntitle or body)
             return r['level'], r['name'], hits
     return 0, None, None
+
+
+def _shadow_ambush(text):
+    """Shadow only (shadow_count.py): the army's own ambush fired the Balochistan attack rule."""
+    try:
+        import shadow_count
+        shadow_count.note('ambush', rule='baloch_attack', headline=str(text)[:160])
+    except Exception:
+        pass
 
 
 def corroborated_level(levels_by_outlet):
@@ -933,6 +944,15 @@ KP_WAR = ['troop*', 'soldier*', 'shells', 'shell', 'munition*', 'artillery', 'mi
 ARMY_OPS = [re.compile(r"^(?!.*(?:attack|storm|stormed|bomb|blast|ambush|suicide|firefight|gunmen|explosion|ied\b|hijack|siege|assault|raided|struck|hits?\b))"
                        r".*(?:separate operations|intelligence-based operation|\bibo\b|operations? against|killed in (?:an? )?operation|"
                        r"security forces kill|troops kill|forces neutrali[sz]e|terrorists killed in|militants killed in)", re.S)]
+
+# Dec 31 2026, shadow only (shadow_count.py): a narrower army-operation test. "Security forces ambushed
+# militants in Sibi" is the army's own operation, but the word "ambush" stops ARMY_OPS, so it reads as an
+# attack. This finds such headlines and notes them; it leaves nothing out until the fix is switched on.
+# The forces come first and the militants after, and "ambushed by" is never the army's own act.
+_FORCES_AMBUSH = re.compile(r"^(?!.*(?:attack|storm|stormed|bomb|blast|suicide|firefight|gunmen|explosion|ied\b|hijack|siege|assault|raided|struck|hits?\b))"
+                            r"(?!.*\bambush\w*\s+by\b)"
+                            r".*\b(?:security forces|forces|troops|soldiers|army|police|ctd|frontier corps|levies)\b[^.;:]{0,40}?"
+                            r"\bambush\w*\b[^.;:]{0,60}?\b(?:militants?|terrorists?|insurgents?|separatists?|khawarij)\b", re.S | re.I)
 
 PROFILES['dprk'] = {
     'kpa_missile_forces': [
