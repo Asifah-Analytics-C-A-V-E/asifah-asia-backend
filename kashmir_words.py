@@ -53,6 +53,19 @@ _SPEAKERS = [
 _SPEAKERS = [(side + ' ' + who, re.compile(rx, re.I)) for side, who, rx in _SPEAKERS]
 
 
+# The name of a newspaper is not a place. On Dec 31 2026 "Driver accused in Bengal crash killed in encounter | Hindustan Times Jammu -
+# newspaper" (a digital news stand) counted as a fight with militants in Kashmir, and India read L3.
+_CITY = r"(?:jammu|srinagar|kashmir|j&k|jammu (?:and|&) kashmir|delhi|new delhi|mumbai|chandigarh|amritsar|lucknow|patna|ranchi|kolkata|pune|punjab|city|main|early)"
+_PAPER = re.compile(r"\b(?:the )?(?:hindustan times|times of india|indian express|hindustan|dainik jagran|dainik bhaskar|amar ujala|punjab kesari|the hindu|the tribune|the statesman|"
+                    r"the pioneer|daily excelsior|state times|early times|greater kashmir|rising kashmir|kashmir (?:observer|times|life|reader|monitor|images|news service|media service)|"
+                    r"jammu links news)\b(?: " + _CITY + r"\b){0,2}(?:,? (?:edition|e-?paper))?(?: ?- ?newspaper)?", re.I)
+
+
+def without_paper(head):
+    """The headline without the name of a newspaper and its city edition."""
+    return _PAPER.sub(' ', head)
+
+
 def speaker(head):
     """Who the warning in a headline comes from: 'pakistan defence minister', or '?' when it names nobody."""
     hits = [(m.start(), key) for key, rx in _SPEAKERS for m in [rx.search(head)] if m]
@@ -100,7 +113,11 @@ PAKISTANI_TARGETS = PAKISTANI_SIDE + ['balakot', 'bahawalpur', 'muridke', 'sialk
                                       'terror camp*', 'बालाकोट', 'मुरीदके', 'बहावलपुर', 'بالاکوٹ']
 INDIAN_TARGETS = INDIAN_SIDE + ['pathankot', 'amritsar', 'adampur', 'bhuj', 'udhampur', 'ladakh']
 STRIKE = ['airstrike*', 'air strike*', 'air raid*', 'missile strike*', 'missile attack*', 'drone strike*', 'drone attack*', 'precision strike*', 'surgical strike*',
-          'operation sindoor', 'overnight strikes',
+          'overnight strikes',
+          # The name of the May 2025 operation is not a new strike. On Dec 31 2026 "India's 'Operation Sindoor' still underway: Bilawal
+          # Bhutto contradicts Pakistan's narrative" counted as India and Pakistan at war. A verb has to say that it starts or strikes now.
+          re.compile(r"^(?!.*\b(?:plan\w*|will|would|could|may|might|if|next|possible|ready|how|why)\b).*\b(?:launches|begins|starts|resum(?:es|ed)|restart(?:s|ed)|strikes|hits(?! (?:out|back))|bombs|pounds)\b.{0,60}\boperation sindoor\b"),
+          re.compile(r"^(?!.*\b(?:plan\w*|will|would|could|may|might|if|next|possible)\b).*\boperation sindoor 2"),
           re.compile(r"\b(?:fir(?:es|ed|ing)|launch(?:es|ed|ing)?|rain(?:s|ed)?|lobs?)\b.{0,30}\b(?:missiles?|drones? and missiles?|missiles? and drones?)\b"),
           re.compile(r"\bmissiles?\b.{0,20}\b(?:hit|hits|strike|strikes|struck|intercepted|slam|pound)\b"),
           re.compile(r"\b(?:jets?|warplanes?|air force|iaf|paf|fighters?)\b.{0,20}\b(?:strikes?|struck|bombs?|bombed|attacks?|attacked|hits?|pounds?|pounded|targets?)\b"),

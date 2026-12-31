@@ -396,6 +396,25 @@ assert vector('pakistan_loc', ('Pakistan closes airspace to Indian airlines', 'D
 assert vector('china_lac', ("Pentagon warns India about China: Pakistan backing, 'core interest' in Arunachal", 'Mid-Day'))['level'] <= 1
 print('ok  the live scan of Dec 31 2026 is L2, and a new closure in two outlets is L3')
 
+# The live scan of Dec 31 2026, 18:09Z: L3 then. The name of a newspaper is not a place, and the name of the May 2025 operation is not a strike.
+AFTERNOON = [("India's 'Operation Sindoor' still underway: Bilawal Bhutto contradicts Pakistan's narrative", 'NewsBytes'),
+             ('Driver accused in Bengal crash killed in encounter | Hindustan Times Jammu - newspaper', 'Magzter'),
+             ('Asif warns of confrontation with India', 'The Express Tribune'),
+             ("'Why Pick Fight With India?': Turkish MP Questions Erdogan's Saudi-Pak Love, Warns of EU Trade Deal", 'The Times of India'),
+             ('Chenab swells after India releases dam water', 'The Express Tribune'),
+             ('PDMA blames India\u2019s unannounced water release for Chenab flooding', 'The Nation')]
+assert vector('pakistan_loc', *AFTERNOON)['level'] == 2, vector('pakistan_loc', *AFTERNOON)
+assert vector('pakistan_loc', *AFTERNOON[:2])['level'] == 0
+ENCOUNTER = [('Two terrorists killed in Kulgam encounter | Hindustan Times Jammu - newspaper', 'Magzter'), ('Encounter breaks out in Kulgam, two militants killed', 'NDTV')]
+assert vector('pakistan_loc', *ENCOUNTER)['level'] == 3
+assert vector('pakistan_loc', ('India launches Operation Sindoor 2.0 against Pakistan', 'NDTV'), ("India strikes Pakistan's Bahawalpur under Operation Sindoor", 'ANI'))['level'] == 5
+for head, want in (('Pakistan says it is ready if India resumes Operation Sindoor', 0), ('Operation Sindoor not over, only paused, says Rajnath Singh to Pakistan', 0),
+                   ('India launched Operation Sindoor to avenge Pahalgam, Modi tells Pakistan', 0), ('India resumes Operation Sindoor, strikes nine sites in Pakistan', 5),
+                   ('Naxal commander killed in Bastar encounter | Kashmir Observer', 0), ('Militants kill Rising Kashmir editor in Srinagar', 3)):
+    got = vector('pakistan_loc', (head, 'A'), (head, 'B'))['level']
+    assert got == want, (want, got, head)
+print('ok  a newspaper named after Jammu places no story, and an operation needs a verb that starts it')
+
 # A shared river needs an act or an accusation, in two outlets.
 RIVER = [('Chenab swells after India releases dam water', 'The Express Tribune'), ('PDMA blames India\u2019s unannounced water release for Chenab flooding', 'The Nation')]
 assert vector('pakistan_loc', RIVER[0])['level'] == 1 and vector('pakistan_loc', RIVER[0], (RIVER[0][0], 'The Express Tribune'))['level'] == 1

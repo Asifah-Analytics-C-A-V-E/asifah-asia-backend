@@ -1212,7 +1212,8 @@ def _scan(articles, ladders):
             outlet = own_outlet
             if kind and k in _STORY_LINES and kind['skip']:
                 continue
-            lvl, rname, ev = fire_rules(nt, rules, norm(headline_of(a)))
+            head = headline_of(a)
+            lvl, rname, ev = fire_rules(nt, rules, norm(_K.without_paper(head) if k in _STORY_LINES else head))
             if not lvl:
                 continue
             if kind and k in _STORY_LINES:
