@@ -115,7 +115,7 @@ BUILT_FROM = [
     (0, 'A year after Operation Sindoor: how the strikes killed terror camps in Pakistan'),
     (0, "Is Field Marshal Asim Munir Pakistan's New Napoleon?"),
     (0, "India's 2026 Foreign Policy: Trade Breakthrough, West Asia War And Diplomatic Balancing"),
-    (3, 'Pakistan extends airspace ban on Indian flights'),
+    (0, 'Pakistan extends airspace ban on Indian flights'),       # Dec 31 2026: extended every month since April 2025
     (3, 'India suspends Indus Waters Treaty with Pakistan'),
     (5, 'India launches missile strikes on Pakistan, eight killed'),
 ]
@@ -214,6 +214,111 @@ BIG_ATTACKS = [
     (0, 'Chenab in flood in Pakistan after rain in Indian-held Kashmir'),
     (2, 'India stops flow of Chenab to Pakistan'),
 ]
+# Dec 31 2026: the first live scan read India at L3 on an old airspace ban. A measure counts when it starts, not when it is
+# extended, eased or told again.
+OLD_MEASURES = [
+    (0, 'Air India plans Mumbai hub expansion to mitigate Pakistan airspace restrictions'),
+    (0, 'Pakistan Extends Airspace Ban on Indian Aircraft to December 24, Highlighting State Control of the Skies Under the Chicago Convention'),
+    (0, 'Pakistan extends airspace ban on Indian aircraft until January 24'),
+    (0, 'Pakistan again extends ban on Indian aircraft over its airspace'),
+    (0, 'Airspace ban on Indian aircraft extended by another month: PAA'),
+    (0, 'Pakistan issues Notam extending Indian aircraft ban till Dec 24'),
+    (0, 'Air India losses mount as Pakistan airspace stays closed'),
+    (0, 'India extends closure of airspace for Pakistani airlines by a month'),
+    (0, 'IndiGo reroutes flights after Pakistan airspace closure adds costs'),
+    (0, 'Pakistan reopens airspace to Indian airlines'),
+    (0, 'India extends visa ban on Pakistani nationals'),
+    (0, 'Visa suspension for Pakistanis continues, India says'),
+    (0, "India's trade ban on Pakistan remains in place a year on"),
+    (0, 'Indus Waters Treaty: Pakistan Vows to Protect Its Rights'),
+    (0, 'Indus Waters Treaty to stay in abeyance, India tells Pakistan'),
+    (0, 'Asim Munir Reiterates Pakistan’s Stand on Indus Waters'),
+    (0, 'Pakistan vows to protect Indus Waters Treaty rights'),
+    (0, "'हर कीमत पर लेंगे सिंधु का पानी...', न्यू ईयर मैसेज में आसिम मुनीर फिर नौटंकी करते नजर आए"),
+    (0, 'Services chiefs vow to crush terrorists, safeguard Pakistan’s sovereignty and water rights'),
+    (0, 'China eyes Arunachal, arms Pakistan with jets? US report flags growing threat to India'),
+    (0, 'Pakistan-linked Islamist terror networks regroup in Bangladesh, raising fresh threats to India along the eastern border'),
+    (0, 'Fitch downgrades growth forecast for India, Pakistan'),
+    (0, 'Pakistan mobilises support at UN over water dispute with India'),
+    (0, 'Hormuz blockade hits fuel supply in India and Pakistan'),
+    (0, '“India’s action will be unprecedented and decisive:” Rajnath Singh warns Pakistan against misadventure on border'),
+    (0, 'Pakistan bowlers retaliate as India post 300 in Asia Cup match'),
+    (0, 'India halts trade deal talks with US, Pakistan watches'),
+    (3, 'Pakistan closes airspace to Indian airlines after border clash'),
+    (3, 'India shuts airspace to Pakistani aircraft in fresh measure'),
+    (3, 'India bans Pakistani airlines from its airspace until February 23'),
+    (3, 'India expels Pakistani diplomats, gives them 48 hours to leave'),
+    (3, 'Pakistan downgrades diplomatic ties with India'),
+    (3, 'India suspends visa services for Pakistani nationals'),
+    (3, 'Pakistan suspends all trade with India'),
+    (3, 'India bans imports from Pakistan'),
+    (3, 'India closes Attari border crossing with Pakistan'),
+    (3, 'Pakistan mobilises troops along border with India'),
+    (3, 'India scraps Indus Waters Treaty for good'),
+    (3, 'Pakistan retaliates, closes border with India'),
+    (3, 'Asif warns of confrontation with India'),
+    (3, 'Pakistan army chief warns India against provocation, says Islamabad will respond'),
+    (3, 'Pakistan will retaliate if India attacks, army chief says'),
+    (3, 'Pakistan expands India trade ban to include transit export from third countries'),
+    (3, 'India and Pakistan expel each other’s citizens as fears grow of military escalation over Kashmir attack'),
+    (3, "India and Pakistan cancel visas for each other's nationals as tensions rise after Kashmir attack"),
+    (3, 'India revokes visas for Pakistanis'),
+    (3, 'Pakistan scraps visas for Indian nationals, suspends trade, closes airspace'),
+    (3, 'Pak suspends Shimla Accord, shuts borders with India'),
+    (3, 'Pakistan suspends trade and closes borders with India as Kashmir tensions escalate'),
+    (3, 'Pahalgam attack: Pakistan suspends all visas for Indians, closes airspace to Indian airlines'),
+    (3, 'Pakistan expels Indian High Commissioner Ajay Bisaria'),
+    (3, 'Pakistan expels Indian envoy, suspends trade ties with India'),
+    (3, 'Pakistan formally suspends trade relations with India'),
+    (3, 'Pak expels Indian envoy; downgrades diplomatic ties'),
+    (3, 'Pakistan partially closes airspace, expels Indian envoy in retaliation to Kashmir policy'),
+    (3, 'Pakistan bans all ports to Indian flag carriers in tit-for-tat move'),
+    (3, 'Delhi bans trade, shipping, mail with Islamabad'),
+    (3, 'India bans imports from Pakistan, Pakistani ships from entering its ports'),
+    (3, 'India imposes ban on Pakistani ships amid rising tensions'),
+    (3, 'India slaps ban on Pak imports, suspends shipping, postal links'),
+    (3, 'India and Pakistan halt maritime trade'),
+    (3, 'India suspends exchange of all categories of inbound mail, parcels from Pakistan'),
+    (0, 'Pakistan Extends Airspace Ban on Indian Aircraft Until July 2026: Which Airlines Are Affected'),
+    (0, 'Pakistan Airspace Ban 2026 Extended: Indian Airlines Still Blocked'),
+    (0, "Pakistan's Airspace Closure to Indian Airlines: Where Things Stand in September 2026"),
+    (0, 'Pakistan Airports Authority Extends Airspace Ban on Indian Commercial Flights'),
+    (0, 'Pakistan extends airspace ban on Indian carriers, disrupting West-bound flight corridors'),
+    (0, 'The Pakistan-India Airspace Ban'),
+    (0, 'These are the 5 actions India has taken against Pakistan'),
+    (3, 'India cancels visas of Pakistani nationals, orders them to leave by April 27'),
+    (3, 'Pakistan shuts airspace for Indian airlines, suspends trade'),
+    (3, 'India closes airspace to Pakistani airlines until May 23'),
+    (3, 'Pakistan orders Indian defence attaches to leave, closes Wagah border'),
+    (3, 'India declares Pakistani official persona non grata'),
+    (3, 'Pakistan and India recall envoys'),
+    (3, 'India halts all postal exchange with Pakistan'),
+    (3, 'India withdraws most favoured nation status to Pakistan'),
+    (3, 'India raises customs duty on Pakistani goods to 200%'),
+    (0, 'India and Pakistan exchange lists of nuclear installations'),
+    (0, 'India and Pakistan exchange lists of prisoners'),
+    (0, 'Pakistan bans Indian films from cable TV'),
+    (0, 'India suspends IPL as tension with Pakistan grows'),
+    (0, 'Pakistani singer banned in India returns to stage'),
+    (0, 'India to auction ports stake; Pakistan’s Gwadar lags'),
+    (0, 'India cuts interest rates as Pakistan holds'),
+    (0, 'India bans onion exports; Pakistan traders gain'),
+    (0, 'Kartarpur corridor to stay closed, India says'),
+    (0, 'Pakistan stops short of naming India in UN speech'),
+    (0, 'Fog halts flights in Delhi, Lahore; India, Pakistan airports hit'),
+    (3, 'India shuts consulate-linked visa centre, cancels all Pakistani visas'),
+    (3, 'Pakistan closes border with India, trade halted'),
+    (3, 'India bans Pakistani vessels from its ports'),
+    (3, 'India expels two Pakistani High Commission staffers for spying'),
+    (0, 'India bans 59 Chinese apps; Pakistan reviews its own list'),
+    (0, "India blocks Pakistani YouTube channels' return after review"),
+    (0, 'Pakistan stops polio drive in Lahore as India watches'),
+    (0, 'India closes gap on Pakistan in hockey rankings'),
+    (0, 'India scraps tax on small cars, Pakistan raises it'),
+    (0, 'Pakistan suspends mobile services for Muharram; India on alert'),
+    (0, 'Pakistan halts flights to Gulf over missile alert; India follows'),
+    (0, 'India cuts tariffs on US goods while Pakistan waits'),
+]
 # Real headlines from 2019, 2024 and 2025, put aside before the patterns were written. None was used to correct them.
 PAST_CRISES = [
     (5, 'Indian air strikes target militants in Pakistan'),
@@ -246,13 +351,13 @@ PAST_CRISES = [
 
 
 def vector(line, *stories, days=1):
-    tracker = 'india' if line == 'pakistan_loc' else 'pakistan'
+    tracker = 'pakistan' if line == 'kashmir' else 'india'
     arts = [{'title': t, 'source': {'name': o}, 'url': 'https://x.example/%d' % i, 'publishedAt': (NOW - timedelta(days=days)).isoformat()}
             for i, (t, o) in enumerate(stories)]
     return m.vector_cooccurrence(tracker, arts)[1]['vectors'][line]
 
 
-for name, rows in (('built from', BUILT_FROM), ('checked with', CHECKED_WITH), ('extended with', BIG_ATTACKS), ('tried on, 2019 to 2025', PAST_CRISES)):
+for name, rows in (('built from', BUILT_FROM), ('checked with', CHECKED_WITH), ('extended with', BIG_ATTACKS), ('told apart, old and new measures', OLD_MEASURES), ('tried on, 2019 to 2025', PAST_CRISES)):
     for want, title in rows:
         for line in ('pakistan_loc', 'kashmir'):
             got = max([e['level'] for e in vector(line, (title, 'Dawn'))['examples']], default=0)
@@ -278,6 +383,18 @@ FIRE = ('Pakistan Violates Ceasefire Along LoC in Rajouri; Indian Army Responds 
 assert vector('pakistan_loc', FIRE)['level'] == 2
 assert vector('pakistan_loc', FIRE, ('Pakistani troops resort to unprovoked firing along LoC', 'NDTV'))['level'] == 4
 print('ok  fire across the line is L4 in two outlets')
+
+# The live scan of Dec 31 2026, 14:30Z: five of its headlines, L3 then. One warning by one leader is L2.
+LIVE = [('Air India plans Mumbai hub expansion to mitigate Pakistan airspace restrictions', 'FlightGlobal'),
+        ('Pakistan Extends Airspace Ban on Indian Aircraft to December 24, Highlighting State Control of the Skies Under the Chicago Convention', 'Avi-Go'),
+        ('\u201cIndia\u2019s action will be unprecedented and decisive:\u201d Rajnath Singh warns Pakistan against misadventure on border', 'DD News'),
+        ('Asif warns of confrontation with India', 'The Express Tribune'),
+        ('China eyes Arunachal, arms Pakistan with jets? US report flags growing threat to India', 'DNA India')]
+assert vector('pakistan_loc', *LIVE)['level'] == 2 and vector('pakistan_loc', *LIVE)['outlets'] == 1
+assert vector('pakistan_loc', ('Pakistan closes airspace to Indian airlines', 'Dawn'), ('Pakistan shuts airspace to Indian aircraft', 'Geo'))['level'] == 3
+assert vector('pakistan_loc', ('Pakistan closes airspace to Indian airlines', 'Dawn'))['level'] == 2
+assert vector('china_lac', ("Pentagon warns India about China: Pakistan backing, 'core interest' in Arunachal", 'Mid-Day'))['level'] <= 1
+print('ok  the live scan of Dec 31 2026 is L2, and a new closure in two outlets is L3')
 
 # A shared river needs an act or an accusation, in two outlets.
 RIVER = [('Chenab swells after India releases dam water', 'The Express Tribune'), ('PDMA blames India\u2019s unannounced water release for Chenab flooding', 'The Nation')]

@@ -56,7 +56,7 @@ import army_toll
 import kashmir_words as _K      # Kashmir's places, acts and leaders, one list for two pages
 import strike_words as _SW     # who struck: a state, an army, jets, drones
 
-MATCHER_VERSION = '1.8.0'   # Dec 30 2026: India: a border alone is not tension, fewer troops is not a build-up, last year's US report is no event; Kashmir's words in one list (India and Pakistan). Dec 28 2026: dead militants are not an attack, and ten or more people killed is L4 (Pakistan); gunmen who kill, and a Baloch group's own claim; and a mine blast, a crash or a fire is not an attack (Pakistan)
+MATCHER_VERSION = '1.8.1'   # Dec 30 2026: India: a border alone is not tension, fewer troops is not a build-up, last year's US report is no event; Kashmir's words in one list (India and Pakistan). Dec 28 2026: dead militants are not an attack, and ten or more people killed is L4 (Pakistan); gunmen who kill, and a Baloch group's own claim; and a mine blast, a crash or a fire is not an attack (Pakistan)
 
 
 # ----------------------------------------------------------------------------
@@ -870,11 +870,12 @@ INDIA_VECTORS = {
         _R('kashmir_militancy', 3, [_K.PLACES + ['ihk', 'iiojk'], _K.MILITANCY],
            exclude=[w for w in _K.NOT_KASHMIR if w not in ('gorge', 'plunge*')] + _K.MISHAP + ['protest*'], title=True),
         # What one country does to the other. Talk about the water treaty is a standing position; an act on it is not.
-        _R('india_pak_measure', 3, [_K.PAKISTAN, _K.INDIA, _K.MEASURE], exclude=_K.NOT_KASHMIR, title=True),
-        _R('india_pak_measure', 3, [_K.INDIA + _K.PAKISTAN, _K.TREATY, _K.TREATY_ACT], exclude=_K.NOT_KASHMIR, title=True),
+        _R('india_pak_measure', 3, [_K.PAKISTAN, _K.INDIA, _K.MEASURE], exclude=_K.NOT_KASHMIR + _K.STANDING, title=True),
+        _R('india_pak_measure', 3, [_K.INDIA + _K.PAKISTAN, _K.TREATY, _K.TREATY_ACT], exclude=_K.NOT_KASHMIR + _K.STANDING, title=True),
         # What one leader says to the other country. In _scan() one leader is one source, however many outlets carry it:
         # one leader's warning is L2 for the seven days of the scan, and L3 needs two leaders (Dec 30 2026).
-        _R('india_pak_threat', 3, [_K.PAKISTAN + [_K.ASIF], _K.INDIA, _K.WARNING], exclude=_K.NOT_CONFLICT + _K.NOT_YET + _K.AFGHAN + _K.RIVERS + ['flood*'], title=True),
+        _R('india_pak_threat', 3, [_K.PAKISTAN + [_K.ASIF], _K.INDIA, _K.WARNING], 
+           exclude=_K.NOT_CONFLICT + _K.NOT_YET + _K.AFGHAN + _K.RIVERS + ['flood*'] + _K.NOT_A_WARNING + _K.RETOLD_WARNING, title=True),
         # Dec 24 2026: a diplomat summoned, or an intruder shot on the border, reads L2 too.
         _R('india_pak_tension', 2, [_K.PAKISTAN + ['intruder*'], _K.INDIA, _K.TENSION], exclude=_K.NOT_KASHMIR, title=True),
         _R('india_pak_tension', 2, [_K.PAKISTAN, _K.INDIA, ['border', 'talks'] + _K.LINE, AT_THE_BORDER], exclude=_K.NOT_KASHMIR, title=True),
@@ -1133,12 +1134,16 @@ def _leaders(per, carried):
         per['river'] = 1                    # one outlet's story on a shared river moves nothing
 
 
+LAST_STORIES = {}       # {line: ['L3 rule | outlet | headline', ...]} of the last scan, for the log and for nothing else
+
+
 def _scan(articles, ladders):
     per = {k: {} for k in ladders}
     rule_at = {k: {} for k in ladders}
     examples = {k: [] for k in ladders}
     fired = {k: 0 for k in ladders}
     claims = {k: [] for k in ladders}
+    counted = {k: [] for k in ladders}
     carried = {}                            # which outlets carry each leader's warning
     for a in articles:
         nt = norm(_text(a))
@@ -1155,7 +1160,10 @@ def _scan(articles, ladders):
                 if lvl < kind['min']:
                     continue
                 if kind['source'] and k == 'china_lac':
-                    outlet, lvl = kind['source'], min(lvl, kind['max'])
+                    # "Pentagon warns India about China" is a US opinion of the two, not tension between them.
+                    outlet, lvl = kind['source'], min(lvl, 1 if rname == 'china_india_tension' else kind['max'])
+                if kind['source'] and k != 'china_lac' and rname in ('india_pak_threat', 'india_pak_tension'):
+                    continue                # what a US report says about China, Pakistan and India is no warning
                 if rname == 'india_pak_threat':
                     if _said_long_ago(a):
                         continue
@@ -1174,6 +1182,7 @@ def _scan(articles, ladders):
             if lvl >= 4 and ev and any(_past_event(norm(e).rstrip('*'), nt) for e in ev if e in _NAMED_DRILLS):
                 lvl = 1                     # last year's named drill, retold
             fired[k] += 1
+            counted[k].append((lvl, f'L{lvl} {rname} | {outlet} | {headline_of(a)[:110]}'))
             if lvl > per[k].get(outlet, 0):
                 per[k][outlet] = lvl
             rule_at[k].setdefault(lvl, rname)
@@ -1184,6 +1193,7 @@ def _scan(articles, ladders):
                                     'url': a.get('url', ''),
                                     'source': src.get('name', '') if isinstance(src, dict) else str(src or ''),
                                     'publishedAt': a.get('publishedAt') or a.get('published') or ''})
+    LAST_STORIES.update({k: [t for _, t in sorted(v, key=lambda x: -x[0])] for k, v in counted.items()})
     out = {}
     for k in ladders:
         _leaders(per[k], carried)

@@ -2684,6 +2684,9 @@ def run_india_rhetoric_scan():
                          'publishedAt': e['publishedAt'], 'level': e['level'], 'trigger': str(e['rule']).replace('_', ' ')}
                         for e in _ex if e['level'] >= 2][:3]
             print(f"[India Rhetoric] cooc vectors: {vector_levels}")
+            for _line in ('pakistan_loc', 'china_lac'):     # Dec 31 2026: the log names every headline behind these two lines
+                for _story in _ASM.LAST_STORIES.get(_line, [])[:15]:
+                    print(f"[India Rhetoric] {_line}: {_story}")
         except Exception as _e:
             print(f"[India Rhetoric] cooc error: {str(_e)[:80]}")
 

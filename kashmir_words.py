@@ -30,9 +30,9 @@ RIVERS = ['chenab', 'jhelum', 'indus', 'ravi river', 'sutlej', 'neelum river', '
 TREATY = ['indus waters', 'indus water treaty', 'water treaty', 'iwt', 'سندھ طاس', 'सिंधु जल']
 
 # ---------------------------------------------------------------- countries and the people who speak for them
-INDIA = ['india', "india's", 'indian', 'new delhi', 'delhi', 'modi', 'jaishankar', 'rajnath', 'indian army', 'iaf', 'bsf', 'بھارت', 'بھارتی',
+INDIA = ['india', "india's", 'indian', 'indians', 'new delhi', 'delhi', 'modi', 'jaishankar', 'rajnath', 'indian army', 'iaf', 'bsf', 'بھارت', 'بھارتی',
          'انڈیا', 'مودی', 'भारत', 'भारतीय', 'बीएसएफ']
-PAKISTAN = ['pakistan', "pakistan's", 'pakistani', 'pak', 'islamabad', 'rawalpindi', 'shehbaz', 'munir', 'ispr', 'pakistan army', 'paf',
+PAKISTAN = ['pakistan', "pakistan's", 'pakistani', 'pakistanis', 'pak', 'islamabad', 'rawalpindi', 'shehbaz', 'munir', 'ispr', 'pakistan army', 'paf',
             'khawaja asif', 'ishaq dar', 'bilawal', 'پاکستان', 'پاکستانی', 'پاک فوج', 'خواجہ آصف', 'عاصم منیر', 'وزیر دفاع', 'पाकिस्तान',
             'पाकिस्तानी', 'पाक']
 ASIF = re.compile(r"^asif\b|\basif (?:warns|says|threatens)")      # the defense minister by his last name alone
@@ -114,9 +114,34 @@ WARNING = ['warn*', 'threat', 'threats', 'threaten*', 'confrontation', 'military
            'painful consequences', 'far-reaching', 'befitting', 'crushing response', 'decisive response', 'stronger response', 'strong response',
            'prepared to strike', 'bigger strike', 'was just a trailer', 'will not spare', re.compile(r"\bteach\w* .{0,25}lesson"),
            'ٹکراؤ', 'تصادم', 'خبردار', 'دھمکی', 'انتباہ', 'منہ توڑ جواب', 'चेतावनी', 'धमकी', 'करारा जवाब', 'मुंहतोड़']
-MEASURE = ['retaliat*', 'expel*', 'downgrad*', 'mobiliz*', 'mobilis*', 'airspace', 'recalls envoy', 'recalls high commissioner', 'closes border',
-           'suspends visas', 'revokes visas', 'blockade*', 'فضائی حدود', 'हवाई क्षेत्र']
-TREATY_ACT = ['suspends', 'suspended', 'scraps', 'scrapped', 'revokes', 'halts', 'stops', 'blocks', 'cuts off', 'withdraws', 'tears up', 'freezes']
+WARNING += [re.compile(r"\b(?:will|would|vows? to|ready to|threatens to) retaliate\b")]
+# A noun is not a warning: "raising fresh threats to India", "US report flags growing threat to India".
+NOT_A_WARNING = [re.compile(r"\b(?:rais(?:e|es|ing)|pos(?:e|es|ed|ing)|fac(?:e|es|ing)|flags|flagged|growing|rising|emerging|bigg(?:er|est)|major|terror) (?:\w+ ){0,2}threats?\b(?! (?:to|of) (?:attack|strike|war)\b)")]
+# A MEASURE IS NEW ON THE DAY THAT IT STARTS. On Dec 31 2026 India read L3 on "Pakistan extends airspace ban" (extended every
+# month since April 2025) and on an airline's plans around it. So a verb has to say that one side starts it now.
+_STARTS = (r"(?:closes|closed|shuts|bans|banned|bars|barred|blocks|suspends|revokes|cancels|scraps|halts|stops|cuts|"
+           r"and (?:pakistan|india) (?:close|shut|ban|bar|suspend|revoke|cancel|scrap|halt|stop|cut))")
+MEASURE = [re.compile(rf"\b{_STARTS}\b.{{0,45}}\bairspace\b|\bairspace (?:closed|shut)\b"),
+           re.compile(rf"\b{_STARTS}\b.{{0,20}}\b(?:visas?|borders?|attari|wagah|crossings?|ports?|ships?|vessels?|shipping|accord|agreement)\b"),
+           re.compile(rf"\b{_STARTS}\b.{{0,20}}\b(?:imports?|exports?|flights?)\b.{{0,12}}\b(?:from|to|with|between) (?:pakistan|india)\b"),
+           re.compile(rf"\b{_STARTS}\b.{{0,60}}\b(?:mails?|parcels?|postal)\b"), re.compile(r"\b(?:imposes|slaps|orders|announces)\b.{0,25}\bban\b"),
+           re.compile(r"\b(?:expands|widens)\b.{0,20}\b(?:trade|airspace|visa|travel|shipping) ban\b"),
+           re.compile(rf"\b{_STARTS}\b.{{0,12}}\btrade\b(?! (?:deal|talks|pact))"),
+           re.compile(r"\bexpel(?:s|led|ling)?\b.{0,40}\b(?:citizens|high commissioner|diplomats?|envoys?|officials?|staff(?:ers?)?|high commission\w*|attach[eé]s?|ambassador|nationals)\b"),
+           re.compile(r"\bdowngrad(?:es|ed|ing)\b.{0,30}\b(?:ties|relations|missions?)\b"),
+           re.compile(r"\bmobili[sz](?:es|ed|ing)\b.{0,30}\b(?:troops|army|forces|reserves|tanks|reservists)\b|\b(?:troops|army|forces) mobili[sz]ed\b"),
+           re.compile(r"^(?!.*\b(?:warn\w*|will|would|could|vows?|if|threat\w*)\b).*\bretaliat(?:es|ed|ory|ion)\b"),
+           re.compile(r"\brecalls? (?:its |their )?(?:envoys?|high commissioners?|ambassadors?)\b"), 'naval blockade', 'persona non grata',
+           re.compile(r"\b(?:withdraws|revokes|ends|scraps)\b.{0,20}\bmost[- ]favou?red"), re.compile(r"\b(?:raises|imposes|slaps)\b.{0,20}\b(?:dut(?:y|ies)|tariffs?)\b.{0,8}\bon (?:pakistani|indian|all)\b"),
+           re.compile(r"(?:فضائی حدود|سرحد).{0,20}بند"), re.compile(r"(?:हवाई क्षेत्र|एयरस्पेस|सीमा).{0,20}बंद")]
+TREATY_ACT = ['suspends', 'scraps', 'scrapped', 'revokes', 'halts', 'stops', 'blocks', 'cuts off', 'withdraws', 'tears up', 'freezes']
+# A measure that goes on, ends or is told again, and what it costs an airline. None of it is a new act of this week.
+STANDING = ['extend*', 'extension*', 'renew*', 'prolong*', 'another month', 'one more month', 'further month', 'continu*', 'remain*', 'still', 'stay', 'stays', 'in place', 'abeyance',
+            'reopen*', 're-open*', 'lift', 'lifts', 'lifted', 'eases', 'easing', 'resum*', 'restor*', 'allows', 'losses', 'cost', 'costs', 'costing', 'revenue', 'profit*', 'mitigat*',
+            'rerout*', 're-rout*', 'longer route*', 'reiterat*', 'reaffirm*', 'months after', 'months since', 'cannot', "can't", 'last year', 'in 2025', 'april 2025', 'may 2025',
+            'hormuz', 'red sea', 'houthi*', 'توسیع', 'बढ़ाया', 'बढ़ाई', 'जारी']
+# Google News dates this April 2026 warning by India's defense minister Dec 29 2026.
+RETOLD_WARNING = [re.compile(r"^(?=.*rajnath)(?=.*unprecedented and decisive).+")]
 # What a river story has to say to be an event between the two countries. "Asks India to restore the treaty" is a standing position.
 # It is an act (water let go or held back) or an accusation. A river in flood is weather, and one outlet is not enough (_scan).
 WATER_ACT = ['releases', 'released', 'release', 'releasing', 'blame*', 'accus*', 'stops flow', 'stopped flow', 'halts flow', 'without notice', 'unannounced',
