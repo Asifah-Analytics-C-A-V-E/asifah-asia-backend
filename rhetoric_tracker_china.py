@@ -2410,6 +2410,10 @@ def run_china_rhetoric_scan():
         ('US seventh fleet Taiwan Japan JSDF strait', 'GNews:US Japan Taiwan EN'),
         ('China Taiwan reunification Xi Jinping force', 'GNews:Xi Taiwan EN'),
         ('Joint Sword Strait Thunder PLA exercise Taiwan', 'GNews:PLA Exercise EN'),
+        # Dec 31 2026: Beijing's own statements on Taiwan and on Cuba. No search asked for them, and the
+        # Taiwan Affairs Office read L0 in a week with a press conference.
+        ('Beijing says "Taiwan Affairs Office" OR "foreign ministry" OR "defense ministry" Taiwan', 'GNews:Beijing Statements EN'),
+        ('China Cuba strike condemns OR warns OR supports', 'GNews:China Cuba EN'),
     ]
     for query, label in gn_queries:
         try:
@@ -2427,6 +2431,7 @@ def run_china_rhetoric_scan():
         ('解放軍 台灣 演習 OR 武統 OR 圍台', 'GNews:PLA HK', 'zh-HK', 'HK'),
         ('駐港部隊 OR 國安法 OR 中美關係 解放軍', 'GNews:HK Security', 'zh-HK', 'HK'),
         ('东部战区 台湾 演习 OR 国台办 OR 外交部 台湾', 'GNews:PLA Mainland', 'zh-CN', 'CN'),
+        ('国防部 OR 外交部 发言人 古巴 OR 台湾', 'GNews:Beijing Statements ZH', 'zh-CN', 'CN'),
     ]
     for query, label, lang, gl in zh_queries:
         try:

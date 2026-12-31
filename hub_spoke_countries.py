@@ -209,6 +209,10 @@ def run(hub, country, articles, **extra):
     """Write spoke:<hub>:<country>. Returns the payload, or None. Never raises."""
     try:
         cfg = dict(LINES.get((hub, country), {}), **extra)
+        if (hub, country) == ('china', 'taiwan'):
+            # Dec 31 2026: "China is preparing to attack Taiwan. Is the world ready?" is a column, and it led this line.
+            import asia_signal_matcher as _asm
+            articles = [a for a in articles or [] if not _asm.asking(a)]
         return hub_spokes.update(hub, country, articles, source=extra.get('source') or 'hub_spoke_countries', **{k: v for k, v in cfg.items() if k != 'source'})
     except Exception as e:
         print('[Hub spokes] %s:%s skipped: %s' % (hub, country, str(e)[:120]))
