@@ -195,6 +195,14 @@ _THIRD_PARTY = {('philippines', 'beijing_words'): re.compile(r"\bback\w*\b.{0,20
 # water cannon attack put the Philippines at L3, and the regional page gave Sara Duterte's conviction as the reason.
 _STOPS_AT = {('philippines', 'duterte_faction'): 2}
 # A more exact first sentence, used only when a saved headline says it.
+# When the lead report is the army's own operation, the sentence says so. "Security forces successfully
+# ambushed militants in Sibi" (Dec 31 2026) read as "An attack hit Balochistan".
+_FORCES_OP = re.compile(r"\b(?:security forces|forces|troops|soldiers|army|police|ctd|fc|frontier corps|counter-?terrorism department)\b"
+                        r"(?:\s+\w+){0,3}?\s+(?:ambush\w*|kill\w*|neutrali[sz]\w*|eliminat\w*|raid\w*|foil\w*|repuls\w*|repel\w*|arrest\w*|captur\w*|target\w*)"
+                        r"(?:\s+\w+){0,3}?\s+(?:militants?|terrorists?|insurgents?|separatists?|fighters|attackers|khawarij|hideouts?)\b", re.I)
+_LEAD_EXACT = {
+    'baloch_attack': [(_FORCES_OP, 'Security forces fought militants in Balochistan, in southwest Pakistan, this week.')],
+}
 _EXACT = {
     'gray_zone': [(_CANNON, 'Chinese ships used a water cannon on a Philippine ship this week.')],
     'wps_presence': [(re.compile(r"\bchin(?:a|ese)\b.{0,40}\bpatrol\w*\b.{0,30}\bsabina\b", re.I),
@@ -484,6 +492,8 @@ def _build(theatre, raw, level, name):
         say = _SAY[rule]
         reason = say.get(theatre) if isinstance(say, dict) else say
         if reason:
+            if rule in _LEAD_EXACT:     # a real attack leads before the army's own operation
+                arts = sorted(arts, key=lambda a: any(rx.search(_m.headline_of(a)) for rx, _ in _LEAD_EXACT[rule]))
             item, kind = arts[0], _pressure_type(theatre, raw, level, rule)
             heard = _leaders_heard(theatre, raw) if rule == 'india_pak_threat' else ()
             if len(heard) == 1:
@@ -492,6 +502,9 @@ def _build(theatre, raw, level, name):
                 hit = next((a for a in arts if rx.search(_m.headline_of(a)) and not _DOUBT.search(a['title'])), None)
                 if hit:
                     reason, item = exact, hit
+            for rx, exact in _LEAD_EXACT.get(rule, ()):
+                if rx.search(_m.headline_of(item)):
+                    reason = exact
             for rx, more in _ALSO.get(rule, ()):
                 if any(rx.search(a['title']) for a in _saved(raw)):
                     reason += ' ' + more
