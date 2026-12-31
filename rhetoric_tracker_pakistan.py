@@ -56,6 +56,7 @@ try:
     import direct_feeds                 # Dec 27 2026: outlets' own feeds, read only when Google refuses a search
 except Exception:
     direct_feeds = None
+import kashmir_words as _KW      # Dec 30 2026: Kashmir's words, one list with the India page
 import asia_signal_matcher as _ASM   # Dec 24 2026: fresh, on-topic, two outlets (shared rules)
 import re
 from datetime import datetime, timezone, timedelta
@@ -303,11 +304,12 @@ ACTORS = {
             'modi pakistan', 'jaishankar pakistan', 'mea india',
             'india pakistan', 'indian army pakistan', 'rajnath singh pakistan',
             # Kashmir / LoC
-            'line of control', 'loc kashmir', 'kashmir infiltration',
-            'kashmir militants', 'jammu kashmir', 'article 370',
-            'kashmir ceasefire', 'kashmir shelling',
+            # Dec 30 2026: the shared list for the line itself and the Indian side (kashmir_words.py). The old two-word
+            # phrases found no story in the scans of that week.
+            *_KW.LINE, *_KW.INDIAN_SIDE, 'kashmir infiltration', 'kashmir militants', 'article 370', 'kashmir ceasefire',
+            'indian forces', 'indian troops', 'bsf',
             # Indus Waters
-            'indus waters treaty', 'indus river dispute',
+            'indus waters', 'indus river dispute', 'india releases water', 'سندھ طاس',
             # Cross-border
             'india surgical strike', 'balakot', 'pulwama',
             # Hindi / Urdu
@@ -481,29 +483,28 @@ ACTORS = {
 # Each ladder maps L0 (baseline) → L5 (active conflict / crisis)
 # Triggers are matched as substrings (lowercased)
 
+# Dec 30 2026: the Kashmir line is read from headlines by asia_signal_matcher.py, with the words in kashmir_words.py.
+# These phrases stay as a second reader of the text. Out: "kashmir strike" (a shopkeepers' strike or a snow day read as L5)
+# and "india pakistan war" (the 1971 war is retold every December).
 KASHMIR_LOC_TRIGGERS = {
-    5: [  # Active war or major incident
-        'kashmir war', 'india pakistan war',
-        'mass casualty kashmir', 'kashmir strike',
+    5: [  # Active war
+        'india declares war on pakistan', 'pakistan declares war on india',
+        'war breaks out between india and pakistan',
     ],
     4: [  # Heavy exchange of fire / mobilization
-        'loc heavy shelling', 'loc casualties', 'loc artillery exchange',
-        'kashmir mobilization', 'india pakistan mobilization',
+        'loc heavy shelling', 'loc casualties', 'loc artillery exchange', 'heavy shelling along the line of control',
+        'artillery duel along the line of control', 'kashmir mobilization', 'india pakistan mobilization',
         'troops kashmir border',
     ],
-    3: [  # Cross-LoC firing / specific incident
-        'loc firing', 'loc ceasefire violation', 'loc shelling',
-        'kashmir infiltration claim', 'pakistan crosses loc',
-        'india crosses loc',
+    3: [  # Fire across the line, or a crossing
+        'loc firing', 'loc ceasefire violation', 'loc shelling', 'ceasefire violation along loc', 'ceasefire violation along the loc',
+        'ceasefire violation along the line of control', 'firing along the line of control', 'pakistan crosses loc', 'india crosses loc',
+        'kashmir infiltration claim',
     ],
     2: [  # Rhetorical escalation
-        'kashmir threats', 'kashmir warning', 'india warns pakistan kashmir',
-        'pakistan warns india kashmir', 'kashmir martyrs',
+        'kashmir threats', 'kashmir warning', 'india warns pakistan', 'pakistan warns india',
     ],
-    1: [  # Routine reference
-        'kashmir', 'line of control', 'jammu kashmir',
-        'azad kashmir', 'kashmir issue',
-    ],
+    1: _KW.PLACES + ['kashmir issue', 'article 370'],     # Routine reference
 }
 
 AFGHAN_BORDER_TRIGGERS = {
@@ -798,7 +799,8 @@ RHETORIC_RSS_FEEDS = [
     # Dec 21 2026: Reuters World removed -- Reuters shut its public RSS feeds.
     # Targeted Google News queries
     ("https://news.google.com/rss/search?q=Pakistan+Army+ISPR+COAS+2026&hl=en&gl=US&ceid=US:en", 1.0),
-    ("https://news.google.com/rss/search?q=Kashmir+LoC+India+Pakistan+2026&hl=en&gl=US&ceid=US:en", 1.0),
+    ("https://news.google.com/rss/search?q=(Kashmir+OR+%22Line+of+Control%22)+(India+OR+Pakistan)+(firing+OR+ceasefire+OR+infiltration+OR+militants+OR+killed+OR+protest)&hl=en&gl=US&ceid=US:en", 1.0),
+    ("https://news.google.com/rss/search?q=India+Pakistan+(warns+OR+threat+OR+confrontation+OR+summons+OR+%22Indus+Waters%22+OR+Chenab)&hl=en&gl=US&ceid=US:en", 1.0),
     ("https://news.google.com/rss/search?q=TTP+Pakistan+Afghanistan+border+2026&hl=en&gl=US&ceid=US:en", 1.0),
     ("https://news.google.com/rss/search?q=Pakistan+nuclear+missile+test+2026&hl=en&gl=US&ceid=US:en", 1.0),
     ("https://news.google.com/rss/search?q=Balochistan+BLA+Gwadar+CPEC+2026&hl=en&gl=US&ceid=US:en", 1.0),
@@ -1648,7 +1650,7 @@ def run_pakistan_rhetoric_scan():
                 'pakistan', 'pakistani', 'ispr', 'islamabad', 'kashmir', 'line of control',
                 'imran khan', 'ttp', 'balochistan', 'baloch',
                 'gwadar', 'cpec', 'rawalpindi', 'durand',
-                'پاکستان', 'भारत पाकिस्तान',
+                'پاکستان', 'भारत पाकिस्तान', *_KW.LINE, *_KW.PAKISTANI_SIDE, 'کشمیر',
             ]
             tg_count = 0
             for msg in (tg_msgs or []):

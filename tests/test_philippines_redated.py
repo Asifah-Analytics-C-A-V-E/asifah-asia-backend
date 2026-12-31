@@ -109,8 +109,10 @@ def level_of(articles):
 before, china_before = level_of([dict(a) for a in LIVE])
 kept, stats = asm.fresh([dict(a) for a in LIVE], 'test')
 after, china_after = level_of(kept)
-check('before: the page reads L3, as it did live', before, 3)
-check('before: China at Sea reads L3', china_before, 3)
+# Live on Dec 28 the page read L3 here. Since Dec 30 2026 a patrol (the Lianhe Zaobao story) is L2 and L3 needs an act
+# on two outlets, so the replay reads L2 even with the re-dated copies, which are one outlet.
+check('before: the page reads L2 under the Dec 30 rule (L3 live on Dec 28)', before, 2)
+check('before: China at Sea reads L2 under the Dec 30 rule', china_before, 2)
 check('the gate leaves out the 8 Manila Standard copies', stats.get('dropped_redated'), 8)
 check('after: the page reads L2', after, 2)
 check('after: China at Sea reads L2', china_after, 2)

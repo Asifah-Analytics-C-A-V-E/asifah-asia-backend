@@ -1,5 +1,6 @@
 """
 direct_feeds_list.py -- Asifah Analytics, Asia backend
+v1.1.0 -- 30 December 2026: outlets that refuse this server are out, others are in their place
 v1.0.0 -- 27 December 2026
 
 The free public feeds that direct_feeds.py reads when Google News refuses a search.
@@ -7,6 +8,7 @@ The free public feeds that direct_feeds.py reads when Google News refuses a sear
 Each feed was opened on Dec 27 2026 and checked: it is the outlet's own address, it
 had stories of the last few days, and the stories had links and dates. Left out:
 sites that refuse automated reading, and sites that refuse this server (HTTP 403).
+Dec 30 2026, after three days of feed health: KabulNow answered 14 of 14 checks with no story.
 
 FEEDS
   name    the outlet's own name, as it is counted
@@ -26,8 +28,8 @@ BACKEND = 'asia'
 FEEDS = {
     'amu': {'name': 'Amu TV', 'url': 'https://amu.tv/feed/', 'lang': 'en',
         'aka': ('amu.tv',)},
-    'kabulnow': {'name': 'KabulNow', 'url': 'https://kabulnow.com/feed/', 'lang': 'en',
-        'aka': ('kabulnow.com', 'Kabul Now')},
+    'afintl': {'name': 'Afghanistan International', 'url': 'https://www.afintl.com/en/feed', 'lang': 'en',
+        'aka': ('afintl.com', 'Afghanistan International English')},
     'hasht': {'name': 'Hasht-e Subh', 'url': 'https://8am.media/eng/feed/', 'lang': 'en',
         'aka': ('8am.media', 'Hasht-e Subh Daily', '8AM Media')},
     'arabnewspk': {'name': 'Arab News', 'url': 'https://www.arabnews.pk/rss.xml', 'lang': 'en', 'region': True,
@@ -42,7 +44,7 @@ FEEDS = {
 
 COUNTRIES = {
     'afghanistan': {
-        'feeds': ['amu', 'kabulnow', 'hasht', 'arabnewspk', 'tribunepk', 'aje'],
+        'feeds': ['amu', 'afintl', 'hasht', 'arabnewspk', 'tribunepk', 'aje'],
         'words': ['afghan*', 'taliban*', 'kabul', 'kandahar', 'herat', 'mazar-i-sharif', 'jalalabad', 'nangarhar', 'badakhshan',
                   'panjshir', 'kunduz', 'helmand', 'khost', 'paktika', 'paktia', 'haqqani', 'hibatullah',
                   'akhundzada', 'iskp', 'is-k', 'isis-k', 'torkham', 'durand line']},
