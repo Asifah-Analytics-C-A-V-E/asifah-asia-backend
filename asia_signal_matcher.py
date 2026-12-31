@@ -55,8 +55,9 @@ from urllib.parse import urlparse
 import army_toll
 import kashmir_words as _K      # Kashmir's places, acts and leaders, one list for two pages
 import strike_words as _SW     # who struck: a state, an army, jets, drones
+import beijing_reads as _B     # who speaks, bans or drills in a headline on China
 
-MATCHER_VERSION = '1.8.1'   # Dec 30 2026: India: a border alone is not tension, fewer troops is not a build-up, last year's US report is no event; Kashmir's words in one list (India and Pakistan). Dec 28 2026: dead militants are not an attack, and ten or more people killed is L4 (Pakistan); gunmen who kill, and a Baloch group's own claim; and a mine blast, a crash or a fire is not an attack (Pakistan)
+MATCHER_VERSION = '1.9.0'   # Dec 31 2026: China and Taiwan: who speaks, who bans and who drills is read in the headline; a report on last year's drill is no drill (beijing_reads.py). Dec 30 2026: India: a border alone is not tension, fewer troops is not a build-up, last year's US report is no event; Kashmir's words in one list (India and Pakistan). Dec 28 2026: dead militants are not an attack, and ten or more people killed is L4 (Pakistan); gunmen who kill, and a Baloch group's own claim; and a mine blast, a crash or a fire is not an attack (Pakistan)
 
 
 # ----------------------------------------------------------------------------
@@ -419,15 +420,16 @@ def claim_sources(articles):
     return best
 
 
-def _R(name, level, groups, exclude=None, title=False, attack=False, told=None, by_group=False, victims=False):
+def _R(name, level, groups, exclude=None, title=False, attack=False, told=None, by_group=False, victims=False, needs=None):
     """title=True: the headline itself has to say it. Used for rules at L4 and up
     where an article's body often names the same words about another story.
     attack=True: the rule reads an attack, so an accident does not fire it.
     told: 'fact' leaves out a headline that is only an armed group's claim, 'claim' reads nothing else.
     by_group=True: the group has to be the attacker, so its own dead do not fire it (army_toll.py).
-    victims=True: the rule counts the dead, and dead militants are not among them."""
+    victims=True: the rule counts the dead, and dead militants are not among them.
+    needs: a test that the headline has to pass, such as "China is the one that bans" (beijing_reads.py)."""
     return {'name': name, 'level': level, 'groups': groups, 'exclude': exclude or [], 'title': title, 'attack': attack,
-            'told': told, 'by_group': by_group, 'victims': victims}
+            'told': told, 'by_group': by_group, 'victims': victims, 'needs': needs}
 
 
 def fire_rules(ntext, rules, ntitle=None):
@@ -443,6 +445,8 @@ def fire_rules(ntext, rules, ntitle=None):
         if r.get('attack') and an_accident(ntitle or body, body):
             continue
         if r.get('told') and a_claim(ntitle or body) != (r['told'] == 'claim'):
+            continue
+        if r.get('needs') and not r['needs'](ntitle or body):
             continue
         hits = []
         for g in r['groups']:
@@ -638,9 +642,9 @@ _TAO = ['taiwan affairs office', 'tao', 'chen binhua', 'zhu fenglian', 'song tao
 
 PROFILES['china'] = {
     'pla_operational': [
-        _R('declared_operation', 4, [CN_ACT, _OPERATION, TW], exclude=_TW_OWN),
-        _R('pla_heavy', 4, [CN_ACT, _PLA_HEAVY, TW + ['taiwan strait']], exclude=_TW_OWN),
-        _R('pla_presence', 3, [CN_ACT, _PLA_MED, TW + JP + PH + VN + ['south china sea', 'taiwan strait']], exclude=_TW_OWN + JOINT + _FEWER),
+        _R('declared_operation', 4, [CN_ACT, _OPERATION, TW], exclude=_TW_OWN, needs=_B.happening_now),
+        _R('pla_heavy', 4, [CN_ACT, _PLA_HEAVY, TW + ['taiwan strait']], exclude=_TW_OWN, needs=_B.happening_now),
+        _R('pla_presence', 3, [CN_ACT, _PLA_MED, TW + JP + PH + VN + ['south china sea', 'taiwan strait']], exclude=_TW_OWN + JOINT + _FEWER, needs=_B.happening_now),
     ],
     'tao': [
         _R('tao_threat', 3, [_TAO, ['separatis*', 'punish*', 'sanction*', 'die-hard', 'independence', 'bounty',
@@ -652,11 +656,12 @@ PROFILES['china'] = {
     'mfa_globaltimes': [
         _R('threat_of_force', 3, [CN, ['use of force', 'crushing blow', 'heavy price', 'pay the price', 'grave consequences',
                                        'serious consequences', 'countermeasures', 'play with fire', 'playing with fire'],
-                                  TW + JP + PH + VN + US + IND]),
-        _R('mfa_words', 2, [['china', 'beijing', "china's foreign ministry", 'chinese foreign ministry', 'chinese embassy', '外交部'],
+                                  TW + JP + PH + VN + US + IND], needs=_B.beijing_speaks),
+        _R('mfa_words', 2, [['china', 'beijing', "china's foreign ministry", 'chinese foreign ministry', 'chinese embassy', '外交部', '国防部', '國防部'],
                             ['warns', 'warned', 'condemn*', 'protests', 'protested', 'summon*', 'slam*', 'demands', 'demanded',
-                             'vows', 'lodged', 'lodges', 'accuses', 'rebuk*'],
-                            TW + JP + PH + VN + US + IND + ['australia', 'south korea', 'lithuania']], exclude=JOINT),
+                             'vows', 'lodged', 'lodges', 'accuses', 'rebuk*', '停止', '警告', '谴责', '譴責', '反对', '反對', '敦促', '不会得逞', '不會得逞'],
+                            TW + JP + PH + VN + US + IND + ['australia', 'south korea', 'lithuania', 'cuba', 'us', '美方', '美国', '美國', '古巴', '统一', '統一']],
+           exclude=JOINT, needs=_B.beijing_speaks),
     ],
     'xi_cmc': [
         _R('xi_on_force', 3, [['xi jinping', 'xi', 'central military commission', '习近平'],
@@ -665,9 +670,10 @@ PROFILES['china'] = {
         _R('xi_on_taiwan', 2, [['xi jinping', '习近平'], TW + ['pla', 'military commission']], exclude=['barely discussed']),
     ],
     'economic_coercion': [
-        _R('econ_measure', 3, [CN, ECON, ['japan', 'taiwan', 'philippines', 'vietnam', 'united states', 'u.s.',
-                                          'eu', 'europe', 'lithuania', 'australia', 'india', 'korea', 'netherlands']], exclude=NOT_ECON),
-        _R('econ_pressure', 2, [CN, ['trade', 'export*', 'import', 'imports', 'imported', 'importing', 'importer*'], ['retaliat*', 'pressure', 'coerc*', 'weaponi*']]),
+        _R('econ_measure', 3, [CN, ECON, ['japan', 'japanese', 'taiwan', 'taiwanese', 'philippines', 'philippine', 'vietnam', 'united states', 'u.s.',
+                                          'eu', 'europe', 'lithuania', 'australia', 'india', 'korea', 'netherlands']], exclude=NOT_ECON,
+           needs=_B.beijing_bans),
+        _R('econ_pressure', 2, [CN, ['trade', 'export*', 'import', 'imports', 'imported', 'importing', 'importer*'], ['retaliat*', 'pressure', 'coerc*', 'weaponi*']], title=True),
     ],
     'us_commitment': [
         _R('us_arms_taiwan', 3, [US, TW, ['arms sale*', 'arms package', 'weapons', 'defend*', 'commit*',
@@ -698,12 +704,12 @@ PROFILES['china'] = {
 PROFILES['taiwan'] = {
     'pla_pressure': PROFILES['china']['pla_operational'],
     'beijing_coercion': [
-        _R('beijing_threat', 3, [CN + _TAO, ['separatis*', 'punish*', 'reunification', 'reunify', 'sanction*',
-                                             'die-hard', 'bounty', 'wanted list', 'warn*'], TW]),
-        _R('beijing_words', 2, [CN + _TAO, WORDS, TW]),
+        _R('beijing_threat', 3, [CN + _TAO + ['mainland'], ['separatis*', 'punish*', 'reunification', 'reunify', 'sanction*',
+                                             'die-hard', 'bounty', 'wanted list', 'warn*'], TW], needs=_B.beijing_speaks),
+        _R('beijing_words', 2, [CN + _TAO, WORDS, TW], needs=_B.beijing_speaks),
     ],
     'economic_pressure': [
-        _R('econ_on_taiwan', 3, [CN, ECON + ['ecfa'], TW], exclude=NOT_ECON),
+        _R('econ_on_taiwan', 3, [CN, ECON + ['ecfa'], TW], exclude=NOT_ECON, needs=_B.beijing_bans),
     ],
     'us_partnership': PROFILES['china']['us_commitment'],
     'roc_defense': PROFILES['china']['taiwan_defense'],
@@ -1202,8 +1208,8 @@ def _scan(articles, ladders):
             if lvl >= 3 and rname == 'baloch_claim':
                 claims[k].append(a)
                 lvl = 2                     # a claim never confirms an attack: claim_sources() decides below
-            if lvl >= 4 and ev and any(_past_event(norm(e).rstrip('*'), nt) for e in ev if e in _NAMED_DRILLS):
-                lvl = 1                     # last year's named drill, retold
+            if lvl >= 4 and any(d in nt and _past_event(d, nt) for d in _NAMED_DRILLS):
+                lvl = 1                     # last year's named drill, retold, also when "blockade" is the word that fired
             fired[k] += 1
             counted[k].append((lvl, f'L{lvl} {rname} | {outlet} | {headline_of(a)[:110]}'))
             if lvl > per[k].get(outlet, 0):
