@@ -190,11 +190,11 @@ def _background_refresh_loop():
     time.sleep(BOOT_DELAY_SECONDS)
     while True:
         try:
-            with _boot_slot('Afghanistan articles'):
-                if _acquire_lock():
+            import scan_turn                 # Dec 31 2026: a taken lock no longer skips a cycle
+            def _scan():
+                with _boot_slot('Afghanistan articles'):
                     run_afghanistan_articles(force=True)
-                else:
-                    print('[AFG Articles] Another worker owns this cycle -- skipping')
+            scan_turn.run('afghanistan_articles', _scan)
         except Exception as e:
             print(f'[AFG Articles] Background error: {str(e)[:150]}')
         time.sleep(REFRESH_HOURS * 3600)
