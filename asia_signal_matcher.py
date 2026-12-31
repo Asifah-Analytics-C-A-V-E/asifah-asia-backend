@@ -497,9 +497,12 @@ NK = ['north korea', 'north korean', 'dprk', 'pyongyang', 'kim jong un', 'kim yo
 # A launch is a launch verb beside the missile, in the same clause: "fires ballistic missile", "missile test".
 # "Missile units on combat alert" has no launch verb; "fires missile, Seoul says it will respond" keeps its launch,
 # so words such as will, could or Russia elsewhere in the title do not cancel it (Dec 30 2026).
-NK_LAUNCH = [re.compile(r"(?<![a-z])(?:fire[sd]?|firing|launch(?:es|ed|ing)?|test-fir(?:e[sd]?|ing)|test-launch\w*|lobs?|shoots?)"
-                        r"(?:\s+[\w.-]+){0,5}?\s+(?:missile|icbm|ballistic|rocket|projectile)"),
-             re.compile(r"(?:missile|icbm|rocket|projectile)s?(?:\s+[\w-]+){0,2}?\s+(?:launch\w*|tests?|test-fire\w*|fired)(?![a-z])")]
+# A plan, a warning or a threat is no launch ("may launch", "plans to launch", "will fire if provoked"), and neither is
+# a drill against missiles ("South Korea launches drill against North Korean missiles") (Dec 30 2026).
+NK_LAUNCH = [re.compile(r"(?<![a-z])(?<!may )(?<!might )(?<!could )(?<!will )(?<!would )(?<!to )(?<!can )(?<!ready )(?<!preparing )"
+                        r"(?:fire[sd]?|firing|launch(?:es|ed|ing)?|test-fir(?:e[sd]?|ing)|test-launch\w*|lobs?|shoots?)"
+                        r"(?:\s+(?!drills?\b|exercises?\b|against\b|defen[cs]e\b|intercept\w*)[\w.-]+){0,5}?\s+(?:missile|icbm|ballistic|rocket|projectile)"),
+             re.compile(r"(?:missile|icbm|rocket|projectile)s?(?:\s+[\w-]+)?\s+(?:launch(?:ed)?|tests?|test-fired|fired|fell|falls|landed|lands|flies|flew|splashed down)(?![a-z])")]
 RU = ['russia', 'russian', 'moscow', 'kremlin']
 IND = ['india', 'indian', 'new delhi', 'delhi', 'modi', 'jaishankar', 'rajnath', 'indian army']
 PAK = ['pakistan', 'pakistani', 'islamabad', 'rawalpindi', 'shehbaz', 'munir', 'ispr', 'pakistan army']
@@ -536,6 +539,24 @@ _FEWER = ['sorties down', 'taiwan down', 'fewer', 'decreas*', 'declin*', 'lowest
 # ----------------------------------------------------------------------------
 PROFILES = {}
 
+# A missile that reaches Japan, judged in the clause that holds it (Dec 30 2026). A modal or a plan right before the
+# verb ("may fire over Japan", "threatens to fire over Japan") is no flight; "could be new ICBM" after it does not
+# cancel one. "Fell outside Japan's EEZ" is not a reach.
+_NO_MODAL = r"(?<!may )(?<!might )(?<!could )(?<!would )(?<!will )(?<!to )(?<!can )(?<!ready )"
+_JP_PLACE = r"(?:northern\s+|central\s+|southern\s+)?(?:japan(?:'s)?|japanese|hokkaido|honshu|tohoku|aomori|okinawa|ryukyu)"
+JP_REACH = [
+    re.compile(r"(?:missile|icbm|rocket|projectile|warhead|it|they)s?(?:\s+[\w'-]+){0,3}?\s+" + _NO_MODAL +
+               r"(?:fl(?:y|ies|ew|own|ying)|fell|falls?|falling|land(?:s|ed|ing)?|pass(?:es|ed|ing)?|splash(?:es|ed|ing)?|crash(?:es|ed|ing)?|"
+               r"overfl(?:y|ies|ew|own|ying)|travel(?:s|led|ed|ling)?|soar(?:s|ed|ing)?)(?:\s+down)?\s+(?:over|across|in|into|inside|within|on|onto)\s+"
+               r"(?:the\s+)?(?:" + _JP_PLACE + r"|its\s+(?:eez|exclusive economic zone|territorial waters|airspace))"),
+    re.compile(_NO_MODAL + r"(?<![a-z])(?:fire[sd]?|firing|launch(?:es|ed|ing)?|lobs?|lobbed|shoots?|sends?|sent)(?:\s+[\w'-]+){0,4}?\s+(?:missile|icbm|rocket)s?"
+               r"(?:\s+[\w'-]+){0,2}?\s+(?:over|across|into)\s+(?:the\s+)?" + _JP_PLACE),
+    re.compile(r"(?<![a-z])(?:overfl(?:ew|ies|ight|own)|flyover|over-flight)(?:\s+[\w'-]+){0,4}?\s+(?:of\s+|over\s+)?" + _JP_PLACE),
+    re.compile(r"(?<![a-z])(?:in|inside|within|into)\s+(?:japan's\s+|japanese\s+|its\s+|the\s+)(?:exclusive economic zone|eez|territorial waters|airspace)"),
+    re.compile(r"(?<![a-z])j-?alert(?!\s+(?:test|drill|system test))"),
+    re.compile(r"(?<![a-z])over\s+" + _JP_PLACE + r"(?:\s+[\w'-]+){0,3}?\s+(?:missile|icbm)"),
+]
+
 PROFILES['japan'] = {
     'china_threat': [
         _R('kinetic_contact', 4, [CN_ACT, ['radar lock', 'lock-on', 'laser*', 'warning shot*', 'collid*', 'collision',
@@ -566,8 +587,10 @@ PROFILES['japan'] = {
                                          'joint sword'], ['yonaguni', 'japan', 'eez', 'okinawa', 'ishigaki']]),
     ],
     'dprk_threat': [
-        _R('missile_at_japan', 4, [NK, ['missile*', 'icbm', 'ballistic', 'rocket*'],
-                                   ['eez', 'over japan', 'j-alert', 'hokkaido', 'sea of japan', 'japan']]),
+        # L4 needs a missile that reaches Japan's waters, airspace or land. "North Korea launches missile, Japan says"
+        # and a landing in the Sea of Japan outside the EEZ are launches, L3 (Dec 30 2026).
+        _R('missile_at_japan', 4, [NK + ['n. korea', 'n. korean', 'n.korea', 'n korea', 'kcna'], ['missile*', 'icbm', 'ballistic', 'rocket*'], JP_REACH],
+           exclude=['j-alert drill', 'j-alert test', 'evacuation drill', 'anniversary', 'years ago', 'years since']),
         # A launch needs a launch word beside the missile: "two missile units on combat alert" or Russia's use of
         # missiles it bought from the North is no launch this week (Dec 30 2026).
         _R('missile_launch', 3, [NK + ['n. korea', 'n. korean', 'n.korea', 'n korea', 'kim jong-un', 'kcna'], NK_LAUNCH],
