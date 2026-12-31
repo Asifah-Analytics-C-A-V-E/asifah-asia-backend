@@ -57,7 +57,7 @@ import kashmir_words as _K      # Kashmir's places, acts and leaders, one list f
 import strike_words as _SW     # who struck: a state, an army, jets, drones
 import beijing_reads as _B     # who speaks, bans or drills in a headline on China
 
-MATCHER_VERSION = '1.9.0'   # Dec 31 2026: China and Taiwan: who speaks, who bans and who drills is read in the headline; a report on last year's drill is no drill (beijing_reads.py). Dec 30 2026: India: a border alone is not tension, fewer troops is not a build-up, last year's US report is no event; Kashmir's words in one list (India and Pakistan). Dec 28 2026: dead militants are not an attack, and ten or more people killed is L4 (Pakistan); gunmen who kill, and a Baloch group's own claim; and a mine blast, a crash or a fire is not an attack (Pakistan)
+MATCHER_VERSION = '1.10.0'   # Dec 31 2026: level rules for China and Taiwan. Dec 31 2026: China and Taiwan: who speaks, who bans and who drills is read in the headline; a report on last year's drill is no drill (beijing_reads.py). Dec 30 2026: India: a border alone is not tension, fewer troops is not a build-up, last year's US report is no event; Kashmir's words in one list (India and Pakistan). Dec 28 2026: dead militants are not an attack, and ten or more people killed is L4 (Pakistan); gunmen who kill, and a Baloch group's own claim; and a mine blast, a crash or a fire is not an attack (Pakistan)
 
 
 # ----------------------------------------------------------------------------
@@ -649,13 +649,21 @@ _PLA_MED = ['drill*', 'exercise*', 'aircraft carrier', 'carrier', 'warship*', 'i
 _NAMED_DRILLS = ('joint sword', 'strait thunder', 'justice mission')
 _TW_OWN = ['han kuang', 'taiwan military holds', "taiwan's military holds", 'taiwanese military drill*',
            'taiwan army', 'taiwan navy', 'taiwan holds drill*', 'taiwan stages', 'taiwan conducts']
+_TW_ISLANDS = ['pratas', 'dongsha', 'taiping island', 'itu aba', 'wuqiu']
 _TAO = ['taiwan affairs office', 'tao', 'chen binhua', 'zhu fenglian', 'song tao', '国台办', '國台辦']
 
 PROFILES['china'] = {
     'pla_operational': [
-        _R('declared_operation', 4, [CN_ACT, _OPERATION, TW], exclude=_TW_OWN, needs=_B.happening_now),
+        # Level rules of Dec 31 2026. "Two outlets" is the shared rule for L3 and up (corroborated_level).
+        _R('attack_or_blockade', 5, [CN, TW + _TW_ISLANDS], needs=_B.attack_or_blockade),
+        _R('trade_ships_stopped', 4, [CN, TW + _TW_ISLANDS], needs=_B.stops_trade_ships),
+        _R('declared_operation', 4, [CN_ACT, _OPERATION, TW], exclude=_TW_OWN, needs=_B.operation_under_way),
         _R('pla_heavy', 4, [CN_ACT, _PLA_HEAVY, TW + ['taiwan strait']], exclude=_TW_OWN, needs=_B.happening_now),
-        _R('pla_presence', 3, [CN_ACT, _PLA_MED, TW + JP + PH + VN + ['south china sea', 'taiwan strait']], exclude=_TW_OWN + JOINT + _FEWER, needs=_B.happening_now),
+        _R('restricted_waters', 3, [CN, TW + _TW_ISLANDS], needs=_B.in_restricted_waters),
+        _R('closed_zone', 3, [CN, TW + _TW_ISLANDS + ['fujian', 'pingtan']], needs=_B.closes_a_zone),
+        _R('declared_operation', 3, [CN_ACT + ['china concludes', 'china ends', 'china ended', 'china completes', 'china wraps up'], _OPERATION, TW], exclude=_TW_OWN, needs=_B.happening_now),
+        _R('pla_presence', 3, [CN_ACT, _PLA_MED, TW + JP + PH + VN + ['south china sea', 'taiwan strait']], exclude=_TW_OWN + JOINT + _FEWER, needs=_B.presence),
+        _R('daily_count', 2, [CN, _PLA_MED + ['aircraft', 'planes', 'ships', 'vessels'], TW], needs=_B.ordinary_count),
     ],
     'tao': [
         _R('tao_threat', 3, [_TAO, ['separatis*', 'punish*', 'sanction*', 'die-hard', 'independence', 'bounty',
@@ -665,6 +673,7 @@ PROFILES['china'] = {
     # v1.1.0: Beijing's own words. These two actors had only exact phrases, so
     # "China protests to Japan" read as nothing.
     'mfa_globaltimes': [
+        _R('cuba_as_a_reason', 3, [CN, ['cuba', 'cuban', 'havana'], TW], needs=_B.cuba_as_a_reason),
         _R('threat_of_force', 3, [CN, ['use of force', 'crushing blow', 'heavy price', 'pay the price', 'grave consequences',
                                        'serious consequences', 'countermeasures', 'play with fire', 'playing with fire'],
                                   TW + JP + PH + VN + US + IND], needs=_B.beijing_speaks),
@@ -715,6 +724,7 @@ PROFILES['china'] = {
 PROFILES['taiwan'] = {
     'pla_pressure': PROFILES['china']['pla_operational'],
     'beijing_coercion': [
+        _R('cuba_as_a_reason', 3, [CN, ['cuba', 'cuban', 'havana'], TW], needs=_B.cuba_as_a_reason),
         _R('beijing_threat', 3, [CN + _TAO + ['mainland'], ['separatis*', 'punish*', 'reunification', 'reunify', 'sanction*',
                                              'die-hard', 'bounty', 'wanted list', 'warn*'], TW], needs=_B.beijing_speaks),
         _R('beijing_words', 2, [CN + _TAO, WORDS, TW], needs=_B.beijing_speaks),
@@ -1265,7 +1275,9 @@ def _scan(articles, ladders):
 _PLAIN = {
     'court_case': 'court case', 'fracture': 'split in Philippine politics',
     'beijing_words': 'statement from Beijing', 'mfa_words': 'foreign ministry statement',
-    'pla_heavy': 'major military activity', 'pla_presence': 'military presence near Taiwan',
+    'pla_heavy': 'major military activity', 'attack_or_blockade': 'attack or blockade', 'trade_ships_stopped': 'trade ships stopped near Taiwan',
+    'restricted_waters': "Chinese ships in Taiwan's restricted waters", 'closed_zone': 'closed sea or air zone near Taiwan', 'daily_count': 'daily count of aircraft and ships',
+    'cuba_as_a_reason': 'Cuba used as a reason for force', 'declared_operation': 'declared operation at sea', 'pla_presence': 'military presence near Taiwan',
     'tao_statement': 'Taiwan Affairs Office statement', 'tao_threat': 'Taiwan Affairs Office threat',
     'xi_on_taiwan': 'Xi on Taiwan', 'xi_on_force': 'Xi on the use of force',
     'econ_measure': 'economic measure', 'econ_link': 'economic tie', 'econ_pressure': 'economic pressure',
@@ -1288,6 +1300,9 @@ _PLAIN = {
 def plain(rule):
     """A rule's name as the reader sees it on a tracker page."""
     return _PLAIN.get(rule) or str(rule or '').replace('_', ' ') or 'reported'
+
+
+_ACTS_NEAR_TAIWAN = {'attack_or_blockade', 'trade_ships_stopped', 'declared_operation', 'pla_heavy'}
 
 
 def apply_actor_cooccurrence(tracker, articles, actor_results, level_labels=None):
@@ -1317,6 +1332,10 @@ def apply_actor_cooccurrence(tracker, articles, actor_results, level_labels=None
                           for ex in r['examples'][:3]]
         if after and 'article_count' in ar:     # the card's count covers the headlines behind the level
             ar['article_count'] = max(int(ar.get('article_count') or 0), r['articles'])
+        if r['level'] >= 4 and r['rule'] in _ACTS_NEAR_TAIWAN:
+            # corroborated_level already asked for two outlets. The level gate reads this mark as one kind of
+            # support, and still wants a second one above L3. Without it an attack on Taiwan would show L2.
+            ar['evidence'] = 'corroborated'
         ar['cooc_level'] = r['level']
         ar['cooc_outlets'] = r['outlets']
         report['actors'][aid] = {'before': before, 'after': after, 'cooc_level': r['level'],
