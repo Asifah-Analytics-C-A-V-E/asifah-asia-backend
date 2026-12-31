@@ -837,11 +837,11 @@ def _bg_scan():
     time.sleep(180)
     while True:
         try:
-            with _boot_slot('DPRK rhetoric'):
-                if _acquire_scan_lock():
+            import scan_turn                 # Dec 31 2026: a taken lock no longer skips a cycle
+            def _scan():
+                with _boot_slot('DPRK rhetoric'):
                     run_dprk_rhetoric_scan()
-                else:
-                    print('[DPRK Rhetoric] Another worker owns the scan window — skipping')
+            scan_turn.run('rhetoric_tracker_dprk', _scan)
         except Exception as e:
             print(f'[DPRK Rhetoric] Background scan error: {str(e)[:110]}')
         time.sleep(12 * 3600)

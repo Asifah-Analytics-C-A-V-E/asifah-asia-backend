@@ -1324,11 +1324,11 @@ def _background_scan_loop():
     time.sleep(260)   # after China / Taiwan / Vietnam have written fingerprints
     while True:
         try:
-            with _boot_slot('Philippines rhetoric'):
-                if _acquire_scan_lock():
+            import scan_turn                 # Dec 31 2026: a taken lock no longer skips a cycle
+            def _scan():
+                with _boot_slot('Philippines rhetoric'):
                     run_philippines_rhetoric_scan()
-                else:
-                    print('[Philippines Rhetoric] another worker owns this scan window -- skipping')
+            scan_turn.run('rhetoric_tracker_philippines', _scan)
         except Exception as e:
             print(f"[Philippines Rhetoric] background error: {str(e)[:200]}")
         time.sleep(SCAN_INTERVAL_HOURS * 3600)
