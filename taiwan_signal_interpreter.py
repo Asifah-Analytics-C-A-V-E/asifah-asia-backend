@@ -771,6 +771,20 @@ def build_commodity_convergence_signals(scan_data):
     return signals
 
 
+def us_backing_text(data):
+    """(short, long) for the coalition signal. A busy week of US news on Taiwan is not support by itself:
+    on Dec 27 2026 the president called Taiwan part of China, and this signal still said "Coalition strong"."""
+    lines = ((data or {}).get('taiwan_watch') or {}).get('lines') or []
+    label = next((x.get('label') for x in lines if x.get('id') == 'us_backing'), None)
+    if label == 'Weaker':
+        return 'US backing weaker', 'US words or acts this week weakened the backing for Taiwan.'
+    if label == 'Mixed':
+        return 'US backing mixed', 'Some US words or acts this week weakened the backing for Taiwan, and others strengthened it.'
+    if label == 'Stronger':
+        return 'Coalition strong', 'US words or acts this week strengthened the backing for Taiwan.'
+    return 'US and Taiwan defense active', 'The US and Taiwan are both active on defense this week, with no clear change in US backing.'
+
+
 def build_top_signals(scan_data):
     """
     Build Taiwan's top_signals[] for BLUF/GPI consumption.
@@ -904,15 +918,16 @@ def build_top_signals(scan_data):
     # 5. COALITION STRENGTH (positive signal)
     # ============================================
     if us_partnership >= 3 and roc_defense >= 3 and deterrence_gap < 2:
+        _backing = us_backing_text(scan_data)
         signals.append({
             'priority':   6,
             'category':   'coalition_strong',
             'theatre':    'taiwan',
             'level':      max(us_partnership, roc_defense),
             'icon':       '🤝',
-            'color':      '#10b981',
-            'short_text': f'{TAIWAN_FLAG} TAIWAN: Coalition strong (US L{us_partnership}, ROC L{roc_defense})',
-            'long_text':  f'TAIWAN coalition posture strong — US partnership L{us_partnership}, ROC defense L{roc_defense}; deterrence coordinated.',
+            'color':      '#f59e0b' if _backing[0] in ('US backing weaker', 'US backing mixed') else '#10b981',
+            'short_text': f'{TAIWAN_FLAG} TAIWAN: {_backing[0]} (US L{us_partnership}, ROC L{roc_defense})',
+            'long_text':  f'TAIWAN: {_backing[1]} US partnership reads L{us_partnership} and Taiwan\'s own defense L{roc_defense}.',
         })
 
     # ============================================
