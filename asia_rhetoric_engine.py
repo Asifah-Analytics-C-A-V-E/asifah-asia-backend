@@ -58,7 +58,7 @@ from urllib.parse import quote_plus
 
 import requests
 
-__version__ = '1.1.0-asia'   # Dec 24 2026: sentence_match, rule tripwires, max_age_days (opt-in) | 1.0.0 port of europe_rhetoric_engine 1.1.1-eu
+__version__ = '1.1.1-asia'   # Dec 31 2026: background loop uses scan_turn.py | Dec 24 2026: sentence_match, rule tripwires, max_age_days (opt-in) | 1.0.0 port of europe_rhetoric_engine 1.1.1-eu
 
 try:
     import feedparser
@@ -1142,16 +1142,21 @@ class CountryRhetoricTracker:
             self._last_forced[0] = now
             return True
 
-    def _own_window(self):
-        """One scan per window across workers and redeploys: skip when a saved scan
-        is under 6 hours old, then take a short lock."""
+    def _recent(self):
+        """True when a saved scan of this version is under 6 hours old."""
         cached = redis_get(self.cache_key)
         try:
             age = (datetime.now(timezone.utc) - datetime.fromisoformat(cached['scanned_at'])).total_seconds()
-            if age < 6 * 3600 and cached.get('version') == self.version:
-                return False
+            return age < 6 * 3600 and cached.get('version') == self.version
         except Exception:
-            pass
+            return False
+
+    def _own_window(self):
+        """One scan per window across workers and redeploys: skip when a saved scan
+        is under 6 hours old, then take a short lock. (The background loop uses
+        scan_turn.py since Dec 31 2026.)"""
+        if self._recent():
+            return False
         if not (UPSTASH_REDIS_URL and UPSTASH_REDIS_TOKEN):
             return True
         try:
@@ -1237,11 +1242,13 @@ class CountryRhetoricTracker:
                 time.sleep(warmup_seconds)
                 while True:
                     try:
-                        with _boot_slot('%s rhetoric' % self.name):
-                            if self._own_window():
+                        # Dec 31 2026: a taken lock no longer skips a whole cycle (scan_turn.py)
+                        import scan_turn
+
+                        def _scan():
+                            with _boot_slot('%s rhetoric' % self.name):
                                 self.scan(force=True)
-                            else:
-                                self.log('another worker or a recent scan covers this window -- skipping')
+                        scan_turn.run('rhetoric_%s' % self.slug, _scan, skip_if=self._recent, log=self.log)
                     except Exception as ex:
                         self.log('background scan error: %s' % str(ex)[:200])
                     time.sleep(SCAN_INTERVAL_HOURS * 3600)
