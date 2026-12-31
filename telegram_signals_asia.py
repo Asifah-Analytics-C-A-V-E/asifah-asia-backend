@@ -26,6 +26,8 @@ import asyncio
 import base64
 from datetime import datetime, timezone, timedelta
 
+from post_ads import without_ads
+
 # Telethon import with graceful fallback
 try:
     from telethon import TelegramClient
@@ -361,9 +363,13 @@ async def _async_fetch_messages(channels, hours_back=24):
                 channel_count = 0
                 for msg in history.messages:
                     if msg.date and msg.date.replace(tzinfo=timezone.utc) > since and msg.message:
+                        body = without_ads(msg.message)
+                        if not body:            # nothing but an advert
+                            print(f"[Telegram Asia] @{channel}: advert only, skipped: {msg.message[:120]!r}")
+                            continue
                         messages.append({
-                            'title': msg.message[:500],
-                            'body': msg.message[:500],
+                            'title': body[:500],
+                            'body': body[:500],
                             'url': f'https://t.me/{channel}/{msg.id}',
                             'published': msg.date.replace(tzinfo=timezone.utc).isoformat(),
                             'query': f'telegram_{channel}',
