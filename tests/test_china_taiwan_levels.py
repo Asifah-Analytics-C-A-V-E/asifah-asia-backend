@@ -96,6 +96,57 @@ for h in YES:
     check('L5: ' + h, level(h), 5)
 for h in NO:
     check('not L5: ' + h, level(h) < 5, True)
+# The Hill's headline was live on Dec 31 2026 and put China at L4. The rest is written for the test.
+NOT_AN_ATTACK = [
+    'Gallego says Cuba strikes give China justification to attack Taiwan',
+    'Cuba strike gives China green light to invade Taiwan, senator says',
+    'US strike on Cuba hands China an excuse to seize Taiwan',
+    'China now has a reason to attack Taiwan, critics say',
+    'China weighs whether to attack Taiwan',
+    'China decides not to attack Taiwan',
+    'Will China invade Taiwan after US strike on Cuba?',
+    'Experts split on whether China attacks Taiwan in 2027',
+    'Cuba strike raises fears China attacks Taiwan',
+    'What happens when China attacks Taiwan',
+    'If Trump strikes Cuba, China strikes Taiwan, ex-general says',
+    'Day China attacks Taiwan: inside the plan',
+    "China's plan to seize Taiwan's outlying islands",
+    'China tempted to strike Taiwan while US is busy',
+    "Trump's Cuba strike emboldens China to seize Taiwan",
+    'How China captures Taiwan without a fight',
+    'Taiwan prepares for day China invades Taiwan',
+    'China to invade Taiwan by 2027, US admiral says',
+    'Senator: letting China invade Taiwan would be a disaster',
+    'US would respond as China attacks Taiwan, Rubio says',
+    "Trump: Xi told me China won't attack Taiwan",
+    'Chip law makes China attack on Taiwan inevitable, Trump message says',
+    'Preventing war: before China attacks Taiwan',
+    'China threatens attack on Taiwan',
+    'The moment China attacks Taiwan, markets crash: study',
+    'Risk of China seizing Taiwan rises',
+    "China 'preparing to attack Taiwan', Independent asks",
+    'Pentagon plans for China strikes on Taiwan',
+    'Taiwan opposition says Lai invites China to attack Taiwan',
+    "China's army told to be able to attack Taiwan",
+    'Scenario: China blockades Taiwan',
+    'Lawmakers game out how China blockades Taiwan',
+    'China able to blockade Taiwan, report says',
+    'Until China attacks Taiwan, US stays vague',
+    'Unless China attacks Taiwan, Tokyo will not act',
+    'Tokyo to join if China attacks Taiwan',
+    'Once China invades Taiwan, it is too late, Lai says',
+    'China attacks Taiwan online with fake news',
+    'China, Taiwan war of words',
+    'China strikes Taiwan from map app',
+    'China seizes on Taiwan split',
+    'If Taiwan comes under attack, Chinese missiles would strike first',
+    'When Taiwan is under attack: how Chinese missiles strike',
+]
+for h in NOT_AN_ATTACK:
+    check('no attack: ' + h, level(h) < 4, True)
+live = [art(NOT_AN_ATTACK[0], 'The Hill'), art("Taiwan condemns China's maritime operations in waters to its east", 'Focus Taiwan'),
+        art('Taiwan Coast Guard drives 4 Chinese ships from Kinmen waters', 'Taiwan News')]
+check('the scan of Dec 31, 2:41 PM ET: L3', M.read_actors('china', live)['pla_operational']['level'], 3)
 for tr, k in (('china', 'pla_operational'), ('taiwan', 'pla_pressure')):
     for heads, want in ((['China attacks Taiwan', 'China launches invasion of Taiwan'], 'corroborated'), (['China attacks Taiwan'], None), (['Taiwan detects 61 Chinese military aircraft near island'] * 2, None)):
         ar = {k: {'level': 0}}

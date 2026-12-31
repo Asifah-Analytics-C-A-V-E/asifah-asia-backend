@@ -1,5 +1,6 @@
 """
 beijing_reads.py -- Asifah Analytics -- Asia backend
+v1.1.1 -- 31 December 2026 ("justification to attack Taiwan" is no attack: it put China at a false L4)
 v1.1.0 -- 31 December 2026 (level rules for China and Taiwan: counts, restricted waters, closed zones, trade ships, an attack)
 
 WHO SPEAKS, WHO BANS AND WHO DRILLS, READ IN THE HEADLINE.
@@ -79,7 +80,7 @@ def beijing_bans(head):
 
 
 _LOOKS_BACK = re.compile(r"\b(?:a|one|two|three) years? (?:after|ago|since|on from)\b|\banniversary\b|\blast year(?:'s)?\b|\bin review\b|\blook(?:s|ing)? back\b|\bdropped in\b|\brehearsed\b|\bsimulated\b")
-_IDEA = re.compile(r"\b(?:could|would|might|may|scenarios?|wargam\w*|war-gam\w*|hypothetical|analysts?|experts?|study|think tank|explained|explainer)\b|^(?:what|why|how|if)\b|\bfears? of\b")
+_IDEA = re.compile(r"\b(?:could|would|might|may|scenarios?|wargam\w*|war-gam\w*|hypothetical|analysts?|experts?|study|think tank|explained|explainer)\b|\bgam(?:e|es|ed|ing) out\b|\bhow china\b|^(?:what|why|how|if)\b|\bfears? of\b")
 _THING = re.compile(r"\b(?:chinese|china)-made\b|\bshowcas\w+|\bunveil\w*|\b(?:in|new|propaganda|promotional) (?:[\w-]+ ){0,4}video\b|\bvideo (?:shows|of)\b|\bexpo\b|\bmodel of\b|\bdebuts?\b")
 _OTHERS_DRILL = re.compile(r"\b(?:taiwan|taiwan's|taiwanese|us|u\.s\.|american|japan|japan's|japanese|philippines?|allies|australia)(?:'s)? (?:(?:military|army|navy|air force|troops|forces|marines|coast guard|and|the|us|u\.s\.|japan|philippines?|allies|to) )*"
                            r"(?:holds?|held|practi[cs]es?|practi[cs]ed|simulates?|rehearses?|trains?|drills?|tests?|stages?|conducts?|prepares?|plans?|begins?|starts?|launch(?:es)?)\b")
@@ -142,15 +143,15 @@ def stops_trade_ships(head):
     return happening_now(head) and bool(_STOPS_SHIPS.search(head)) and bool(re.search(_TAIWAN, head)) and not re.search(r"\bsmuggl\w*|\bradio\b|\bfishing\b", head)
 
 
-_ATTACKS = re.compile(r"\b(?:china|china's (?:military|army|navy|forces)|chinese (?:forces|troops|military|missiles?|army|navy|marines|jets|warplanes|rockets?|bombs?|drones?|paratroopers|commandos|soldiers)|pla|people's liberation army)\b(?:(?!\b(?:drills?|exercises?|says?|warns?|threat\w*|plans?|preparing|prepares?|if|could|would|may|might|cyber\w*|hack\w*|verbal\w*|after|over|deal|practi[cs]\w*|rehears\w*|simulat\w*|train\w*|ready|poised|model\w*|vows?|aims?|never|not|won't|will|wants?|trade|tariffs?)\b).){0,40}?"
+_ATTACKS = re.compile(r"\b(?:china|china's (?:military|army|navy|forces)|chinese (?:forces|troops|military|missiles?|army|navy|marines|jets|warplanes|rockets?|bombs?|drones?|paratroopers|commandos|soldiers)|pla|people's liberation army)\b(?:(?!\b(?:drills?|exercises?|says?|warns?|threat\w*|plans?|preparing|prepares?|if|could|would|may|might|cyber\w*|hack\w*|verbal\w*|after|over|deal|practi[cs]\w*|rehears\w*|simulat\w*|train\w*|ready|poised|model\w*|vows?|aims?|never|not|won't|will|wants?|trade|tariffs?|to(?! war\b)|could|can|able|weighs?|whether|how|justif\w*|excuse|pretext|reason|chance|green light|online)\b).){0,40}?"
                       r"\b(?:invades?|invaded|invading|attacks?(?! on\b)|attacked|strikes?(?! on\b)|struck|bombs?|bombed|bombards?|shells?|shelled|fires? (?:\w+ ){0,2}?missiles?|storms?|stormed|seizes?|seized|captures?|captured|occup(?:y|ies|ied)|lands?(?: \w+)? troops|lands?|landed|(?:launch(?:es|ed)?|begins?|began|starts?|started|mounts?|carries out|carried out|unleash\w*)(?: [\w-]+){0,4}? (?:invasion|attacks?|assaults?|landings?|strikes?|bombardment|missiles)|blockades|blockaded|(?:declares?|declared|launch(?:es|ed)?|wages?|starts?|started|begins?|goes to|went to) war|(?<=missiles )hits?|(?<=rockets )hits?|(?<=bombs )hits?)\b"
                       r"(?: (?:on|at|into|against|across|of|with|in))?(?: (?:the|targets|bases|ports|airports|airfields|cities|parts|military|air|naval|main|outer|islands?))*(?: (?:in|on|of|off))?\s+"
-                      + r"(?:taiwan's |taiwanese |taiwan-held |taiwan-controlled )?(?:outlying |outer |offshore )?" + _TAIWAN + r"(?:'s)?(?: (?:ports?|airports?|airfields?|capital|air bases?|military bases?|bases|beaches|shores|coast))?(?=\s*$|\s*[,.;:!]|\s+(?:islands?\b|in\b|with\b|from\b|as\b|by\b|after\b|at\b|and\b|overnight\b|today\b|tonight\b|begins\b|coast\b))")
+                      + r"(?:taiwan's |taiwanese |taiwan-held |taiwan-controlled )?(?:outlying |outer |offshore )?" + _TAIWAN + r"(?:'s)?(?: (?:ports?|airports?|airfields?|capital|air bases?|military bases?|bases|beaches|shores|coast))?(?=\s*$|\s*[,.;:!]|\s+(?:islands?\b|in\b|with\b|from (?:the|all|its|several|two|three|air|sea|land|north|south|east|west|mainland|china)\b|as\b|by\b|after\b|at\b|and\b|overnight\b|today\b|tonight\b|begins\b|coast\b))")
 # "Explosions in Taipei as China attacks", "Taiwan says China has attacked its outer islands"
 _ATTACKS_TOO = re.compile(r"\b(?:explosions?|blasts|sirens|war|fighting|battles?) (?:\w+ ){0,2}?(?:in|on|over|across|for) (?:the )?" + _TAIWAN + r"\b.{0,20}\b(?:china|chinese (?:\w+ )?(?:forces|troops|military|missiles?|army|navy|marines|jets))(?: \w+)? (?:attacks?|attacked|strikes?|strike|invades?|lands?|landed|begins?)\b"
                           r"|\btaiwan (?:says|confirms|reports) (?:that )?(?:china|chinese (?:forces|troops|military|missiles?)) (?:has |have )?(?:attacked|invaded|struck|bombed|shelled|seized|landed on|blockaded) (?:its|the|our)\b.{0,25}\b(?:islands?|soil|territory|bases?|ports?|cities|capital|coast|beaches|island)\b")
 # Odds, polls and debates speak of an attack that has not come.
-_NOT_YET = re.compile(r"\b(?:odds|traders?|bets?|bettors|polymarket|kalshi|polls?|survey|expects?|chances?|likel\w+|risk|believes?|fears?|predicts?|forecasts?|warns?|warned|imagin\w*|at (?:the )?(?:un|united nations|g7|g20|summit|wto|who))\b|%")
+_NOT_YET = re.compile(r"\b(?:if|until|till|unless|once|before|when|whenever|whether|how|day|moment|scenarios?|plans?|planning|game out|games out|lets?|letting|invites?|join|prepar\w+|will|would|could|might|may|can|should|must|deter\w*|prevent\w*|stop|avoid|justif\w*|excuse|pretext|reason|green light|to respond|would respond|odds|traders?|bets?|bettors|polymarket|kalshi|polls?|survey|expects?|chances?|likel\w+|risk|believes?|fears?|predicts?|forecasts?|warns?|warned|imagin\w*|at (?:the )?(?:un|united nations|g7|g20|summit|wto|who))\b|%")
 # Taiwan stands first in the headline: "Taiwan under attack as China launches missile strikes".
 _UNDER_ATTACK = re.compile(r"\b" + _TAIWAN + r"(?:'s)?(?: (?:islands?|ports?|airports?|bases?|cities|capital|is|are|comes?|came|now|has been|have been|was|were))* (?:under (?:chinese |full |heavy |military |missile |air )*(?:attack|invasion|fire|bombardment|assault)|(?:invaded|attacked|bombed|shelled|struck|seized|captured|occupied|hit)(?= by\b))")
 _FORCE_OF_CHINA = re.compile(r"\b(?:china|chinese|pla|people's liberation army)\b(?:(?!\b(?:hack\w*|cyber\w*|typhoon|tourists?|tariffs?|bans?|disinformation|sanctions?)\b).){0,50}\b(?:missiles?|strikes?|air ?strikes?|rockets?|bombs?|troops|forces|soldiers|marines|warships|jets|military|army|navy|invades?|invasion|assault|landing|attacks?|lands?|drones?)\b")
@@ -167,11 +168,12 @@ def attack_or_blockade(head):
         return False
     if re.search(r"\bsmuggl\w*|\b(?:film|movie|novel|video game|tv series|documentary)\b", head):
         return False
-    if _UNDER_ATTACK.search(head) and _FORCE_OF_CHINA.search(head) and not _NO_WAR.search(head) and '?' not in head:
+    first = _UNDER_ATTACK.search(head)
+    if first and not _NOT_YET.search(head[:first.start()]) and _FORCE_OF_CHINA.search(head) and not _NO_WAR.search(head) and '?' not in head:
         return True
     found = _ATTACKS.search(head) or _ATTACKS_TOO.search(head) or ('taiwan' in head and _BLOCKADES.search(head))
     # "China attacks Taiwan, warns US to stay out" is an attack. "US warns China attacks Taiwan next" is not.
-    return bool(found) and not _NOT_YET.search(head[:found.start()]) and not re.search(r"\bat (?:the )?(?:un|united nations|g7|g20|summit|wto|who)\b", head)
+    return bool(found) and not _NOT_YET.search(head[:found.start()]) and '?' not in head and not re.search(r"\bat (?:the )?(?:un|united nations|g7|g20|summit|wto|who)\b", head)
 
 
 _CUBA = re.compile(r"\b(?:cuba|cuban|havana)\b")
