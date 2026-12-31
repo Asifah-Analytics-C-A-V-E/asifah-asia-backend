@@ -2746,6 +2746,11 @@ def run_china_rhetoric_scan():
     # (Kazakhstan + DPRK). Surface-only; attached for the interpreter, the Asia
     # BLUF, and future China-wheel narratives. No score modification yet.
     result['spoke_reads'] = _read_china_spokes()
+    try:
+        import taiwan_watch                     # Dec 31 2026: the Taiwan scan's reading; no search of its own
+        result['taiwan_watch'] = taiwan_watch.latest(_redis_get)
+    except Exception as _tw_err:
+        print(f"[Taiwan watch] China page skipped: {str(_tw_err)[:80]}")
     if _lg_says:
         result['level_explainer'] = _lg_says   # Dec 24 2026: why it reads this level, in one line
     if _lg_info:

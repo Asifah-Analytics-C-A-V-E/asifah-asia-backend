@@ -1870,6 +1870,14 @@ def run_taiwan_rhetoric_scan():
         'version':           '2.2.0-taiwan',  # v2.2: co-occurrence matcher  # v2.1: commodity + alliance convergence injection
     }
 
+    # Dec 31 2026: three lines and the signs of an attack (taiwan_watch.py). After the level is set, and
+    # its own searches stay out of all_articles, so nothing here can move the level.
+    try:
+        import taiwan_watch
+        result['taiwan_watch'] = taiwan_watch.run(all_articles, _fetch_google_news_rss, _redis_get, _redis_set, china_fp)
+    except Exception as _tw_err:
+        print(f"[Taiwan watch] skipped: {str(_tw_err)[:80]}")
+
     # v2.0: Build top_signals AFTER result dict (needs overall_level + so_what)
     top_signals = []
     if _INTERPRETER_AVAILABLE:

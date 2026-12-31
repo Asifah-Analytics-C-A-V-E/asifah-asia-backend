@@ -590,15 +590,20 @@ def _synthesize_top_signals_legacy(theatre, raw_data, threat_int, score, so_what
             })
 
         if us_lvl >= 3 and def_lvl >= 3 and gap < 2:
+            try:
+                from taiwan_signal_interpreter import us_backing_text
+                _backing = us_backing_text(raw_data)
+            except Exception:
+                _backing = ('US and Taiwan defense active', 'The US and Taiwan are both active on defense this week.')
             signals.append({
                 'priority':   6,
                 'category':   'coalition_strong',
                 'theatre':    'taiwan',
                 'level':      max(us_lvl, def_lvl),
                 'icon':       '🤝',
-                'color':      '#10b981',
-                'short_text': f'{flag} TAIWAN: Coalition strong (US L{us_lvl}, ROC L{def_lvl})',
-                'long_text':  f'TAIWAN coalition posture strong — US partnership L{us_lvl}, ROC defense L{def_lvl}; deterrence coordinated.',
+                'color':      '#f59e0b' if _backing[0] in ('US backing weaker', 'US backing mixed') else '#10b981',
+                'short_text': f'{flag} TAIWAN: {_backing[0]} (US L{us_lvl}, ROC L{def_lvl})',
+                'long_text':  f'TAIWAN: {_backing[1]} US partnership reads L{us_lvl} and Taiwan\'s own defense L{def_lvl}.',
             })
 
         if domestic_resv >= 4:
