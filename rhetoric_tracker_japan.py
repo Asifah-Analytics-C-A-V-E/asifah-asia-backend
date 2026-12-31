@@ -1534,6 +1534,13 @@ def register_japan_rhetoric_endpoints(app):
                         data['so_what'] = so_what
                 except Exception as ie:
                     print(f"[Japan Rhetoric] Interpreter error (non-fatal): {str(ie)[:150]}")
+            # Dec 31 2026: the So What card is written here, after the level rules, so
+            # its "baseline" text is checked against the final level here too.
+            try:
+                import baseline_text
+                data = baseline_text.fix(data, 'japan')
+            except Exception:
+                pass
             return jsonify(data)
         except Exception as e:
             print(f"[Japan Rhetoric] /api/rhetoric/japan error: {str(e)[:200]}")
