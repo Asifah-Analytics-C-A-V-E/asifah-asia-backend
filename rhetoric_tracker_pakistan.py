@@ -1885,6 +1885,7 @@ def run_pakistan_rhetoric_scan():
     # Dec 23 2026: the shared level rule (level_gate.py) has the last word on
     # theatre_level before the interpreter, the fingerprint (Phase 11), the
     # history and the cache read it. The raw level stays in result['level_gate'].
+    _ground = None
     try:
         import level_gate
         try:
@@ -1905,7 +1906,15 @@ def run_pakistan_rhetoric_scan():
     # rules. L2 needs a peace between the two sides and then 30 quiet days (war_floor.py).
     try:
         import war_floor
-        result = war_floor.hold(result, 'pakistan', all_articles, _redis_get, _redis_set, level_keys=('theatre_level',))
+        _own = _ground
+        _four = [e for e in ((((_said_report or {}).get('vectors') or {}).get((result.get('confirmed_event') or {}).get('vector')) or {}).get('examples') or []) if e['level'] >= 4]
+        if not _own and len({e['outlet'] for e in _four}) >= 2:       # Pakistan's own air strikes, or fire across the line with India
+            _own = {'title': _four[0]['title'], 'url': _four[0]['url'], 'outlets': sorted({e['outlet'] for e in _four}), 'titles': [e['title'] for e in _four]}
+        result = war_floor.hold(result, 'pakistan', all_articles, _redis_get, _redis_set, level_keys=('theatre_level',),
+                                # Jan 1 2027: a confirmed L4 stays for 48 hours through a scan that lost it (l4_memory.py)
+                                own=_own, rule=(_ASM.PAKISTAN_VECTORS, _ASM.pakistan_ground),
+                                reads=lambda t: max(_ASM.fire_rules(_ASM.norm(t), r, _ASM.norm(t))[0] for r in _ASM.PAKISTAN_VECTORS.values()),
+                                attack_news=[a for a in all_articles if not _ASM.a_claim(_ASM.norm(_ASM.headline_of(a)))])
         theatre_level = result.get('theatre_level', theatre_level)
     except Exception as _wf_err:
         print(f"[War Floor] pakistan skipped: {str(_wf_err)[:80]}")
