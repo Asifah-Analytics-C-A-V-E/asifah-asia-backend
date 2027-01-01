@@ -97,6 +97,7 @@ except Exception as _e:  # never let a missing helper break the scan
 import requests
 import xml.etree.ElementTree as ET
 import asia_signal_matcher as _ASM   # Dec 24 2026: fresh, on-topic, two outlets (shared rules)
+import beijing_reads as _BR          # Jan 1 2027: what Xi says in the headline
 import urllib.parse
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
@@ -1817,6 +1818,15 @@ def _score_actor(actor_key, articles):
 
         if article_level == 0:
             continue
+
+        # Jan 1 2027: a phrase in the body of a story on Xi is no threat. L3 and up needs it in the headline, and
+        # a speech on corruption or the economy is not about Taiwan (beijing_reads.py).
+        if actor_key == 'xi_cmc':
+            head = _ASM.norm(_ASM.headline_of(article))
+            if not _BR.xi_on_coercion(head):
+                continue
+            if article_level >= 3 and not _BR.xi_on_force(head):
+                article_level = 2
 
         contribution    = article_level * decay * src_weight
         weighted_score += contribution

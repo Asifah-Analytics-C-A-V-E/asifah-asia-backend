@@ -101,7 +101,7 @@ _SAY = {
     'threat_of_force': 'China used the language of force or punishment this week.',
     'beijing_threat': 'China and Taiwan traded warnings or threats this week.',
     'tao_threat': 'China\u2019s Taiwan office used the language of punishment or independence this week.',
-    'xi_on_force': 'Xi Jinping or China\u2019s top military body is in the news on war or Taiwan this week.',
+    'xi_on_force': 'Xi Jinping or China\u2019s top military body threatened force, set a date or told the troops to get ready this week.',
     'econ_measure': {'china': 'Trade curbs between China and other countries are in the news this week.',
                      'vietnam': 'Trade curbs between China and Vietnam are in the news this week.',
                      'philippines': 'Sanctions or trade curbs between China and the Philippines are in the news this week.'},

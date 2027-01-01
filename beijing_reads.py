@@ -1,5 +1,6 @@
 """
 beijing_reads.py -- Asifah Analytics -- Asia backend
+v1.2.0 -- 1 January 2027 (Xi on force is read in the headline: a call for "peaceful ties" and a speech on corruption had read as force)
 v1.1.1 -- 31 December 2026 ("justification to attack Taiwan" is no attack: it put China at a false L4)
 v1.1.0 -- 31 December 2026 (level rules for China and Taiwan: counts, restricted waters, closed zones, trade ships, an attack)
 
@@ -190,3 +191,68 @@ _ENDED = re.compile(r"\b(?:concludes?|concluded|ends?|ended|wraps? up|wrapped up
 
 def operation_under_way(head):
     return happening_now(head) and not _ENDED.search(head)
+
+
+# ── Xi (v1.2.0) ──
+# On Jan 1 2027 the China page showed L3 "Xi on the use of force" for these headlines on the New Year address:
+# "China's Xi calls for peaceful Taiwan ties", "Xi urges Taiwanese to support 'reunification'". Xi asks for
+# reunification every year, so the word alone is no threat of force.
+_XI = re.compile(r"\b(?:xi jinping|xi|central military commission|china's (?:president|leader)|chinese (?:president|leader))(?:'s)?(?![\w-])")
+_FORCE_WORDS = re.compile(
+    r"\b(?:use (?:of )?(?:military )?force|using (?:military )?force|(?:take|seize|retake|reunif\w+|unif\w+)\b.{0,30}\bby force|military force|force against|"
+    r"prepar\w* (?:\w+ ){0,3}?for (?:\w+ )?(?:war|combat|battle|conflict|fight\w*)|(?:ready|readiness|train\w*) (?:\w+ ){0,2}?(?:for|to) (?:\w+ )?(?:war|combat|battle|fight)|war (?:readiness|preparations?|preparedness)|combat[- ](?:read\w+|preparedness)|"
+    r"fight and win|(?:win|fight) (?:a |local )?wars?|(?:crush|smash)\w*\W.{0,30}\b(?:taiwan|independence|separatis\w+|interference)|(?:pay (?:the|a) (?:\w+ )?|heavy )price|(?:serious|grave|severe) consequences|play(?:s|ing)? with fire|"
+    r"(?:deadline|timetable|timeline|date) (?:for|on|to) .{0,20}\b(?:taiwan|reunif\w+|unif\w+)|(?:taiwan|reunification) (?:deadline|timetable|timeline)|"
+    r"(?:military (?:action|operations?|options?|strikes?|assault)|attacks?|invades?|invade|invasion|blockades?|strikes?|assault) (?:on |of |against |over |around )?(?:the )?(?:taiwan|taipei|kinmen|matsu|penghu|pratas))\b")
+_NO_FORCE = re.compile(r"\b(?:rul(?:es?|ed|ing) out|renounc\w+|rejects?|oppos\w+|avoid\w*|without|no|never|against)\b (?:\w+ ){0,3}?(?:force|war|invasion|attack|deadline|timetable|timeline)\b")
+_KEEPS_FORCE = re.compile(r"\b(?:never|not|won't|will not|refus\w+ to|doesn't|does not|declin\w+ to|no promise to) (?:\w+ )?(?:renounc\w*|rul(?:e|ing) out)\b")
+_XI_TELLS = re.compile(r"^(?:[\s,:'\"]+\w+ly)?[\s,:'\"]+(?:warns?|warned|tells?|told|threatens?|threatened|vows?|vowed|says?|said)\b")
+_ELSEWHERE = re.compile(r"\b(?:ukrain\w*|russia\w*|iran\w*|israel\w*|gaza|cuba\w*|havana|venezuela\w*|korea\w*|middle east)\b")
+_XI_SOMEBODY = re.compile(r"\b(?:trump|us|u\.s\.|american|washington|pentagon|taiwan (?:says|warns|president)|japan (?:says|warns)|putin|kim)\b")
+_FORCE_ZH = re.compile(r"武统|武統|武力|军事行动|軍事行動|战备|戰備|备战|備戰|打仗|打胜仗|能打胜|粉碎")
+_HOME = re.compile(r"\b(?:corrupt\w*|anti-?graft|graft|bribe\w*|party discipline|self-discipline|downfall of the party|econom\w*|growth|consumption|poverty|innovation|technolog\w*|climate|football|culture)\b|腐败|腐敗|反腐|廉政|经济|經濟")
+_ABROAD = re.compile(r"\b(?:taiwan\w*|taipei|reunif\w+|pla|people's liberation army|military|army|navy|troops?|generals?|commanders?|force|war|combat|japan\w*|philippin\w+|southchinasea)\b|台湾|台灣|统一|統一|解放军|解放軍|军|軍|武力")
+
+
+def xi_on_force(head):
+    """Xi threatens force, sets a date, or tells the troops to get ready. Said in the headline, and said by Xi."""
+    if '?' in head or '\uff1f' in head or not xi_on_coercion(head):
+        return False
+    if _OTHER_SCRIPT.search(head):
+        return bool(_FORCE_ZH.search(head))
+    if _US_ON_CHINA.search(head) or _LOOKS_BACK.search(head) or _IDEA.search(head) or not _ABROAD.search(head):
+        return False
+    if _ELSEWHERE.search(head) and not re.search(_TAIWAN, head):
+        return False                        # what Xi says about a war somewhere else
+    if _NO_FORCE.search(head) and not _KEEPS_FORCE.search(head):
+        return False
+    for m in _XI.finditer(head):
+        if _TOLD_BY.search(head[:m.start()]):
+            continue
+        rest = head[m.end():]
+        f = _FORCE_WORDS.search(rest)
+        if f and (_XI_TELLS.search(rest) or not _XI_SOMEBODY.search(rest[:f.start()])) and not re.search(r"\b(?:amid|as|after|despite|over|following)\b(?! taiwan\b)", rest[:f.start()]):
+            return True
+        if _KEEPS_FORCE.search(rest) and 'force' in rest:
+            return True
+    return False
+
+
+def xi_on_coercion(head):
+    """False for a speech at home: corruption in the party, the economy. Those words say nothing on Taiwan."""
+    return not _HOME.search(head) or bool(_ABROAD.search(head))
+
+
+_THREAT_WORDS = re.compile(r"\b(?:use of force|(?:use|using) (?:military )?force|by force|crush\w*|(?:pay (?:the|a) (?:\w+ )?|heavy )price|(?:grave|serious|severe) consequences|counter-?measures|play(?:s|ing)? with fire|(?:stern|strong) (?:warning|response)|smash\w*|military action)\b")
+
+
+_TRADE = re.compile(r"\b(?:tariffs?|trade|chips?|semiconductors?|cars?|vehicles?|exports?|imports?|supply chains?|entity list|port fees|tech\w*|tiktok|visas?)\b")
+_HARD = re.compile(r"\b(?:arms|weapons|military|force|independence|separatis\w*|troops|warships?|blockade|war)\b(?! on (?:trade|tariffs)\b)")
+
+
+def threat_in_headline(head):
+    """Beijing threatens, and the headline holds the threat. The body of almost every story on Taiwan says that
+    China "has not ruled out the use of force", which is background and no news. Countermeasures over chips or cars are trade, not force."""
+    if _TRADE.search(head) and not _HARD.search(head):
+        return False
+    return bool(_THREAT_WORDS.search(head)) and xi_on_coercion(head) and beijing_speaks(head) and not (_NO_FORCE.search(head) and not _KEEPS_FORCE.search(head))
