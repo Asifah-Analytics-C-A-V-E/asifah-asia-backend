@@ -1317,6 +1317,7 @@ def scan_afghanistan_rhetoric(force=False, days=7):
     # theatre_level before anything is cached. (The crosstheater slice above
     # carries no theatre level, only categorical actor levels.) The raw level
     # stays in result['level_gate'].
+    _ground = None
     try:
         import level_gate
         try:
@@ -1350,9 +1351,13 @@ def scan_afghanistan_rhetoric(force=False, days=7):
     # Dec 28 2026, the site owner's rule: a country at war rests at L3. L4 and L5 keep their own
     # rules. L2 needs a peace between the two sides and then 30 quiet days (war_floor.py).
     try:
+        import afghanistan_l5
         import war_floor
         result = war_floor.hold(result, 'afghanistan', all_articles, _redis_get, lambda k, v, ttl: _redis_set(k, v, ttl_hours=ttl / 3600.0),
-                                ladder={k: {'label': v} for k, v in label_map_afghanistan.items()}, level_keys=('theatre_level',))
+                                ladder={k: {'label': v} for k, v in label_map_afghanistan.items()}, level_keys=('theatre_level',),
+                                # Jan 1 2027: a confirmed L4 stays for 48 hours through a scan that lost it (l4_memory.py)
+                                own=_ground, rule=(_ASM.PROFILES['afghanistan'], _ASM.pakistan_ground, afghanistan_l5),
+                                reads=lambda t: max(_ASM.fire_rules(_ASM.norm(t), r, _ASM.norm(t))[0] for r in _ASM.PROFILES['afghanistan'].values()))
         if result.get('theatre_level', theatre_level) != theatre_level:
             theatre_level = result['theatre_level']
             signal_text = _build_afghanistan_signal_text(theatre_level, theatre_score, vector_levels, actor_summaries, l5_capped)
