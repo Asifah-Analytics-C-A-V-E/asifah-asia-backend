@@ -1757,7 +1757,7 @@ def run_pakistan_rhetoric_scan():
     # Dec 24 2026: what the headlines say, in case no ladder phrase matched word
     # for word. Two outlets for L3+, and it only ever raises a vector.
     try:
-        _said, _said_report = _ASM.vector_cooccurrence('pakistan', all_articles)
+        _said, _said_report = _ASM.vector_cooccurrence('pakistan', all_articles, store=(_redis_get, _redis_set))
         def _raise(lvl, matches, key):
             new = _said.get(key, 0)
             ex = [{'level': e['level'], 'trigger': e['rule'], 'title': e['title'][:120],
