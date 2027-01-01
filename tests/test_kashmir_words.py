@@ -431,6 +431,66 @@ for head, want in (('Two militants killed in Kupwara encounter', 3), ('Two kille
     assert got == want, (want, got, head)
 print('ok  a trial, a 2025 operation, a protest after an avalanche and a third country\u2019s warning are no act of this week')
 
+# The scans of Jan 1 2027. The Daily Times named the army spokesman, and HUM News told the same interview as "Pakistan warns India".
+GOOGLE = 'https://news.google.com/rss/articles/CBM%d'
+
+
+def scan(*stories, line='pakistan_loc'):
+    """Each story: (headline, outlet, hours ago) from Google News, or with a fourth part: the outlet's own link."""
+    arts = [{'title': s[0] + ' - ' + s[1], 'source': {'name': 'GoogleNews: Pakistan on India'}, 'url': s[3] if len(s) > 3 else GOOGLE % i,
+             'publishedAt': (NOW - timedelta(hours=s[2])).strftime('%a, %d %b %Y %H:%M:%S GMT')} for i, s in enumerate(stories)]
+    return m.vector_cooccurrence('pakistan' if line == 'kashmir' else 'india', arts)[1]['vectors'][line]
+
+
+ASIF_TWO = [('Asif warns of confrontation with India', 'The Express Tribune', 120), ('Khawaja Asif warns of possible confrontation with India amid rising terrorism', 'Dunya News', 136)]
+SPOKESMAN = ('DG ISPR warns India against another military confrontation', 'Daily Times', 11)
+HUM = ("Pakistan warns India of 'far-reaching consequences' in case of another military escalation", 'HUM News English', 13)
+FROM_INDIA = [("India warns Pakistan's support for terrorism after Reko Diq attack", 'NewsBytes', 8), ('Terrorism will turn against those who shelter it: India warns Pakistan', 'Lokmat Times', 7)]
+for line in ('pakistan_loc', 'kashmir'):
+    assert scan(*ASIF_TWO, SPOKESMAN, *FROM_INDIA, line=line)['level'] == 2        # the spokesman in one outlet
+    assert scan(*ASIF_TWO, SPOKESMAN, HUM, *FROM_INDIA, line=line)['level'] == 3   # and in two
+    assert scan(ASIF_TWO[0], SPOKESMAN, HUM, line=line)['level'] == 2              # now the minister is in one outlet
+assert any('second outlet' in s and 'army spokesman' in s for s in m.LAST_STORIES['kashmir'])
+assert scan(*ASIF_TWO, HUM)['level'] == 2 and scan(SPOKESMAN, HUM)['level'] == 2   # a headline without a name is never a second leader
+assert scan(*ASIF_TWO, SPOKESMAN, (HUM[0], 'Daily Times', 11))['level'] == 2       # the same outlet twice
+assert scan(*ASIF_TWO, SPOKESMAN, (HUM[0], 'HUM News English', 40))['level'] == 2  # another day
+assert scan(*ASIF_TWO, SPOKESMAN, HUM, ('Munir warns India of painful consequences', 'Geo', 10))['level'] == 2     # whose warning? two leaders that day
+assert scan(*ASIF_TWO, SPOKESMAN, ('Could Pakistan warn India? Pakistan warns India again?', 'Blog', 12))['level'] == 2
+assert scan(*ASIF_TWO, SPOKESMAN, *FROM_INDIA)['level'] == 2                       # India's warning is not Pakistan's
+print('ok  "Pakistan warns India" is the second outlet of the leader who spoke that day, and never a second leader')
+
+# Google News puts new dates on old stories. Twelve real headlines from May 2025 to October 2026, each given the day of a leader's
+# warning that stands in one outlet: none may complete the leader.
+RE_DATED = ["Pakistan Army warns future conflict with India might lead to \u2018cataclysmic devastation\u2019", "Pakistan military warns India against aggression after army chief\u2019s remarks on \u2018erasing Pakistan\u2019",
+            'Pakistan warns India against any future aggression, urges global vigilance', "Pakistan warns next conflict with India might lead to 'cataclysmic devastation'",
+            "Pakistan warns India of 'devastation' after New Delhi's 'jingoistic statements'", 'Pakistan warns of strong response to any attack on anniversary of clash with India',
+            'Pakistan warns India against attempts to escalate conflict', "Pakistan warns India of response after Modi's threat of more strikes", 'Pakistan warns India of deep strikes',
+            'Pakistan army warns India of devastating consequences', 'Pakistan warns of deeper strikes if India repeats Sindoor', "Pakistan issues blunt warning to New Delhi after Indian defence minister's strike threat"]
+TODAYS = [SPOKESMAN, ('Munir warns India of painful consequences for any misadventure', 'Geo', 11), ('Bilawal warns India over Kashmir', 'Dawn', 11)]
+for one in TODAYS:
+    for old in RE_DATED:
+        assert scan(*ASIF_TWO, one, (old, 'Some Outlet', 9))['level'] == 2, (one[0], old)
+# A story from the outlet's own site has a true date, so the day is enough, unless its address gives an old day.
+OWN = (SPOKESMAN[0], 'Daily Times', 11, 'https://dailytimes.com.pk/1604837/dg-ispr-warns-india/')
+assert scan(*ASIF_TWO, OWN, ('Pakistan issues stern warning to India', 'Dawn', 9))['level'] == 3
+assert scan(*ASIF_TWO, SPOKESMAN, ('Pakistan issues stern warning to India', 'Dawn', 9))['level'] == 2
+assert scan(*ASIF_TWO, SPOKESMAN, HUM[:3] + ('https://example.pk/2025/10/04/pakistan-warns-india/',))['level'] == 2
+assert scan(*ASIF_TWO, OWN[:3] + ('https://example.pk/2026/04/12/dg-ispr-warns/',), HUM)['level'] == 2
+print('ok  an old warning with a new date completes no leader: %d headlines tried beside %d warnings' % (len(RE_DATED), len(TODAYS)))
+
+# Which side warns?
+for head, want in (('Pakistan army warns India against any misadventure', True), ('Pakistan\u2019s fresh warning to India over border', True), ('Islamabad warns New Delhi of swift response', True),
+                   ('\u092a\u093e\u0915\u093f\u0938\u094d\u0924\u093e\u0928 \u0928\u0947 \u092d\u093e\u0930\u0924 \u0915\u094b \u0926\u0940 \u091a\u0947\u0924\u093e\u0935\u0928\u0940', True),
+                   ('India warns Pakistan of stronger response', False), ('Pakistan: US warns India against strike', False), ('Pakistan reacts after India warns of action', False),
+                   ('\u092a\u093e\u0915\u093f\u0938\u094d\u0924\u093e\u0928 \u0915\u094b \u092d\u093e\u0930\u0924 \u0915\u0940 \u091a\u0947\u0924\u093e\u0935\u0928\u0940', False),
+                   ('Retired Pakistan general warns India', False), (SPOKESMAN[0], False)):
+    assert k.pakistan_warns(head) is want, head
+both = {'cooccurrence': {'vectors': {'pakistan_loc': {'examples': [{'title': t, 'source': o, 'level': 3} for t, o, _ in ASIF_TWO + [SPOKESMAN, HUM]]}}},
+        'actors': {'adversary_crossreads': {'level': 3}}}
+got = lr.build('india', both, 3, 'India')
+assert got['reason'].startswith('Two or more leaders in Pakistan warned India') and got['pressure_type'] == 'diplomatic', got
+print('ok  ' + got['text'])
+
 # A shared river needs an act or an accusation, in two outlets.
 RIVER = [('Chenab swells after India releases dam water', 'The Express Tribune'), ('PDMA blames India\u2019s unannounced water release for Chenab flooding', 'The Nation')]
 assert vector('pakistan_loc', RIVER[0])['level'] == 1 and vector('pakistan_loc', RIVER[0], (RIVER[0][0], 'The Express Tribune'))['level'] == 1

@@ -498,6 +498,11 @@ def _build(theatre, raw, level, name):
             heard = _leaders_heard(theatre, raw) if rule == 'india_pak_threat' else ()
             if len(heard) == 1:
                 reason = _ONE_LEADER.get(next(iter(heard)), reason)
+            elif len(heard) > 1:            # two leaders of one country: nobody traded threats
+                side = {w.split()[0] for w in heard}
+                if len(side) == 1:
+                    reason = {'pakistan': 'Two or more leaders in Pakistan warned India this week.',
+                              'india': 'Two or more leaders in India warned Pakistan this week.'}.get(next(iter(side)), reason)
             for rx, exact in _EXACT.get(rule, ()):
                 hit = next((a for a in arts if rx.search(_m.headline_of(a)) and not _DOUBT.search(a['title'])), None)
                 if hit:

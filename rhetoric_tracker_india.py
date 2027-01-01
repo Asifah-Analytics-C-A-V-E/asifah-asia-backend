@@ -2665,7 +2665,7 @@ def run_india_rhetoric_scan():
     vector_levels, cooccurrence_report = {}, None
     if _asia_vec:
         try:
-            vector_levels, cooccurrence_report = _asia_vec('india', articles)
+            vector_levels, cooccurrence_report = _asia_vec('india', articles, store=(_redis_get, _redis_set))
             _adv = actor_results.get('adversary_crossreads')
             _peak = max(vector_levels.get('china_lac', 0), vector_levels.get('pakistan_loc', 0))
             if _adv is not None and _peak > (_adv.get('level') or 0):

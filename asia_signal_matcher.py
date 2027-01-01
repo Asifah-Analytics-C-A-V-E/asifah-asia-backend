@@ -55,9 +55,10 @@ from urllib.parse import urlparse
 import army_toll
 import kashmir_words as _K      # Kashmir's places, acts and leaders, one list for two pages
 import strike_words as _SW     # who struck: a state, an army, jets, drones
+import warning_memory as _WM   # which outlets carried a leader's warning in the last seven days
 import beijing_reads as _B     # who speaks, bans or drills in a headline on China
 
-MATCHER_VERSION = '1.10.0'   # Dec 31 2026: level rules for China and Taiwan. Dec 31 2026: China and Taiwan: who speaks, who bans and who drills is read in the headline; a report on last year's drill is no drill (beijing_reads.py). Dec 30 2026: India: a border alone is not tension, fewer troops is not a build-up, last year's US report is no event; Kashmir's words in one list (India and Pakistan). Dec 28 2026: dead militants are not an attack, and ten or more people killed is L4 (Pakistan); gunmen who kill, and a Baloch group's own claim; and a mine blast, a crash or a fire is not an attack (Pakistan)
+MATCHER_VERSION = '1.10.2'   # Jan 1 2027: India and Pakistan: a scan remembers for seven days which outlets carried a leader's warning (warning_memory.py). Jan 1 2027: India and Pakistan: "Pakistan warns India" with nobody named counts as the second outlet of that day's leader. Dec 31 2026: level rules for China and Taiwan. Dec 31 2026: China and Taiwan: who speaks, who bans and who drills is read in the headline; a report on last year's drill is no drill (beijing_reads.py). Dec 30 2026: India: a border alone is not tension, fewer troops is not a build-up, last year's US report is no event; Kashmir's words in one list (India and Pakistan). Dec 28 2026: dead militants are not an attack, and ten or more people killed is L4 (Pakistan); gunmen who kill, and a Baloch group's own claim; and a mine blast, a crash or a fire is not an attack (Pakistan)
 
 
 # ----------------------------------------------------------------------------
@@ -1185,10 +1186,67 @@ def _said_long_ago(a):
         return False
 
 
+_LINK_DAY = re.compile(r"/(20\d\d)[/-]?(0[1-9]|1[0-2])(?:[/-]?(0[1-9]|[12]\d|3[01]))?[/-]")
+
+
+def _old_link(url, now):
+    """The address of the story gives a day more than ten days ago, whatever date the feed gives (as in Europe's black_sea_ships.py)."""
+    m = _LINK_DAY.search(url)
+    try:
+        return bool(m) and (now - _datetime(int(m[1]), int(m[2]), int(m[3] or 28), tzinfo=_timezone.utc)).days > 10
+    except ValueError:
+        return False
+
+
+def _when(a):
+    try:
+        import recency_gate
+        return recency_gate.parse_published(a.get('publishedAt') or a.get('published'))
+    except Exception:
+        return None
+
+
+def _own_date(a):
+    """The date comes from the outlet itself, not from Google News, which puts new dates on old stories."""
+    return bool(a['own_date']) if 'own_date' in a else 'news.google.com' not in str(a.get('url') or a.get('link') or '') and a.get('feed_type') != 'google_news'
+
+
+def _second_outlets(stories, memory=None):
+    """"Pakistan warns India", with nobody named, is the second outlet of the one Pakistani leader who warned India on that day
+    (Jan 1 2027: the Daily Times named the army spokesman, and HUM News told the same interview without him). It never makes a
+    second leader. Google News puts new dates on old stories, so the same day is not enough. Either the story that names the
+    leader carries its outlet's own date, or the two headlines tell the same warning. Returns [(leader, story), ...]."""
+    named, unnamed, out = [], [], []
+    try:
+        now = _datetime.now(_timezone.utc)
+        for a in stories:
+            head, when = headline_of(a), _when(a)
+            if when is None or _old_link(str(a.get('url') or a.get('link') or ''), now):
+                continue
+            who = _K.speaker(head)
+            if who.startswith('pakistan '):
+                named.append((when, who, head, _own_date(a)))
+            elif _K.pakistan_warns(head) and not asking(a):
+                known = memory.leader(head, outlet_of(a)) if memory else ''
+                if known:
+                    out.append((known, a))
+                else:
+                    unnamed.append((when, head, a))
+        for when, head, a in unnamed:
+            day = [n for n in named if abs((n[0] - when).total_seconds()) <= 86400]
+            if len({n[1] for n in day}) != 1:
+                continue                    # nobody, or two leaders on one day: it does not say whose warning this is
+            if any(own_date or _K.same_warning(h, head) for _, _, h, own_date in day):
+                out.append((day[0][1], a))
+    except Exception:
+        pass
+    return out
+
+
 def _leaders(per, carried):
     """One leader's warning is L2, however many outlets carry it. Two leaders make L3, and each needs two outlets:
     Google News put a Dec 29 2026 date on a warning that India's defense minister made in April, in one outlet.
-    A warning that names no speaker is the named leader's warning again."""
+    A warning that names no speaker is the named leader's warning again: _second_outlets() says when it also counts as an outlet."""
     if any(o.startswith('said by ') and o != 'said by ?' for o in per):
         per.pop('said by ?', None)
     for o in [o for o in per if o.startswith('said by ')]:
@@ -1201,7 +1259,18 @@ def _leaders(per, carried):
 LAST_STORIES = {}       # {line: ['L3 rule | outlet | headline', ...]} of the last scan, for the log and for nothing else
 
 
-def _scan(articles, ladders):
+def _with_memory(articles, memory):
+    """This scan's stories, and the kept warnings that it did not find. A story that is known keeps its first date."""
+    out = []
+    for a in articles:
+        when, first = _when(a), None
+        if when:
+            first = memory.first_date(headline_of(a), outlet_of(a), when, _own_date(a))
+        out.append(dict(a, publishedAt=first.isoformat(), published=first.isoformat()) if first and first < when else a)
+    return out + memory.missing({(headline_of(a), outlet_of(a)) for a in articles})
+
+
+def _scan(articles, ladders, memory=None):
     per = {k: {} for k in ladders}
     rule_at = {k: {} for k in ladders}
     examples = {k: [] for k in ladders}
@@ -1209,6 +1278,9 @@ def _scan(articles, ladders):
     claims = {k: [] for k in ladders}
     counted = {k: [] for k in ladders}
     carried = {}                            # which outlets carry each leader's warning
+    warned = {}                             # {line: [the stories of a leader's warning]}
+    if memory and memory.kept:
+        articles = _with_memory(articles, memory)
     for a in articles:
         nt = norm(_text(a))
         kind = story_kind(a) if any(k in _STORY_LINES for k in ladders) else {}
@@ -1230,13 +1302,15 @@ def _scan(articles, ladders):
                 if kind['source'] and k != 'china_lac' and rname in ('india_pak_threat', 'india_pak_tension'):
                     continue                # what a US report says about China, Pakistan and India is no warning
                 if rname == 'india_pak_threat':
+                    warned.setdefault(k, []).append(a)      # also a story that is over: it says when its warning began
                     if _said_long_ago(a):
                         continue
                     outlet = 'said by ' + _K.speaker(headline_of(a))
-                    carried.setdefault(outlet, set()).add(own_outlet)
                 if rname == 'river_dispute':
                     outlet = 'river'
                     carried.setdefault(outlet, set()).add(own_outlet)
+            if a.get('kept') and rname != 'india_pak_threat':
+                continue                    # only a leader's warning is kept
             if lvl >= 3 and asking(a):
                 lvl = 2                     # an article that asks a question isn't an event
             if lvl >= 3 and k == 'balochistan' and _OWN_CHANNEL.search(outlet):
@@ -1247,7 +1321,7 @@ def _scan(articles, ladders):
             if lvl >= 4 and any(d in nt and _past_event(d, nt) for d in _NAMED_DRILLS):
                 lvl = 1                     # last year's named drill, retold, also when "blockade" is the word that fired
             fired[k] += 1
-            counted[k].append((lvl, f'L{lvl} {rname} | {outlet} | {headline_of(a)[:110]}'))
+            counted[k].append((lvl, f'L{lvl} {rname} | {outlet} | {headline_of(a)[:110]}' + (' | kept from an earlier scan' if a.get('kept') else '')))
             if lvl > per[k].get(outlet, 0):
                 per[k][outlet] = lvl
             rule_at[k].setdefault(lvl, rname)
@@ -1258,6 +1332,18 @@ def _scan(articles, ladders):
                                     'url': a.get('url', ''),
                                     'source': src.get('name', '') if isinstance(src, dict) else str(src or ''),
                                     'publishedAt': a.get('publishedAt') or a.get('published') or ''})
+    for k, stories in warned.items():
+        second = _second_outlets(stories, memory)
+        told = {}
+        for who, a in [(_K.speaker(headline_of(a)), a) for a in stories] + second:
+            told.setdefault('said by ' + who, []).append((_when(a), outlet_of(a), bool(a.get('kept'))))
+        carried.update({who: _WM.outlets(rows) for who, rows in told.items()})
+        counted[k] += [(9, 'second outlet | %s | %s -> %s' % (headline_of(a)[:80], outlet_of(a), who)) for who, a in second if not _said_long_ago(a)]
+        if memory:
+            src = lambda a: a['source'].get('name') if isinstance(a.get('source'), dict) else a.get('source')
+            memory.keep([{'title': headline_of(a), 'outlet': outlet_of(a), 'url': a.get('url') or a.get('link') or '', 'source': str(src(a) or ''), 'when': _when(a),
+                          'own_date': _own_date(a)} for a in stories if not a.get('kept')],
+                        [(headline_of(a), outlet_of(a), who) for who, a in second])
     LAST_STORIES.update({k: [t for _, t in sorted(v, key=lambda x: -x[0])] for k, v in counted.items()})
     out = {}
     for k in ladders:
@@ -1271,7 +1357,13 @@ def _scan(articles, ladders):
                     e['level'] = 3
         # v1.1.0: the strongest stories first, not the first five read. v1.2.0: at
         # the same level, a headline an English reader can read goes first.
-        examples[k] = sorted(examples[k], key=lambda e: (-e['level'], bool(_NONLATIN.search(e['title']))))[:5]
+        # Jan 1 2027: one story of each leader who warned goes before a second story of the same leader, so the page can name both.
+        heard = set()
+        for e in examples[k]:
+            who = _K.speaker(headline_of(e)) if e['rule'] == 'india_pak_threat' else ''
+            e['_again'] = bool(who) and (who == '?' or who in heard)
+            heard.add(who)
+        examples[k] = sorted(examples[k], key=lambda e: (-e['level'], e.pop('_again'), bool(_NONLATIN.search(e['title']))))[:5]
         peak = max(per[k].values()) if per[k] else 0
         out[k] = {'level': L, 'raw_peak': peak, 'outlets': len(per[k]), 'articles': fired[k], 'rule': rule_at[k].get(L) or '',
                   'held_back_for_corroboration': peak > L, 'examples': examples[k]}
@@ -1372,9 +1464,10 @@ def actors_named(tracker, article):
             if fire_rules(nt, rules, norm(headline_of(article)))[0]]
 
 
-def vector_cooccurrence(tracker, articles):
-    """-> (vector_levels {name: level}, report). 'india' and 'pakistan'."""
+def vector_cooccurrence(tracker, articles, store=None):
+    """-> (vector_levels {name: level}, report). 'india' and 'pakistan'.
+    store: (get, set), the tracker's own Redis helpers, to remember which outlets carried a leader's warning."""
     ladders = {'india': INDIA_VECTORS, 'pakistan': PAKISTAN_VECTORS}.get(tracker, {})
-    reads = _scan(articles, ladders)
+    reads = _scan(articles, ladders, _WM.Memory(tracker, store) if store else None)
     levels = {k: r['level'] for k, r in reads.items()}
     return levels, {'version': MATCHER_VERSION, 'tracker': tracker, 'vectors': reads}
