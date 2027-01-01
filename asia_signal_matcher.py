@@ -728,6 +728,8 @@ PROFILES['taiwan'] = {
     'pla_pressure': PROFILES['china']['pla_operational'],
     'beijing_coercion': [
         _R('cuba_as_a_reason', 3, [CN, ['cuba', 'cuban', 'havana'], TW], needs=_B.cuba_as_a_reason),
+        _R('threat_of_force', 3, [CN + _TAO + ['xi', '外交部', '国防部', '國防部', '习近平', '習近平'], TW + ['台独', '台獨', '台', '谋独', '謀獨', '赖清德', '賴清德']],
+           needs=_B.threat_on_taiwan),
         _R('beijing_threat', 3, [CN + _TAO + ['mainland'], ['separatis*', 'punish*', 'reunification', 'reunify', 'sanction*',
                                              'die-hard', 'bounty', 'wanted list', 'warn*'], TW], needs=_B.beijing_speaks),
         _R('beijing_words', 2, [CN + _TAO, WORDS, TW], needs=_B.beijing_speaks),

@@ -113,6 +113,7 @@ except Exception as _e:  # never let a missing helper break the scan
 import requests
 import xml.etree.ElementTree as ET
 import asia_signal_matcher as _ASM   # Dec 24 2026: fresh, on-topic, two outlets (shared rules)
+import beijing_reads as _BR          # Jan 1 2027: words read in the headline
 import urllib.parse
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
@@ -1437,6 +1438,9 @@ def _score_actor(actor_key, articles):
         if article_level == 0:
             continue
 
+        if actor_key == 'beijing_coercion':
+            article_level = min(article_level, 3)   # words: L4 needs an act (Jan 1 2027)
+
         contribution    = article_level * decay * src_weight
         weighted_score += contribution
         article_count  += 1
@@ -1470,7 +1474,14 @@ def _score_actor(actor_key, articles):
     # outlets at that level, and a tripwire needs two outlets this week.
     level = _ASM.hold_to_evidence(level, top_articles)
     for tripwire in actor.get('tripwires', []):
-        outlets = _ASM.tripwire_outlets(tripwire, articles)
+        words = tripwire in _BR.WORDS_ONLY       # a sentence is no act: L3 at most, and only when a headline holds it
+        outlets = _ASM.tripwire_outlets(tripwire, _BR.said_in_headlines(tripwire, articles) if words else articles)
+        if words:
+            if len(outlets) >= 2:
+                level = max(level, 3)
+                if tripwire not in matched_triggers:
+                    matched_triggers.append(tripwire)
+            continue
         if len(outlets) >= 2:
             level = max(level, 4)
             if f"TRIPWIRE: {tripwire}" not in matched_triggers:

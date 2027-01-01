@@ -1,5 +1,6 @@
 """
 beijing_reads.py -- Asifah Analytics -- Asia backend
+v1.3.0 -- 1 January 2027 (the Taiwan page reads threats the same way; ", foreign ministry says" is Beijing speaking)
 v1.2.1 -- 1 January 2027 (a US report that China prepares an invasion is no threat by Beijing: the speaker has to say it or order it)
 v1.2.0 -- 1 January 2027 (Xi on force is read in the headline: a call for "peaceful ties" and a speech on corruption had read as force)
 v1.1.1 -- 31 December 2026 ("justification to attack Taiwan" is no attack: it put China at a false L4)
@@ -239,9 +240,19 @@ _NOT_ZH = re.compile(r"^.{1,8}(?:称|说|指|警告|认为|预测)(?:习近平|�
 _ELSEWHERE_ZH = re.compile(r"乌克兰|俄|伊朗|以色列|加沙|古巴|委内瑞拉|朝鲜|中东")
 
 
+# "China will use force if ..., foreign ministry says": no other country is named, so this is Beijing's own ministry.
+# A bare "defence ministry says" can be Taiwan's, unless the sentence sets a condition.
+_OWN_SAYS = re.compile(r"[,:]\s*(?:the |its )?(?:foreign (?:ministry|minister)(?: spokes\w+)?|(?:ministry )?spokes\w+|state media|xinhua|global times|people's daily|cctv|embassy|ambassador|mainland)(?: says?| said| warns?| warned)?\s*$")
+_OWN_IF = re.compile(r"\b(?:if|should|unless)\b.*[,:]\s*(?:the |its )?(?:defen[cs]e (?:ministry|minister)|military|army)(?: spokes\w+)?(?: says?| said| warns?| warned)?\s*$")
+
+
+def _own_words(head):
+    return bool(re.match(_BEIJING, head) and (_OWN_SAYS.search(head) or _OWN_IF.search(head)))
+
+
 def _threatens(head, who):
     """`who` threatens force, gives an order to get ready, or sets a date, and the headline says so as a fact."""
-    if '?' in head or '\uff1f' in head or _MADE_UP.search(head) or _OTHER_SAYS.search(head) or _REPORTED.search(head):
+    if '?' in head or '\uff1f' in head or _MADE_UP.search(head) or (_OTHER_SAYS.search(head) and not _own_words(head)) or _REPORTED.search(head):
         return False
     idea = _IDEA.search(re.sub(r"\b(?:could|would|might|may)\b", ' ', head))
     if _US_ON_CHINA.search(head) or _LOOKS_BACK.search(head) or idea or not _ABROAD.search(head):
@@ -266,7 +277,7 @@ def _threatens(head, who):
         if 'alert' in f.group(0) and not re.search(r"\b" + _TROOPS + r"\b", head):
             continue                        # "warns citizens in Japan to be on high alert"
         before = rest[:f.start()]
-        if not _SAYS_OR_ORDERS.search(rest[:f.end()]):
+        if not _SAYS_OR_ORDERS.search(rest[:f.end()]) and not _own_words(head):
             continue
         if re.search(r"\b(?:could|would|might|may)\b", before) and not _TELLS.match(rest):
             continue                        # "Xi could order an attack" is an idea; "Xi warns it could mean war" is a threat
@@ -309,3 +320,18 @@ def threat_in_headline(head):
     if _threatens(head, _BEIJING):
         return True
     return bool(_PRICE.search(head)) and '?' not in head and not _OTHER_SAYS.search(head) and xi_on_coercion(head) and beijing_speaks(head)
+
+
+def threat_on_taiwan(head):
+    """The Taiwan page: a threat by Xi or by Beijing, read the same way as on China's page."""
+    return threat_in_headline(head) or xi_on_force(head)
+
+
+def said_in_headlines(phrase, articles):
+    """The stories whose headline holds the phrase. In the body it is background."""
+    import asia_signal_matcher as M
+    return [a for a in articles if M.phrase_in(phrase, M.norm(M.headline_of(a)))]
+
+
+# Sentences, not acts. Words lift a country to L3 at most (the level rule: L4 needs an act).
+WORDS_ONLY = ('independence means war', 'taiwan independence means war', 'reunification by force', 'shoot fish in a barrel')
