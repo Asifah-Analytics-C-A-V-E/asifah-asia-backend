@@ -57,8 +57,12 @@ from datetime import datetime, timezone, timedelta
 from urllib.parse import quote_plus
 
 import requests
+try:
+    import direct_feeds                 # Jan 1 2027: outlets' own feeds, read only when Google refuses a search
+except Exception:
+    direct_feeds = None
 
-__version__ = '1.1.1-asia'   # Dec 31 2026: background loop uses scan_turn.py | Dec 24 2026: sentence_match, rule tripwires, max_age_days (opt-in) | 1.0.0 port of europe_rhetoric_engine 1.1.1-eu
+__version__ = '1.2.0-asia'   # Jan 1 2027: direct feeds fill a refused Google search | Dec 31 2026: background loop uses scan_turn.py | Dec 24 2026: sentence_match, rule tripwires, max_age_days (opt-in) | 1.0.0 port of europe_rhetoric_engine 1.1.1-eu
 
 try:
     import feedparser
@@ -666,8 +670,11 @@ class CountryRhetoricTracker:
         social = self.fetch_social(days)
         counts = {'rss': len(rss), 'google_news': len(goog), 'gdelt': len(gdelt),
                   'newsapi': len(napi), 'brave': len(brave), 'bluesky': len(social)}
+        direct = direct_feeds.fill(self.slug, rss + goog + gdelt + napi + brave, days) if direct_feeds else []
+        if direct:
+            counts['direct'] = len(direct)
         seen, dedup = set(), []
-        for a in rss + goog + gdelt + napi + brave + social:
+        for a in rss + goog + gdelt + napi + brave + direct + social:
             k = a.get('url') or a.get('title')
             tk = fold(a.get('title') or '')[:90]
             if k and k not in seen and tk not in seen:
