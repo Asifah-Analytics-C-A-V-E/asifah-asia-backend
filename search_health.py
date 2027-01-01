@@ -1,6 +1,6 @@
 """
 search_health.py -- Asifah Analytics -- SHARED MODULE (byte-identical on all 5 backends)
-v1.2.0 -- 27 December 2026
+v1.3.0 -- 1 January 2027
 
 A FAILED SEARCH IS NOT A QUIET COUNTRY.
 
@@ -15,7 +15,7 @@ feedparser.parse(url) or requests.get(url), and notes whether the search
 worked. It changes nothing the tracker gets back.
 
   worked   Google answered with a news feed. A feed with no items still worked:
-           the country was quiet.
+           the country was quiet. See "asked twice" below.
   failed   Google refused (any status but 200, or its "unusual traffic" page),
            the answer was not a news feed, or the request broke.
 
@@ -73,6 +73,25 @@ five-minute mark):
 On a server that Google doesn't refuse, nothing waits. To switch it off without a
 new version: set SEARCH_WINDOW_WAIT=0 on the server.
 
+AN EMPTY ANSWER IS ASKED TWICE (v1.3.0)
+On Jan 1 2027 one search of China's scan came back with no stories. It had brought
+20 in each of the 28 scans before, and 20 again 46 seconds earlier. Google had not
+refused it: it sent a proper feed with nothing in it. China fell from L3 to L2 and
+Taiwan, which read the same story through another search, stayed at L3.
+A search that answers with nothing is now asked once more, EMPTY_PAUSE seconds
+later. This is not a refusal and is never counted as one:
+  - only in a scan's own background thread: never a page request, the main thread
+    or a pool worker, and not when the first answer took longer than RETRY_SLOW;
+  - at most EMPTY_PER_SCAN in one scan and RETRY_PER_WINDOW across the backend, so a
+    scan gets at most EMPTY_PER_SCAN x (EMPTY_PAUSE + one search) longer;
+  - not when Google refused any search here in the last RETRY_BACKOFF_SECONDS;
+  - a search that has nothing both times is a quiet one. It is remembered until it
+    brings a story or the server restarts, and is not asked twice again;
+  - if the second try is refused or breaks, the tracker gets the first answer, as
+    it did before, and the other scans know that Google is refusing.
+Each second try writes one log line with the search and what it found. To switch it
+off without a new version: set SEARCH_EMPTY_RETRY=0 on the server.
+
 PUBLIC API
   install()                     -> True when the watch is on (safe to call twice)
   check(window_seconds, now)    -> {'searches', 'failed', 'retried', 'recovered', 'scope', 'lost'}
@@ -85,7 +104,7 @@ import threading
 import time
 from collections import deque
 
-__version__ = '1.2.0'
+__version__ = '1.3.0'
 
 FAILED_SHARE = 1 / 3
 FAILED_COUNT = 2
@@ -99,6 +118,10 @@ RETRY_BACKOFF_FAILS = 3         # this many backend failures ...
 RETRY_BACKOFF_SECONDS = 60      # ... in this many seconds: no retries
 RETRY_SLOW = 8.0                # seconds: a slower first try is not repeated
 
+EMPTY_PAUSE = 5.0               # seconds before an empty answer is asked again
+EMPTY_PER_SCAN = 3              # second tries for empty answers in one scan thread
+_MAX_QUIET = 500                # searches remembered as quiet
+
 WINDOW_EVERY = 300              # seconds: Google's busy minute comes after each five-minute mark ...
 WINDOW_FROM = 50                # ... from here ...
 WINDOW_TO = 155                 # ... to here
@@ -107,6 +130,8 @@ WAIT_MAX = WINDOW_TO - WINDOW_FROM + WAIT_SPREAD
 
 _records = deque(maxlen=_MAX_RECORDS)   # (time, thread id, ok, retried)
 _retries = deque(maxlen=RETRY_PER_WINDOW * 4)   # (time, thread id)
+_empties = deque(maxlen=RETRY_PER_WINDOW * 4)   # (time, thread id): empty answers asked twice
+_quiet = set()                  # searches that had nothing both times
 _mine = threading.local()       # .waited_at: when this thread last waited out a busy minute
 _refused_at = 0.0               # when Google last refused a search on this server
 _lock = threading.Lock()
@@ -219,6 +244,68 @@ def _may_retry(took, now=None):
         return False
 
 
+def _may_ask_again(url, took):
+    """This search answered with nothing. May it be asked once more? Reserves the
+    second try when it says yes. Never raises."""
+    try:
+        if os.environ.get('SEARCH_EMPTY_RETRY') == '0' or took > RETRY_SLOW or not _is_scan_thread():
+            return False
+        now, me = time.time(), threading.get_ident()
+        with _lock:
+            if str(url) in _quiet or now - _refused_at < RETRY_BACKOFF_SECONDS:
+                return False
+            if any(not r[2] and r[0] >= now - RETRY_BACKOFF_SECONDS for r in _records):
+                return False
+            window = [r for r in _empties if r[0] >= now - DEFAULT_WINDOW]
+            if len(window) >= RETRY_PER_WINDOW or sum(1 for r in window if r[1] == me) >= EMPTY_PER_SCAN:
+                return False
+            _empties.append((now, me))
+        return True
+    except Exception:
+        return False
+
+
+def _ask_again(url, first, took, ask, is_ok, is_empty, status_of):
+    """`first` is a working answer. If it has no stories, ask once more, and give
+    back the better answer: the second when it has stories, else the first."""
+    global _refused_at
+    if not is_empty(first):
+        _quiet.discard(str(url))
+        return first
+    if not _may_ask_again(url, took):
+        return first
+    time.sleep(EMPTY_PAUSE)
+    found = 'the second try broke'
+    second = None
+    try:
+        second = ask()
+        if not is_ok(second):
+            found = 'the second try was refused'
+            if _status_worth_retry(status_of(second)):
+                _refused_at = time.time()
+        elif is_empty(second):
+            found = 'still nothing, so it is a quiet search'
+            with _lock:
+                if len(_quiet) < _MAX_QUIET:
+                    _quiet.add(str(url))
+        else:
+            found = 'the second try found stories'
+            first = second
+    except Exception:
+        pass
+    print('[Search Health] A search came back empty; %s: %s' % (found, str(url)[:140]))
+    return first
+
+
+def _feed_empty(feed):
+    return not feed.get('entries')
+
+
+def _response_empty(resp):
+    body = resp.content
+    return b'<item' not in body and b'<entry' not in body
+
+
 def _status_worth_retry(status):
     return status is None or status == 429 or 500 <= int(status) <= 599
 
@@ -270,6 +357,10 @@ def install():
                         feed = parse(url_file_stream_or_string, *a, **kw)
                         ok = _feed_ok(feed)
                     _note(url_file_stream_or_string, ok, retried)
+                    if ok and not retried:
+                        feed = _ask_again(url_file_stream_or_string, feed, time.time() - started,
+                                          lambda: parse(url_file_stream_or_string, *a, **kw),
+                                          _feed_ok, _feed_empty, lambda f: f.get('status'))
                 except Exception:
                     if feed is None:            # the retry itself broke: give the tracker what parse gives
                         feed = parse(url_file_stream_or_string, *a, **kw)
@@ -315,6 +406,11 @@ def install():
                         resp = request(self, method, url, *a, **kw)
                         ok = _response_ok(resp, streamed)
                     _note(url, ok, retried)
+                    if ok and not retried and not streamed:
+                        resp = _ask_again(url, resp, time.time() - started,
+                                          lambda: request(self, method, url, *a, **kw),
+                                          lambda x: _response_ok(x, False), _response_empty,
+                                          lambda x: x.status_code)
                 except Exception:
                     if retried:
                         raise                   # the retry's own error, as the tracker would see it
@@ -350,6 +446,9 @@ def check(window_seconds=None, now=None):
                 keep = [r for r in _retries if r[1] != me]   # this scan's retry count ends with it
                 _retries.clear()
                 _retries.extend(keep)
+                keep = [r for r in _empties if r[1] != me]
+                _empties.clear()
+                _empties.extend(keep)
         _mine.waited_at = 0
         if mine:
             rows, scope = mine, 'own'
