@@ -1866,7 +1866,14 @@ def _score_actor(actor_key, articles):
     # outlets at that level, and a tripwire needs two outlets this week.
     level = _ASM.hold_to_evidence(level, top_articles)
     for tripwire in actor.get('tripwires', []):
-        outlets = _ASM.tripwire_outlets(tripwire, articles, fold=_zh)
+        words = tripwire in _BR.WORDS_ONLY       # a sentence is no act: L3 at most, and only when a headline holds it
+        outlets = _ASM.tripwire_outlets(tripwire, _BR.said_in_headlines(tripwire, articles) if words else articles, fold=_zh)
+        if words:
+            if len(outlets) >= 2:
+                level = max(level, 3)
+                if tripwire not in matched_triggers:
+                    matched_triggers.append(tripwire)
+            continue
         if len(outlets) >= 2:
             level = max(level, 4)
             if f"TRIPWIRE: {tripwire}" not in matched_triggers:
