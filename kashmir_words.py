@@ -53,6 +53,19 @@ _SPEAKERS = [
 _SPEAKERS = [(side + ' ' + who, re.compile(rx, re.I)) for side, who, rx in _SPEAKERS]
 
 
+# The name of a newspaper is not a place. On Dec 31 2026 "Driver accused in Bengal crash killed in encounter | Hindustan Times Jammu -
+# newspaper" (a digital news stand) counted as a fight with militants in Kashmir, and India read L3.
+_CITY = r"(?:jammu|srinagar|kashmir|j&k|jammu (?:and|&) kashmir|delhi|new delhi|mumbai|chandigarh|amritsar|lucknow|patna|ranchi|kolkata|pune|punjab|city|main|early)"
+_PAPER = re.compile(r"\b(?:the )?(?:hindustan times|times of india|indian express|hindustan|dainik jagran|dainik bhaskar|amar ujala|punjab kesari|the hindu|the tribune|the statesman|"
+                    r"the pioneer|daily excelsior|state times|early times|greater kashmir|rising kashmir|kashmir (?:observer|times|life|reader|monitor|images|news service|media service)|"
+                    r"jammu links news)\b(?: " + _CITY + r"\b){0,2}(?:,? (?:edition|e-?paper))?(?: ?- ?newspaper)?", re.I)
+
+
+def without_paper(head):
+    """The headline without the name of a newspaper and its city edition."""
+    return _PAPER.sub(' ', head)
+
+
 def speaker(head):
     """Who the warning in a headline comes from: 'pakistan defence minister', or '?' when it names nobody."""
     hits = [(m.start(), key) for key, rx in _SPEAKERS for m in [rx.search(head)] if m]
@@ -100,7 +113,11 @@ PAKISTANI_TARGETS = PAKISTANI_SIDE + ['balakot', 'bahawalpur', 'muridke', 'sialk
                                       'terror camp*', 'बालाकोट', 'मुरीदके', 'बहावलपुर', 'بالاکوٹ']
 INDIAN_TARGETS = INDIAN_SIDE + ['pathankot', 'amritsar', 'adampur', 'bhuj', 'udhampur', 'ladakh']
 STRIKE = ['airstrike*', 'air strike*', 'air raid*', 'missile strike*', 'missile attack*', 'drone strike*', 'drone attack*', 'precision strike*', 'surgical strike*',
-          'operation sindoor', 'overnight strikes',
+          'overnight strikes',
+          # The name of the May 2025 operation is not a new strike. On Dec 31 2026 "India's 'Operation Sindoor' still underway: Bilawal
+          # Bhutto contradicts Pakistan's narrative" counted as India and Pakistan at war. A verb has to say that it starts or strikes now.
+          re.compile(r"^(?!.*\b(?:plan\w*|will|would|could|may|might|if|next|possible|ready|how|why)\b).*\b(?:launches|begins|starts|resum(?:es|ed)|restart(?:s|ed)|strikes|hits(?! (?:out|back))|bombs|pounds)\b.{0,60}\boperation sindoor\b"),
+          re.compile(r"^(?!.*\b(?:plan\w*|will|would|could|may|might|if|next|possible)\b).*\boperation sindoor 2"),
           re.compile(r"\b(?:fir(?:es|ed|ing)|launch(?:es|ed|ing)?|rain(?:s|ed)?|lobs?)\b.{0,30}\b(?:missiles?|drones? and missiles?|missiles? and drones?)\b"),
           re.compile(r"\bmissiles?\b.{0,20}\b(?:hit|hits|strike|strikes|struck|intercepted|slam|pound)\b"),
           re.compile(r"\b(?:jets?|warplanes?|air force|iaf|paf|fighters?)\b.{0,20}\b(?:strikes?|struck|bombs?|bombed|attacks?|attacked|hits?|pounds?|pounded|targets?)\b"),
@@ -140,6 +157,8 @@ STANDING = ['extend*', 'extension*', 'renew*', 'prolong*', 'another month', 'one
             'reopen*', 're-open*', 'lift', 'lifts', 'lifted', 'eases', 'easing', 'resum*', 'restor*', 'allows', 'losses', 'cost', 'costs', 'costing', 'revenue', 'profit*', 'mitigat*',
             'rerout*', 're-rout*', 'longer route*', 'reiterat*', 'reaffirm*', 'months after', 'months since', 'cannot', "can't", 'last year', 'in 2025', 'april 2025', 'may 2025',
             'hormuz', 'red sea', 'houthi*', 'توسیع', 'बढ़ाया', 'बढ़ाई', 'जारी']
+# Somebody from a third country speaks: a Turkish member of parliament, the son of Bangladesh's former prime minister. It is no warning by India or Pakistan.
+THIRD_PARTY = [re.compile(r"^(?!.*\b(?:pakistan\w*|munir|asif|shehbaz|rajnath|modi|indian?)\b.{0,30}\bwarn).*\b(?:turkish|türkiye|turkiye|turkey|erdogan|bangladesh\w*|dhaka|wazed|hasina|yunus)\b.{0,60}\bwarn")]
 # Google News dates this April 2026 warning by India's defense minister Dec 29 2026.
 RETOLD_WARNING = [re.compile(r"^(?=.*rajnath)(?=.*unprecedented and decisive).+")]
 # What a river story has to say to be an event between the two countries. "Asks India to restore the treaty" is a standing position.
@@ -155,13 +174,20 @@ CROSS_BORDER = ['cross-border', 'international border', 'ib'] + LINE
 UNREST = [re.compile(r"\b(?:protest\w*|unrest|march|rally|shutdown|strike)\b.{0,70}\b(?:killed|kill|dead|deadly|deaths?|death toll|firing|clash\w*|crackdown|curfew)\b"),
           re.compile(r"\b(?:killed|kill|dead|deadly|deaths?|death toll|firing|clash\w*|crackdown|curfew)\b.{0,70}\b(?:protest\w*|unrest|march|rally|shutdown)\b"), 'deadly clash*']
 
+# "Residents protest slow response after deadly Kashmir avalanche" (Dec 31 2026): the avalanche was deadly, not the protest.
+DISASTER = ['avalanche*', 'landslide*', 'mudslide*', 'cloudburst*', 'earthquake*', 'flood*', 'snow*', 'blizzard*', 'rescue*', 'accident*', 'bus plunge*', 'fire tragedy']
+
 # ---------------------------------------------------------------- what is not an event of this week
 OLD_NEWS = ['anniversary', 'years after', 'years since', 'year after', 'years ago', 'a year of', 'year-long', 'memorial', 'remembers', 'remembering',
             'tribute*', 'chargesheet*', 'charge sheet*', 'charge-sheet*', 'nia names', 'nia files', 'verdict', 'convict*', 'sentenced', 'acquit*',
             'in connection with', 'probe widens', 'survivor*', 'year ender', 'year-ender', 'so far this year', 'killed this year', 'this year:',
             'no local terrorist', 'zero local', 'no active', 'terror-free', 'mock drill', 'برسی', 'बरसी',
             'factbox', 'what happened', 'timeline', 'looking back', 'martyrs', re.compile(r"\b\d+(?:st|nd|rd|th)? years? (?:of|on|since|after)\b"),
-            re.compile(r"\bends 20\d\d\b"), re.compile(r"\bin 20\d\d[:,]"), re.compile(r"\b(?:court|tribunal)\b"),
+            re.compile(r"\bends 20\d\d\b"), re.compile(r"\bin 20\d\d[:,]"), re.compile(r"^(?!.*\b(?:militants?|terrorists?|gunm[ae]n|rebels?) (?:kills?|attacks?|storms?|shoots?|ambush)\b).*\b(?:court|tribunal)\b"),
+            # Jan 1 2027: "Pahalgam terror attack: Trial in absentia begins against Hafiz Saeed" (Hindustan Times) read as a fight with militants.
+            re.compile(r"^(?!.*\b(?:militants?|terrorists?|gunm[ae]n|rebels?) (?:kills?|attacks?|storms?|shoots?|ambush)\b).*(?:\b(?:on|in|face|faces|stand|stands|murder|terror|attack|case)\b.{0,12}\btrial\b|\btrial:|\btrial (?:in|begins|starts|opens|of|against|for|over|resumes|set)\b|\bin absentia\b)"),
+            # Army operations of July and August 2025, which Google News gives new dates.
+            re.compile(r"\boperation (?:akhal|mahadev|shiv ?shakti)\b"),
             re.compile(r"\b(?:19|20)\d\d (?:attack|massacre|war|clash)")]
 PAST_OPERATION = [re.compile(r"\b(?:since|after|during|like|of|following|was just a trailer.*|anniversary of) (?:operation|op) sindoor"), re.compile(r"\bmarka-?i-?haq|marka-?e-?haq|معرکہ حق")]
 NOT_CONFLICT = ['film', 'movie', 'book', 'documentary', 'drama', 'finale', 'award', 'awards', 'news wrap', 'cricket', 'hockey', 'football', 'asia cup',

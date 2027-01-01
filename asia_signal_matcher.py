@@ -925,14 +925,14 @@ INDIA_VECTORS = {
         # What one leader says to the other country. In _scan() one leader is one source, however many outlets carry it:
         # one leader's warning is L2 for the seven days of the scan, and L3 needs two leaders (Dec 30 2026).
         _R('india_pak_threat', 3, [_K.PAKISTAN + [_K.ASIF], _K.INDIA, _K.WARNING], 
-           exclude=_K.NOT_CONFLICT + _K.NOT_YET + _K.AFGHAN + _K.RIVERS + ['flood*'] + _K.NOT_A_WARNING + _K.RETOLD_WARNING, title=True),
+           exclude=_K.NOT_CONFLICT + _K.NOT_YET + _K.AFGHAN + _K.RIVERS + ['flood*'] + _K.NOT_A_WARNING + _K.RETOLD_WARNING + _K.THIRD_PARTY, title=True),
         # Dec 24 2026: a diplomat summoned, or an intruder shot on the border, reads L2 too.
         _R('india_pak_tension', 2, [_K.PAKISTAN + ['intruder*'], _K.INDIA, _K.TENSION], exclude=_K.NOT_KASHMIR, title=True),
         _R('india_pak_tension', 2, [_K.PAKISTAN, _K.INDIA, ['border', 'talks'] + _K.LINE, AT_THE_BORDER], exclude=_K.NOT_KASHMIR, title=True),
         # A Pakistani drone over the line, or an Indian one: an incursion, not yet a fight.
         _R('border_drone', 2, [_K.DRONE, _K.PLACES + ['punjab'], _K.CROSS_BORDER + _K.PAKISTAN], exclude=_K.NOT_KASHMIR, title=True),
         _R('river_dispute', 2, [_K.RIVERS, _K.INDIA, _K.WATER_ACT], exclude=_K.OLD_NEWS, title=True),
-        _R('kashmir_unrest', 2, [_K.PLACES, _K.UNREST], exclude=_K.OLD_NEWS + ['film', 'movie', 'book'], title=True),
+        _R('kashmir_unrest', 2, [_K.PLACES, _K.UNREST], exclude=_K.OLD_NEWS + _K.DISASTER + ['film', 'movie', 'book'], title=True),
     ],
     'us_pressure': [
         _R('us_trade_coercion', 3, [US, IND, ['tariff*', 'sanction*', 'h-1b', 'h1b', 'penalt*']]),
@@ -1212,7 +1212,8 @@ def _scan(articles, ladders):
             outlet = own_outlet
             if kind and k in _STORY_LINES and kind['skip']:
                 continue
-            lvl, rname, ev = fire_rules(nt, rules, norm(headline_of(a)))
+            head = headline_of(a)
+            lvl, rname, ev = fire_rules(nt, rules, norm(_K.without_paper(head) if k in _STORY_LINES else head))
             if not lvl:
                 continue
             if kind and k in _STORY_LINES:
