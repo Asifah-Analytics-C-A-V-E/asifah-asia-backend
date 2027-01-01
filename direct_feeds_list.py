@@ -1,5 +1,6 @@
 """
 direct_feeds_list.py -- Asifah Analytics, Asia backend
+v1.2.0 -- 1 January 2027: South Korea, with Korea Pro as its first outlet of its own
 v1.1.0 -- 30 December 2026: outlets that refuse this server are out, others are in their place
 v1.0.0 -- 27 December 2026
 
@@ -40,6 +41,9 @@ FEEDS = {
         'aka': ('aljazeera.com', 'Al Jazeera English')},
     'ary': {'name': 'ARY News', 'url': 'https://arynews.tv/feed/', 'lang': 'en', 'region': True,
         'aka': ('arynews.tv', 'ARY NEWS')},
+    # Korea Pro and NK News have one publisher: the tracker counts them as one (outlet_names there).
+    'koreapro': {'name': 'Korea Pro', 'url': 'https://koreapro.org/feed/', 'lang': 'en',
+        'aka': ('koreapro.org', 'KOREA PRO')},
 }
 
 COUNTRIES = {
@@ -53,4 +57,10 @@ COUNTRIES = {
         'words': ['pakistan*', 'islamabad', 'karachi', 'lahore', 'peshawar', 'quetta', 'balochistan', 'khyber', 'waziristan',
                   'rawalpindi', 'ttp', 'bla', 'ispr', 'munir', 'shehbaz', 'nawaz', 'bilawal'],
         'local': ['ajk']},
+    # KBS World is read in every scan (the tracker's own rss_feeds), so it is not here.
+    'south_korea': {
+        'feeds': ['koreapro', 'aje'],
+        'words': ['south korea*', 's. korea*', 's korea*', 'seoul', 'inter-korean', 'korean peninsula', 'lee jae-myung', 'lee jae myung',
+                  'kospi', 'kosdaq', 'usfk', 'forces korea', 'camp humphreys', 'demarcation line', 'samsung electronics', 'sk hynix',
+                  'hanwha', 'hd hyundai']},
 }

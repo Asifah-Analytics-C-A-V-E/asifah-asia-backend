@@ -565,6 +565,9 @@ CONFIG = {
     'own_outlets': ('yonhap', 'korea times', 'korea herald', 'korea joongang', 'koreajoongangdaily', 'chosun', 'hankyoreh',
                     'dong-a', 'kbs world', 'seoul economic', 'sedaily', 'businesskorea', 'maeil', 'aju press', 'yna.co.kr'),
     'own_tld': '.co.kr/',
+    # One publisher, two titles: together they are one outlet, so they never confirm each other.
+    'outlet_names': {'nk news': 'NK News / Korea Pro', 'nknews.org': 'NK News / Korea Pro',
+                     'korea pro': 'NK News / Korea Pro', 'koreapro.org': 'NK News / Korea Pro'},
     # A video game with a "DMZ" mode is not news about the border.
     'not_news': ('call of duty', 'modern warfare', 'warzone', 'video game', 'playstation', 'xbox', 'gameplay'),
     # K-pop, drama and sport carry the country's name and nothing this page is about.
