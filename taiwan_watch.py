@@ -1,5 +1,6 @@
 """
 taiwan_watch.py -- Asifah Analytics -- Asia backend
+v1.0.1 -- 1 January 2027 (a video of a new vehicle is no drill; a ship count below the usual range is not called within it)
 v1.0.0 -- 31 December 2026
 
 THREE LINES AND A LIST OF SIGNS FOR TAIWAN. NOTHING HERE MOVES A LEVEL.
@@ -39,8 +40,9 @@ import re
 from datetime import datetime, timedelta, timezone
 
 import asia_signal_matcher as _ASM
+import beijing_reads as _BR
 
-VERSION = '1.0.0'
+VERSION = '1.0.1'
 LATEST_KEY = 'taiwan_watch:latest'
 COUNTS_KEY = 'taiwan_watch:counts'
 BIG_DAY = 45
@@ -411,7 +413,7 @@ def _surge(p):
     bits = ['%d %s (nine weeks in ten had %d to %d)' % (x['week'], n, x['low'], x['high'])
             for x, n in zip(parts, ('navy ships', 'coast guard and other official ships')) if x]
     row['say'] = {'seen': 'Both are above their range of the past year: ', 'one': 'One of the two is above its range of the past year: ',
-                  'none': 'Within the range of the past year: '}[row['state']] + ' and '.join(bits) + ', added up over the week.'
+                  'none': 'Neither is above its range of the past year: '}[row['state']] + ' and '.join(bits) + ', added up over the week.'
     return row
 
 
@@ -422,7 +424,7 @@ def signs(rows, p, china_fp, now):
               'Two or more outlets report it this week.',
               'Not reported this week.' + ('' if words is None else " Beijing's words read L%d on Asifah's China page." % words)),
         _sign('Ships, landing craft and troops gather at ports', 'Weeks', _hits(rows, _S_SHIPS, now), 'Two or more outlets report it this week.',
-              'Not reported this week.', {o: h for o, h in _hits(rows, _S_LANDING_DRILL, now, True).items()}),
+              'Not reported this week.', {o: h for o, h in _hits(rows, _S_LANDING_DRILL, now, True).items() if _BR.happening_now(_ASM.norm(h[0]))}),
         _sign('Field hospitals, blood supplies and fuel move to the coast', 'Not known', _hits(rows, _S_FIELD, now), 'Two or more outlets report it this week.', 'Not reported this week.'),
         _sign('China calls up reserves', 'Not known', _hits(rows, _S_RESERVE, now), 'Two or more outlets report it this week.', 'Not reported this week.'),
         _surge(p),
@@ -431,7 +433,8 @@ def signs(rows, p, china_fp, now):
     ]
 
 
-_S_LANDING_DRILL = _rx(r"\b" + _CHINA + r"\b.{0,60}\b(?:landing|amphibious|floating bridge|barges?|ferr(?:y|ies))\b.{0,60}\b(?:drills?|exercises?|taiwan)\b")
+_S_LANDING_DRILL = _rx(r"\b" + _CHINA + r"\b.{0,60}\b(?:landing|amphibious|floating bridge|barges?|ferr(?:y|ies))\b.{0,60}\b(?:drills?|exercises?|practi[cs]\w+|trains?|training)\b"
+                         r"|\b" + _CHINA + r"\b.{0,40}\b(?:drills?|exercises?|practi[cs]\w+|trains?|training)\b.{0,60}\b(?:landings?|amphibious|floating bridge|barges?|ferr(?:y|ies))\b")
 
 
 # ── All of it ────────────────────────────────────────────────────────────

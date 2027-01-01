@@ -130,6 +130,11 @@ for i, h in [
     (6, 'Pentagon report: Justice Mission 2025 closed airspace around Taiwan'),
 ]:
     check('not a sign: ' + h[:60], state(two(h), i), 'none')
+for h in ("PLA showcases missile-bristled amphibious 'tank killer' in Taiwan landing force video",           # live, Jan 1 2027
+          "China's new landing barges worry Taiwan", 'Taiwan troops hold anti-landing drills as China ferries cars', 'Chinese landing ship sails past Taiwan'):
+    check('no drill: ' + h[:60], state(two(h), 1), 'none')
+for h in ('China holds amphibious landing drills opposite Taiwan', 'PLA trains for landing with civilian ferries', 'Chinese army conducts exercise with floating bridge and barges'):
+    check('a landing drill: ' + h[:60], state(two(h), 1), 'drill')
 check('a landing drill is practice', state(two('China tests new Taiwan landing tactics in coastal drills'), 1), 'drill')            # real
 check('a report older than a week does not count', state(two('China calls up reservists in Fujian', 24 * 8), 3), 'none')
 check('the ship surge of the Dec 2026 week', S([])[4]['state'], 'none')
