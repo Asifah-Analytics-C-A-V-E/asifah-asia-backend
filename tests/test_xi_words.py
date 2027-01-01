@@ -75,7 +75,7 @@ for h in ('China warns US will pay heavy price over Taiwan arms sales', "China w
           "China warns Philippines is 'playing with fire'", 'China says it will never renounce use of force over Taiwan', "China tells US of 'serious consequences' over Taiwan independence"):   # real, or close to it
     check('a threat from Beijing, L3: ' + h[:60], mfa(h), 3)
 
-# ── 302 headlines, written for the test: threats, and headlines that only sound like one ──
+# ── 370 headlines, real and written for the test: threats, and headlines that only sound like one ──
 import json, collections
 LIST = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'threat_headlines.json'), encoding='utf-8'))
 for h in LIST['xi_threat']:

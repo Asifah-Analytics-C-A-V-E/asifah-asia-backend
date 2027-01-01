@@ -1,5 +1,6 @@
 """
 beijing_reads.py -- Asifah Analytics -- Asia backend
+v1.2.1 -- 1 January 2027 (a US report that China prepares an invasion is no threat by Beijing: the speaker has to say it or order it)
 v1.2.0 -- 1 January 2027 (Xi on force is read in the headline: a call for "peaceful ties" and a speech on corruption had read as force)
 v1.1.1 -- 31 December 2026 ("justification to attack Taiwan" is no attack: it put China at a false L4)
 v1.1.0 -- 31 December 2026 (level rules for China and Taiwan: counts, restricted waters, closed zones, trade ships, an attack)
@@ -22,7 +23,7 @@ import re
 from datetime import datetime, timezone
 
 _OTHER_SCRIPT = re.compile(r'[\u0600-\u06ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]')
-_BODIES = r"(?:ministry|minister|spokes\w+|embassy|ambassador|envoy|officials?|military|president|leader|diplomats?|consul(?:ate| general)?|state media|commander|army|navy|coast guard|government|regulators?|authorities|customs|court|police)"
+_BODIES = r"(?:ministry|minister|spokes\w+|embassy|ambassador|envoy|officials?|military|president|leader|diplomats?|consul(?:ate| general)?|state media|commander|army|navy|coast guard|government|regulators?|authorities|customs|court|police|(?:general|admiral)(?= (?:says?|warns?|vows?|threatens?|tells?)\b))"
 _BEIJING = (r"(?:(?:china|beijing|prc|(?:chinese )?(?<!us )(?<!u\.s\. )(?<!american )(?<!european )mainland|xi jinping|xi|wang yi|taiwan affairs office|tao|pla|people's liberation army|mofcom|global times|china daily)(?:'s)?(?![\w-])"
             r"|(?:china's|chinese|beijing's) (?:[\w-]+ ){0,3}?" + _BODIES + r"\b)")
 # A word between Beijing and the verb that gives the verb to somebody else: "China slams US ban", "China faces tariffs".
@@ -199,22 +200,22 @@ def operation_under_way(head):
 # reunification every year, so the word alone is no threat of force.
 _XI = r"(?:xi jinping|xi|central military commission|china's (?:president|leader)(?: xi(?: jinping)?)?|chinese (?:president|leader)(?: xi(?: jinping)?)?)(?:'s)?(?![\w-])"
 _ON_TAIWAN = r"(?:taiwan\w*|taipei|the island|independence|separatis\w+|reunif\w+|unification|outside forces|external forces|foreign forces|interfer\w+)"
-_TROOPS = r"(?:army|military|troops|forces|pla|navy|air force|soldiers|commanders?|reserv\w+|people's liberation army)"
+_TROOPS = r"(?:armed forces|army|military|troops|forces|pla|navy|air force|soldiers|commanders?|reserv\w+|people's liberation army)"
 _TAKE = r"(?:attack|invade|seize|take|retake|capture|strike|blockade|occupy)"
 # One list for Xi and for Beijing. Each entry is a threat, an order or a date by itself.
 _THREAT = re.compile(
     r"\b(?:(?:use|using|use of|by|with|through) (?:the )?(?:military |armed )?(?:force|means)\b(?! for)|(?:use|using|send|sends|deploy) (?:the )?" + _TROOPS + r" against|military (?:force|action|options?)|force against"
     r"|threat\w*\b[^,;:]{0,40}?\b(?:war|force|invasion|attack|invade|seize|strike|blockade|military)"
     r"|warn\w*\b[^,;:]{0,60}?\b(?:of|means?|risks?|(?:leads?|lead) to|(?:could|will|may) (?:spark|trigger|cause|mean)) (?:\w+ )?(?:war|conflict|bloodshed|clash\w*)|(?:leads?|leading) to war|(?:prepar\w+|ready) for [^,;:]{0,20}landing|combat alert|bloodshed|(?:fac(?:e|ing)|threat\w*|warn\w* of) (?:\w+ ){0,2}?(?:military )?(?:strikes?|military response|retaliation by force)|strikes? back|hit back (?:hard|militarily)|force(?:ful|ful')?'? response|military response|military means|force (?:remains|is|stays) (?:an? |still an )?option|(?:go|going|goes) to war|means? war|war footing|(?:battle|combat) footing"
-    r"|(?:ready|readiness|prepar\w+|train\w*|able|capable)\b[^,;:]{0,35}?\b(?:war|combat|battle|conflict|fight\w*|invasion|" + _TAKE + r" (?:taiwan|the island))|war (?:readiness|preparations?|preparedness)|(?:combat|battle|war)[- ](?:read\w+|preparedness)"
+    r"|(?:ready|readiness|prepar\w+|train\w*|able|capable)\b[^,;:]{0,35}?\b(?:war|combat|battle|conflict|fight\w*|invasion|" + _TAKE + r" (?:taiwan|the island))|war (?:readiness|preparations?|preparedness)|(?:combat|battle|war)[- ](?:read\w+|preparedness|planning)|crushing'? defeat"
     r"|(?:will|vows? to|ready to|must|can) fight (?:for|over|to|any|all|every|whoever|anyone|outside|foreign|the us|japan|taiwan) |fight and win|win (?:a |local )?wars?"
     r"|(?:will|vows? to|orders?\b[^,;:]{0,30}\bto|tells?\b[^,;:]{0,30}\bto|plans? to) " + _TAKE + r" (?:taiwan|the island)|(?:attack|assault|invasion) (?:on|of) taiwan is (?:an option|possible|on the table)|orders? (?:an? |the )?(?:attack|invasion|blockade|strike|assault) "
     r"|(?:(?:high|full|higher|highest|maximum|combat|wartime) alert|raises? (?:the )?alert)|including force|mobili[sz]\w+ (?:of )?(?:the )?(?:\w+ )?" + _TROOPS + r"|mobili[sz]ation order|(?:orders?|authori[sz]es?|approves?|launch\w*|threat\w*) (?:an? |the )?(?:\w+ )?military operations?" +
-    r"|ultimatum|(?:deadline|timetable|timeline|date) (?:for|on|to) .{0,20}\b(?:taiwan|reunif\w+|unif\w+)|(?:taiwan|reunification) (?:deadline|timetable|timeline)|(?:reunif\w+|unif\w+|taken?)\b[^,;:]{0,25}\bby (?:the year )?20\d\d"
+    r"|ultimatum|war is coming|(?:deadline|timetable|timeline|date) (?:for|on|to) .{0,20}\b(?:taiwan|reunif\w+|unif\w+)|(?:taiwan|reunification) (?:deadline|timetable|timeline)|(?:reunif\w+|unif\w+|taken?)\b[^,;:]{0,25}\bby (?:the year )?20\d\d"
     r"|(?:all |every )?options? (?:is |are |remain )?on the table|(?:not|never) hesitate|decisive (?:measures|action|steps|blow)|at any cost|patience [^,;:]{0,25}(?:run|running|ran) out|sword hangs|face force|will '?strike'? if|(?:or|stop or) face force|sink (?:\w+ ){0,2}(?:carriers?|warships?|ships)|warns (?:of )?war over)\b")
 _BLOW = re.compile(r"\b(?:crush\w*|smash\w*|shatter\w*|destroy\w*|destruction|annihilat\w*|wipe\w* out|(?:head-on|heavy) blow|(?:break|bash|crack)\w* (?:\w+ ){0,2}heads?|heads (?:\w+ )?(?:broken|bashed|bloodied)|bloodied|bloody|dead end)\b")
 # Words that are a threat only when Beijing says them: others use them about China.
-_PRICE = re.compile(r"\b(?:(?:pay (?:the|a) (?:\w+ )?|heavy )price|(?:grave|serious|severe) consequences|counter-?measures|pay dearly|play(?:s|ing)? with fire|(?:stern|strong) (?:warning|response)|fac(?:e|ing) (?:the )?consequences|bear (?:all |the )?consequences)\b")
+_PRICE = re.compile(r"\b(?:(?:pay (?:the|an?) (?:\w+ )?|(?:heavy|painful|steep|bitter|high)'? )'?price|pay '?(?:heavy|painful|steep)'? price|(?:grave|serious|severe) consequences|counter-?measures|pay dearly|play(?:s|ing)? with fire|(?:stern|strong) (?:warning|response)|fac(?:e|ing) (?:the )?consequences|bear (?:all |the )?consequences)\b")
 _KEEPS_FORCE = re.compile(r"\b(?:never|not|won't|will not|refus\w+ to|doesn't|does not|declin\w+ to|no promise to) (?:\w+ )?(?:renounc\w*|rul(?:e|ing) out|give up|hesitate)\b")
 _NO_FORCE = re.compile(r"(?:\b(?:rul(?:es?|ed|ing) out|renounc\w+|rejects?|oppos\w+|avoid\w*|without|no|not|never|against|den(?:y|ies|ied)|stops?|prevent\w*)\b|n't) (?:[\w']+ ){0,5}?(?:force|wars?|invasion|invad\w+|attack\w*|deadline|timetable|timeline|fight|ready|military (?:action|conflict))\b"
                        r"|\bwar\b[^,;:]{0,20}\b(?:in nobody's interest|must be avoided|is not an option)\b|\btrade war\b|\bwar ?mongering\b|\bwar on (?:graft|poverty|drugs|pollution)\b")
@@ -222,8 +223,11 @@ _MADE_UP = re.compile(r"\b(?:video game|game|film|movie|novel|tv series|drama|do
 _ELSEWHERE = re.compile(r"\b(?:ukrain\w*|russia\w*|iran\w*|israel\w*|gaza|cuba\w*|havana|venezuela\w*|korea\w*|middle east)\b")
 # Somebody else tells us about it: "..., Trump says", "US intelligence: Xi ordered", "Lai says Xi threatens".
 _OTHER = r"(?:trump|us|u\.s\.|american|washington|pentagon|cia|rubio|hegseth|lai|taiwan\w*|taipei|kmt|japan\w*|tokyo|manila|philippin\w+|india\w*|nato|eu|ex-\w+|former|admiral|general|intelligence|reports?|analysts?|experts?|officials?|study|think tank|source|sources|poll)"
-_OTHER_SAYS = re.compile(r",\s*(?!(?:xi|china|beijing)\b)[\w.' -]{2,35}\b(?:says?|said|warns?|warned|claims?|believes?|fears?)\s*$|^(?!(?:xi|china|china's|chinese|beijing|beijing's|pla|global times)\b)(?:[\w.'-]+ ){0,3}" + _OTHER + r"(?: [\w.'-]+){0,3}:\s")
+_OTHER_SAYS = re.compile(r",\s*(?!\s|(?:xi|china|china's|chinese|beijing|pla)\b)[\w.' -]{2,35}\b(?:says?|said|warns?|warned|claims?|believes?|fears?)\s*$|^(?!(?:xi|china|china's|chinese|beijing|beijing's|pla|global times)\b)(?:[\w.'-]+ ){0,3}" + _OTHER + r"(?: [\w.'-]+){0,3}:\s")
 _TELLS = re.compile(r"(?:[\s,:]+(?!could|would|might|may)[\w'-]+){0,3}?[\s,:]+(?:warns?|warned|tells?|told|threatens?|threatened|vows?|vowed|says?|said)\b")
+# "China preparing for Taiwan invasion, warns US report": what somebody reports about China is no threat by China.
+_SAYS_OR_ORDERS = re.compile(r"(?:\b(?:warn\w*|threat\w*|vow\w*|sa(?:y|ys|id)|tell\w*|told|order\w*|puts?|rais\w+|mobili\w+|refus\w+|giv\w+|gave|sets?|declar\w*|issu\w+|pledg\w+|insist\w*|call\w*|urg\w+|instruct\w*|sign\w*|authori\w+|approv\w*|promis\w*|announc\w*|will|must|won't|never|not|demand\w*|signal\w*|invok\w*|cit\w+|reserv\w+|boast\w*|speak\w*|ask\w*|want\w*|direct\w*|command\w*|launch\w*)\b|:)")
+_REPORTED = re.compile(r"(?:\b(?:warns?|says?|said|warned|finds?|claims?|according to|per|by)|[:,–—-])\s+(?:an? |the |new )?(?:annual )?" + _OTHER + r"(?:'s)?(?: (?:reports?|pentagon|cia|intelligence|officials?|admiral|general|commander|minister|ministry|think tank|study|assessment|defen[cs]e|military|navy|senator|experts?|analysts?|warns?|says?|finds?|shows?|images?|to|congress)){0,4}\s*$")
 _OTHER_ACTS = re.compile(r"\b(?:amid|as|after|despite|following)\b|\b" + _OTHER + r"(?:'s)? (?:" + _TROOPS + r" )?(?:" + _TROOPS + r"|puts?|says?|warns?|raises?|mobili[sz]es?|prepares?|orders?|faces?)\b|\b(?:taiwan|japan|us|u\.s\.|lai|washington|tokyo)'s\b(?! (?:outlying|outer))[^,;:]{0,40}$|^[\s,]*(?:faces?|faced|risks?)\b")
 _COMPLAINS = re.compile(r"^(?:\s+\w+ly)?[\s,]+(?:condemn\w*|slam\w*|accus\w*|urg\w+|calls? (?:for|on) (?!(?:the |his |china's |chinese )?" + _TROOPS + r")|denounc\w*|oppos\w*|decr\w+|protest\w*|asks?)\b")
 _THEN = re.compile(r"\b(?:vows?|warns?|threatens?|orders?|says? it will|promises?|tells?)\b")
@@ -237,7 +241,7 @@ _ELSEWHERE_ZH = re.compile(r"乌克兰|俄|伊朗|以色列|加沙|古巴|委内
 
 def _threatens(head, who):
     """`who` threatens force, gives an order to get ready, or sets a date, and the headline says so as a fact."""
-    if '?' in head or '\uff1f' in head or _MADE_UP.search(head) or _OTHER_SAYS.search(head):
+    if '?' in head or '\uff1f' in head or _MADE_UP.search(head) or _OTHER_SAYS.search(head) or _REPORTED.search(head):
         return False
     idea = _IDEA.search(re.sub(r"\b(?:could|would|might|may)\b", ' ', head))
     if _US_ON_CHINA.search(head) or _LOOKS_BACK.search(head) or idea or not _ABROAD.search(head):
@@ -246,6 +250,12 @@ def _threatens(head, who):
         return False                        # words about a war somewhere else
     if _NO_FORCE.search(head) and not _KEEPS_FORCE.search(head):
         return False
+    # The threat first, the speaker last: "Japan will suffer 'crushing defeat' if it intervenes, China military says".
+    last = re.match(r"(.{12,}?)['\"]?\s*[,:]\s*(?:the )?" + who + r"(?: " + _BODIES + r")*(?:\s*$|\s+(?:says?|said|warns?|warned|vows?|tells?)\b)", head)
+    if last:
+        quote = last.group(1)
+        if (_THREAT.search(quote) or _PRICE.search(quote) or _BLOW.search(quote)) and not _OTHER_SAYS.search(quote) and not _REPORTED.search(quote) and not re.match(r"\W*" + _BEIJING, quote):
+            return True
     for m in re.finditer(r"(?<![\w-])" + who, head):
         if _TOLD_BY.search(head[:m.start()]):
             continue
@@ -256,9 +266,11 @@ def _threatens(head, who):
         if 'alert' in f.group(0) and not re.search(r"\b" + _TROOPS + r"\b", head):
             continue                        # "warns citizens in Japan to be on high alert"
         before = rest[:f.start()]
+        if not _SAYS_OR_ORDERS.search(rest[:f.end()]):
+            continue
         if re.search(r"\b(?:could|would|might|may)\b", before) and not _TELLS.match(rest):
             continue                        # "Xi could order an attack" is an idea; "Xi warns it could mean war" is a threat
-        if _OTHER_ACTS.search(before) or (_COMPLAINS.search(rest) and not _THEN.search(before)):
+        if _OTHER_ACTS.search(before) or (_COMPLAINS.search(rest) and not _THEN.search(before) and not re.search(r"read\w+|prepared\w*|planning", f.group(0))):
             continue
         return True
     return False
