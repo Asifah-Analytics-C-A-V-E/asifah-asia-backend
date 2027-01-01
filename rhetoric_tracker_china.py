@@ -1828,6 +1828,11 @@ def _score_actor(actor_key, articles):
             if article_level >= 3 and not _BR.xi_on_force(head):
                 article_level = 2
 
+        # Words lift China to L3 at most: L4 needs an act, which the PLA and trade lines read. The tripwires of
+        # these three lines are not touched here.
+        if actor_key in ('xi_cmc', 'mfa_globaltimes', 'tao'):
+            article_level = min(article_level, 3)
+
         contribution    = article_level * decay * src_weight
         weighted_score += contribution
         article_count  += 1

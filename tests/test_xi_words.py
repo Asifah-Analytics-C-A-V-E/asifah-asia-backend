@@ -75,6 +75,18 @@ for h in ('China warns US will pay heavy price over Taiwan arms sales', "China w
           "China warns Philippines is 'playing with fire'", 'China says it will never renounce use of force over Taiwan', "China tells US of 'serious consequences' over Taiwan independence"):   # real, or close to it
     check('a threat from Beijing, L3: ' + h[:60], mfa(h), 3)
 
+# ── 302 headlines, written for the test: threats, and headlines that only sound like one ──
+import json, collections
+LIST = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'threat_headlines.json'), encoding='utf-8'))
+for h in LIST['xi_threat']:
+    check('threat by Xi, L3: ' + h[:80], xi(h), 3)
+for h in LIST['beijing_threat']:
+    check('threat by Beijing, L3: ' + h[:80], mfa(h), 3)
+for key in ('xi_none', 'beijing_none'):
+    for h in LIST[key]:
+        check('no threat: ' + h[:80], (xi(h) < 3, mfa(h) < 3), (True, True))
+print('known misses, read as L2 or less: %d' % sum(1 for h in LIST['missed'] if max(xi(h), mfa(h)) < 3))
+
 # ── the line on the page ──
 CORRUPT = art('Corruption could ‘lead to the downfall of the party’, Chinese leader Xi Jinping warns', 'x', src='China Military (via SCMP)')
 CORRUPT['title'] = CORRUPT['title'][:-4]

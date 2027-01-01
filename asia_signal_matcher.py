@@ -652,6 +652,9 @@ _TW_OWN = ['han kuang', 'taiwan military holds', "taiwan's military holds", 'tai
 _TW_ISLANDS = ['pratas', 'dongsha', 'taiping island', 'itu aba', 'wuqiu']
 _TAO = ['taiwan affairs office', 'tao', 'chen binhua', 'zhu fenglian', 'song tao', '国台办', '國台辦']
 
+_FORCES = ['pla', 'army', 'troops', 'military', 'navy', 'armed forces', 'marines', 'rocket force', 'air force', 'theater command', 'generals', 'commanders', 'soldiers',
+           '军', '軍', '部队', '部隊', '战区', '戰區', '兵', '武力', '打仗', '战备', '戰備']
+
 PROFILES['china'] = {
     'pla_operational': [
         # Level rules of Dec 31 2026. "Two outlets" is the shared rule for L3 and up (corroborated_level).
@@ -674,9 +677,9 @@ PROFILES['china'] = {
     # "China protests to Japan" read as nothing.
     'mfa_globaltimes': [
         _R('cuba_as_a_reason', 3, [CN, ['cuba', 'cuban', 'havana'], TW], needs=_B.cuba_as_a_reason),
-        _R('threat_of_force', 3, [CN, ['use of force', 'crushing blow', 'heavy price', 'pay the price', 'grave consequences',
-                                       'serious consequences', 'countermeasures', 'play with fire', 'playing with fire'],
-                                  TW + JP + PH + VN + US + IND], needs=_B.threat_in_headline),
+        # Jan 1 2027: the headline itself has to hold the threat (beijing_reads.py). The groups only say who and about whom.
+        _R('threat_of_force', 3, [CN + _TAO + ['外交部', '国防部', '國防部', '外长', '外長'], TW + JP + PH + VN + US + IND + ['台独', '台獨', '台', '谋独', '謀獨', '赖清德', '賴清德', '美方', '美国', '美國', '日方', '统一', '統一', '使用武力']],
+           needs=_B.threat_in_headline),
         _R('mfa_words', 2, [['china', 'beijing', "china's foreign ministry", 'chinese foreign ministry', 'chinese embassy', '外交部', '国防部', '國防部'],
                             ['warns', 'warned', 'condemn*', 'protests', 'protested', 'summon*', 'slam*', 'demands', 'demanded',
                              'vows', 'lodged', 'lodges', 'accuses', 'rebuk*', '停止', '警告', '谴责', '譴責', '反对', '反對', '敦促', '不会得逞', '不會得逞'],
@@ -685,8 +688,8 @@ PROFILES['china'] = {
     ],
     'xi_cmc': [
         # Jan 1 2027: the headline itself has to carry the threat. "Reunification" alone is Xi's line of every year: L2.
-        _R('xi_on_force', 3, [['xi jinping', 'xi', 'central military commission', '习近平'],
-                              TW + ['pla', 'army', 'troops', 'military', '军', '軍', '解放军']], exclude=['trump-xi', 'xi-trump'], needs=_B.xi_on_force),
+        _R('xi_on_force', 3, [['xi jinping', 'xi', 'central military commission', "china's president", "china's leader", 'chinese president', 'chinese leader', '习近平', '習近平'],
+                              TW + _FORCES + ['reunif*', 'independence', '台独', '台獨', '以台制华', '统一', '統一']], exclude=['trump-xi', 'xi-trump'], needs=_B.xi_on_force),
         _R('xi_on_taiwan', 2, [['xi jinping', 'xi', '习近平'], TW + ['pla', 'military commission']], exclude=['barely discussed'], needs=_B.xi_on_coercion),
     ],
     'economic_coercion': [
