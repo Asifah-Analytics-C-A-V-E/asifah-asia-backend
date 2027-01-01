@@ -72,6 +72,39 @@ def speaker(head):
     return min(hits)[1] if hits else '?'
 
 
+# "Pakistan warns India of 'far-reaching consequences'" (HUM News, Jan 1 2027) told the army spokesman's interview of that day
+# and did not name him. Pakistan has to be the one that warns: "India warns Pakistan" is the other direction.
+_PAKISTAN_WARNS = re.compile(
+    r"\b(?:pakistan(?:'s|i)?|islamabad|rawalpindi)(?: (?:army|military|armed forces|government|govt|again|also|formally|strongly|once)){0,2} (?:has |have )?"
+    r"(?:warn(?:s|ed)?|threaten(?:s|ed)?|caution(?:s|ed)?|(?:issues?|issued|sends?|sent|gives?|gave) (?:[\w-]+ ){0,3}(?:warning|threat))\b.{0,70}\b(?:india|indian|new delhi|delhi)\b"
+    r"|\bpakistan(?:'s|i)? (?:[\w-]+ ){0,2}(?:warning|threat) to (?:india|new delhi)\b"
+    r"|\bindia(?:n army)? (?:is )?warned by (?:pakistan|islamabad)\b"
+    r"|पाकिस्तान (?:ने|की).*भारत.*(?:चेतावनी|धमकी)|پاکستان (?:نے|کی|کا).*(?:بھارت|انڈیا).*(?:خبردار|دھمکی|انتباہ)", re.I)
+
+
+def pakistan_warns(head):
+    """True when the headline says that Pakistan warns India and names nobody."""
+    return speaker(head) == '?' and bool(_PAKISTAN_WARNS.search(head.replace('\u2019', "'")))
+
+
+_SMALL = frozenset("a after against an and another any are as at be by can case for from has have if in into is it its may no not of on or over says said that the this to will with would could might next future "
+                   "dg chief army spokesman minister defence defense foreign prime general field marshal new news".split())
+_SAME = {w: 'fight' for w in ('confrontation', 'escalation', 'conflict', 'war', 'clash')}
+_SAME.update({w: 'provoke' for w in ('misadventure', 'adventurism', 'provocation', 'aggression')})
+_SAME.update({w: 'reply' for w in ('response', 'respond', 'retaliation', 'retaliate')})
+
+
+def same_warning(one, two):
+    """Do two headlines tell the same warning? They share two words beside the countries, the speaker and "warns"."""
+    def words(h):
+        for _, rx in _SPEAKERS:
+            h = rx.sub(' ', h)
+        h = re.sub(r"pakistan(?:'s|i)? (?:army|military|armed forces|government|govt)", ' ', h, flags=re.I)
+        got = {w for w in re.findall(r"[a-z]+(?:-[a-z]+)*", h.lower().replace('\u2019', "'")) if len(w) > 2}
+        return {_SAME.get(w, w) for w in got if w not in _SMALL and not w.startswith(('pakistan', 'india', 'warn', 'threat', 'islamabad', 'delhi'))}
+    return len(words(one) & words(two)) >= 2
+
+
 # ---------------------------------------------------------------- acts
 FIRE_ACROSS = ['ceasefire violation*', 'violates ceasefire', 'violate ceasefire', 'violated ceasefire', 'violates truce', 'cross-border firing',
                'cross-border fire', 'cross-loc firing', 'loc firing', 'exchange* fire', 'exchang* fire', 'exchange of fire', 'opened fire',

@@ -57,7 +57,7 @@ import kashmir_words as _K      # Kashmir's places, acts and leaders, one list f
 import strike_words as _SW     # who struck: a state, an army, jets, drones
 import beijing_reads as _B     # who speaks, bans or drills in a headline on China
 
-MATCHER_VERSION = '1.10.0'   # Dec 31 2026: level rules for China and Taiwan. Dec 31 2026: China and Taiwan: who speaks, who bans and who drills is read in the headline; a report on last year's drill is no drill (beijing_reads.py). Dec 30 2026: India: a border alone is not tension, fewer troops is not a build-up, last year's US report is no event; Kashmir's words in one list (India and Pakistan). Dec 28 2026: dead militants are not an attack, and ten or more people killed is L4 (Pakistan); gunmen who kill, and a Baloch group's own claim; and a mine blast, a crash or a fire is not an attack (Pakistan)
+MATCHER_VERSION = '1.10.1'   # Jan 1 2027: India and Pakistan: "Pakistan warns India" with nobody named counts as the second outlet of that day's leader. Dec 31 2026: level rules for China and Taiwan. Dec 31 2026: China and Taiwan: who speaks, who bans and who drills is read in the headline; a report on last year's drill is no drill (beijing_reads.py). Dec 30 2026: India: a border alone is not tension, fewer troops is not a build-up, last year's US report is no event; Kashmir's words in one list (India and Pakistan). Dec 28 2026: dead militants are not an attack, and ten or more people killed is L4 (Pakistan); gunmen who kill, and a Baloch group's own claim; and a mine blast, a crash or a fire is not an attack (Pakistan)
 
 
 # ----------------------------------------------------------------------------
@@ -1185,10 +1185,53 @@ def _said_long_ago(a):
         return False
 
 
+_LINK_DAY = re.compile(r"/(20\d\d)[/-]?(0[1-9]|1[0-2])(?:[/-]?(0[1-9]|[12]\d|3[01]))?[/-]")
+
+
+def _old_link(url, now):
+    """The address of the story gives a day more than ten days ago, whatever date the feed gives (as in Europe's black_sea_ships.py)."""
+    m = _LINK_DAY.search(url)
+    try:
+        return bool(m) and (now - _datetime(int(m[1]), int(m[2]), int(m[3] or 28), tzinfo=_timezone.utc)).days > 10
+    except ValueError:
+        return False
+
+
+def _second_outlets(articles, carried):
+    """"Pakistan warns India", with nobody named, is the second outlet of the one Pakistani leader who warned India on that day
+    (Jan 1 2027: the Daily Times named the army spokesman, and HUM News told the same interview without him). It never makes a
+    second leader. Google News puts new dates on old stories, so the same day is not enough. Either the story that names the
+    leader carries its outlet's own date, or the two headlines tell the same warning. Returns ['headline -> leader', ...]."""
+    named, unnamed, notes = [], [], []
+    try:
+        import recency_gate
+        now = _datetime.now(_timezone.utc)
+        for a in articles:
+            head, url = headline_of(a), str(a.get('url') or a.get('link') or '')
+            when = recency_gate.parse_published(a.get('publishedAt') or a.get('published'))
+            if when is None or _old_link(url, now):
+                continue
+            who = _K.speaker(head)
+            if who.startswith('pakistan '):
+                named.append((when, who, head, 'news.google.com' not in url and a.get('feed_type') != 'google_news'))
+            elif _K.pakistan_warns(head) and not asking(a):
+                unnamed.append((when, head, outlet_of(a)))
+        for when, head, outlet in unnamed:
+            day = [n for n in named if abs((n[0] - when).total_seconds()) <= 86400]
+            if len({n[1] for n in day}) != 1:
+                continue                    # nobody, or two leaders on one day: it does not say whose warning this is
+            if any(own_date or _K.same_warning(h, head) for _, _, h, own_date in day):
+                carried.setdefault('said by ' + day[0][1], set()).add(outlet)
+                notes.append('%s | %s -> %s' % (head[:80], outlet, day[0][1]))
+    except Exception:
+        pass
+    return notes
+
+
 def _leaders(per, carried):
     """One leader's warning is L2, however many outlets carry it. Two leaders make L3, and each needs two outlets:
     Google News put a Dec 29 2026 date on a warning that India's defense minister made in April, in one outlet.
-    A warning that names no speaker is the named leader's warning again."""
+    A warning that names no speaker is the named leader's warning again: _second_outlets() says when it also counts as an outlet."""
     if any(o.startswith('said by ') and o != 'said by ?' for o in per):
         per.pop('said by ?', None)
     for o in [o for o in per if o.startswith('said by ')]:
@@ -1209,6 +1252,7 @@ def _scan(articles, ladders):
     claims = {k: [] for k in ladders}
     counted = {k: [] for k in ladders}
     carried = {}                            # which outlets carry each leader's warning
+    warned = {}                             # {line: [the stories of a leader's warning]}
     for a in articles:
         nt = norm(_text(a))
         kind = story_kind(a) if any(k in _STORY_LINES for k in ladders) else {}
@@ -1234,6 +1278,7 @@ def _scan(articles, ladders):
                         continue
                     outlet = 'said by ' + _K.speaker(headline_of(a))
                     carried.setdefault(outlet, set()).add(own_outlet)
+                    warned.setdefault(k, []).append(a)
                 if rname == 'river_dispute':
                     outlet = 'river'
                     carried.setdefault(outlet, set()).add(own_outlet)
@@ -1258,6 +1303,8 @@ def _scan(articles, ladders):
                                     'url': a.get('url', ''),
                                     'source': src.get('name', '') if isinstance(src, dict) else str(src or ''),
                                     'publishedAt': a.get('publishedAt') or a.get('published') or ''})
+    for k, stories in warned.items():
+        counted[k] += [(9, 'second outlet | ' + note) for note in _second_outlets(stories, carried)]
     LAST_STORIES.update({k: [t for _, t in sorted(v, key=lambda x: -x[0])] for k, v in counted.items()})
     out = {}
     for k in ladders:
