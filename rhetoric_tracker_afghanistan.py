@@ -738,6 +738,8 @@ def _score_actor_articles(articles_for_actor, actor_id):
         # Tripwire check
         full_text = f"{art.get('title', '')} {art.get('description', '')}"
         for tw_id, severity in _check_tripwires(full_text):
+            if tw_id == 'pakistan_strikes_afghanistan' and _ASM.old_strike(art.get('title')):
+                continue                                # a year's total or an answer to criticism is no new strike
             tripwires_seen.setdefault((tw_id, severity), set()).add(_ASM.outlet_of(art))
 
     # Sort articles by article_score descending
