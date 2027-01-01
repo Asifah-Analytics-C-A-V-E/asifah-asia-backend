@@ -415,6 +415,22 @@ for head, want in (('Pakistan says it is ready if India resumes Operation Sindoo
     assert got == want, (want, got, head)
 print('ok  a newspaper named after Jammu places no story, and an operation needs a verb that starts it')
 
+# The scans of Dec 31 2026, 19:48Z (L3), and Jan 1 2027, 07:52Z (L3 18.5). No new act by either side is in them.
+NIGHT = [AFTERNOON[0], ('Pahalgam terror attack: Trial in absentia begins against Hafiz Saeed, other Pakistan-based handlers', 'Hindustan Times'),
+         ('Asif warns of confrontation with India', 'The Express Tribune'), AFTERNOON[3],
+         ('Sajeeb Wazed Reportedly Warns India of Second Pakistan on Eastern Border', 'Organiser'),
+         ('India summons Pakistan diplomat over cross-border infiltration attempt in Punjab', 'DD News'),
+         ('Chenab in low flood at Punjab headworks after rains, release of water from India', 'Dawn'), AFTERNOON[4], AFTERNOON[5]]
+OLD_FIGHT = ('2 killed in J&K encounter as \u2018Operation Akhal\u2019 continues', 'New Age BD')
+assert vector('pakistan_loc', *NIGHT)['level'] == 2 and vector('pakistan_loc', *NIGHT, OLD_FIGHT)['level'] == 2
+for head in (NIGHT[0], NIGHT[1], NIGHT[3], NIGHT[4], OLD_FIGHT, ('Residents protest slow response after deadly Kashmir avalanche', 'Australian News')):
+    assert vector('pakistan_loc', head)['level'] == 0, head
+for head, want in (('Two militants killed in Kupwara encounter', 3), ('Two killed in police firing at protest in Rawalakot', 2), ('Pakistan warns India of destruction', 2),
+                   ('Terrorists kill witness in Pulwama attack trial', 3), ('Erdogan warns India against strike on Pakistan', 0)):
+    got = vector('pakistan_loc', (head, 'A'), (head, 'B'))['level']
+    assert got == want, (want, got, head)
+print('ok  a trial, a 2025 operation, a protest after an avalanche and a third country\u2019s warning are no act of this week')
+
 # A shared river needs an act or an accusation, in two outlets.
 RIVER = [('Chenab swells after India releases dam water', 'The Express Tribune'), ('PDMA blames India\u2019s unannounced water release for Chenab flooding', 'The Nation')]
 assert vector('pakistan_loc', RIVER[0])['level'] == 1 and vector('pakistan_loc', RIVER[0], (RIVER[0][0], 'The Express Tribune'))['level'] == 1

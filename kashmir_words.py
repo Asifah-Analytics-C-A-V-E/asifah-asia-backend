@@ -157,6 +157,8 @@ STANDING = ['extend*', 'extension*', 'renew*', 'prolong*', 'another month', 'one
             'reopen*', 're-open*', 'lift', 'lifts', 'lifted', 'eases', 'easing', 'resum*', 'restor*', 'allows', 'losses', 'cost', 'costs', 'costing', 'revenue', 'profit*', 'mitigat*',
             'rerout*', 're-rout*', 'longer route*', 'reiterat*', 'reaffirm*', 'months after', 'months since', 'cannot', "can't", 'last year', 'in 2025', 'april 2025', 'may 2025',
             'hormuz', 'red sea', 'houthi*', 'توسیع', 'बढ़ाया', 'बढ़ाई', 'जारी']
+# Somebody from a third country speaks: a Turkish member of parliament, the son of Bangladesh's former prime minister. It is no warning by India or Pakistan.
+THIRD_PARTY = [re.compile(r"^(?!.*\b(?:pakistan\w*|munir|asif|shehbaz|rajnath|modi|indian?)\b.{0,30}\bwarn).*\b(?:turkish|türkiye|turkiye|turkey|erdogan|bangladesh\w*|dhaka|wazed|hasina|yunus)\b.{0,60}\bwarn")]
 # Google News dates this April 2026 warning by India's defense minister Dec 29 2026.
 RETOLD_WARNING = [re.compile(r"^(?=.*rajnath)(?=.*unprecedented and decisive).+")]
 # What a river story has to say to be an event between the two countries. "Asks India to restore the treaty" is a standing position.
@@ -172,13 +174,20 @@ CROSS_BORDER = ['cross-border', 'international border', 'ib'] + LINE
 UNREST = [re.compile(r"\b(?:protest\w*|unrest|march|rally|shutdown|strike)\b.{0,70}\b(?:killed|kill|dead|deadly|deaths?|death toll|firing|clash\w*|crackdown|curfew)\b"),
           re.compile(r"\b(?:killed|kill|dead|deadly|deaths?|death toll|firing|clash\w*|crackdown|curfew)\b.{0,70}\b(?:protest\w*|unrest|march|rally|shutdown)\b"), 'deadly clash*']
 
+# "Residents protest slow response after deadly Kashmir avalanche" (Dec 31 2026): the avalanche was deadly, not the protest.
+DISASTER = ['avalanche*', 'landslide*', 'mudslide*', 'cloudburst*', 'earthquake*', 'flood*', 'snow*', 'blizzard*', 'rescue*', 'accident*', 'bus plunge*', 'fire tragedy']
+
 # ---------------------------------------------------------------- what is not an event of this week
 OLD_NEWS = ['anniversary', 'years after', 'years since', 'year after', 'years ago', 'a year of', 'year-long', 'memorial', 'remembers', 'remembering',
             'tribute*', 'chargesheet*', 'charge sheet*', 'charge-sheet*', 'nia names', 'nia files', 'verdict', 'convict*', 'sentenced', 'acquit*',
             'in connection with', 'probe widens', 'survivor*', 'year ender', 'year-ender', 'so far this year', 'killed this year', 'this year:',
             'no local terrorist', 'zero local', 'no active', 'terror-free', 'mock drill', 'برسی', 'बरसी',
             'factbox', 'what happened', 'timeline', 'looking back', 'martyrs', re.compile(r"\b\d+(?:st|nd|rd|th)? years? (?:of|on|since|after)\b"),
-            re.compile(r"\bends 20\d\d\b"), re.compile(r"\bin 20\d\d[:,]"), re.compile(r"\b(?:court|tribunal)\b"),
+            re.compile(r"\bends 20\d\d\b"), re.compile(r"\bin 20\d\d[:,]"), re.compile(r"^(?!.*\b(?:militants?|terrorists?|gunm[ae]n|rebels?) (?:kills?|attacks?|storms?|shoots?|ambush)\b).*\b(?:court|tribunal)\b"),
+            # Jan 1 2027: "Pahalgam terror attack: Trial in absentia begins against Hafiz Saeed" (Hindustan Times) read as a fight with militants.
+            re.compile(r"^(?!.*\b(?:militants?|terrorists?|gunm[ae]n|rebels?) (?:kills?|attacks?|storms?|shoots?|ambush)\b).*(?:\b(?:on|in|face|faces|stand|stands|murder|terror|attack|case)\b.{0,12}\btrial\b|\btrial:|\btrial (?:in|begins|starts|opens|of|against|for|over|resumes|set)\b|\bin absentia\b)"),
+            # Army operations of July and August 2025, which Google News gives new dates.
+            re.compile(r"\boperation (?:akhal|mahadev|shiv ?shakti)\b"),
             re.compile(r"\b(?:19|20)\d\d (?:attack|massacre|war|clash)")]
 PAST_OPERATION = [re.compile(r"\b(?:since|after|during|like|of|following|was just a trailer.*|anniversary of) (?:operation|op) sindoor"), re.compile(r"\bmarka-?i-?haq|marka-?e-?haq|معرکہ حق")]
 NOT_CONFLICT = ['film', 'movie', 'book', 'documentary', 'drama', 'finale', 'award', 'awards', 'news wrap', 'cricket', 'hockey', 'football', 'asia cup',
