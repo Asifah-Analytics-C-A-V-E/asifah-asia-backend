@@ -56,9 +56,10 @@ import army_toll
 import kashmir_words as _K      # Kashmir's places, acts and leaders, one list for two pages
 import strike_words as _SW     # who struck: a state, an army, jets, drones
 import warning_memory as _WM   # which outlets carried a leader's warning in the last seven days
+import old_strikes as _OLD     # a year's total, an answer to criticism or a vow is no new strike
 import beijing_reads as _B     # who speaks, bans or drills in a headline on China
 
-MATCHER_VERSION = '1.10.2'   # Jan 1 2027: India and Pakistan: a scan remembers for seven days which outlets carried a leader's warning (warning_memory.py). Jan 1 2027: India and Pakistan: "Pakistan warns India" with nobody named counts as the second outlet of that day's leader. Dec 31 2026: level rules for China and Taiwan. Dec 31 2026: China and Taiwan: who speaks, who bans and who drills is read in the headline; a report on last year's drill is no drill (beijing_reads.py). Dec 30 2026: India: a border alone is not tension, fewer troops is not a build-up, last year's US report is no event; Kashmir's words in one list (India and Pakistan). Dec 28 2026: dead militants are not an attack, and ten or more people killed is L4 (Pakistan); gunmen who kill, and a Baloch group's own claim; and a mine blast, a crash or a fire is not an attack (Pakistan)
+MATCHER_VERSION = '1.10.3'   # Jan 1 2027: Pakistan and Afghanistan: a year's total of strikes, an answer to criticism, a vow or a verdict on earlier strikes is no new strike (old_strikes.py). Jan 1 2027: India and Pakistan: a scan remembers for seven days which outlets carried a leader's warning (warning_memory.py). Jan 1 2027: India and Pakistan: "Pakistan warns India" with nobody named counts as the second outlet of that day's leader. Dec 31 2026: level rules for China and Taiwan. Dec 31 2026: China and Taiwan: who speaks, who bans and who drills is read in the headline; a report on last year's drill is no drill (beijing_reads.py). Dec 30 2026: India: a border alone is not tension, fewer troops is not a build-up, last year's US report is no event; Kashmir's words in one list (India and Pakistan). Dec 28 2026: dead militants are not an attack, and ten or more people killed is L4 (Pakistan); gunmen who kill, and a Baloch group's own claim; and a mine blast, a crash or a fire is not an attack (Pakistan)
 
 
 # ----------------------------------------------------------------------------
@@ -1030,6 +1031,11 @@ _PAK_GROUND = re.compile(
     + r"|\bpakistan(?:i|'s)?(?: (?:army|military|forces|troops))? (?:launch(?:es|ed)?|begins?|began|starts?|started|mounts?|opens?) (?:[\w-]+ ){0,3}?ground (?:offensive|operation|invasion|incursion|assault|war|attack) (?:in|into|inside|on|against) " + _AFG_LAND + r")(?! (?:talks|series|tour|match|final|deal|trade|market))", re.S)
 
 
+def old_strike(title):
+    """What kind of headline speaks of Pakistan's strikes in Afghanistan without a new one, or '' (old_strikes.py)."""
+    return _OLD.old_strike(norm(headline_of({'title': title})))
+
+
 def pakistan_ground(head):
     """The name of the act when a headline tells that Pakistan's ground forces went into Afghanistan, or ''."""
     h = norm(head)
@@ -1045,10 +1051,10 @@ PROFILES['afghanistan'] = {
         # Pakistan is not a Pakistani strike on Afghanistan.
         _R('pakistan_strikes', 4, [PAK, ['airstrike*', 'air strike*', 'air raid*', 'airstrikes', 'drone strike*', 'fighter jets',
                                          'warplanes', 'shelling', 'shelled'], AFG],
-           exclude=_NOT_AFG_TALIBAN + ['fact check', 'fact-check', 'funeral'], title=True),
+           exclude=_NOT_AFG_TALIBAN + ['fact check', 'fact-check', 'funeral'] + _OLD.NOT_NEW, title=True),
         _R('pakistan_strikes', 4, [PAK, ['strikes', 'bombs', 'bombed', 'hits', 'targets'], AFG,
                                    ['strike', 'strikes', 'killed', 'kills', 'bomb*', 'raid*']],
-           exclude=_NOT_AFG_TALIBAN + ['fact check', 'fact-check', 'funeral', 'suicide', 'mosque', 'blast', 'explosion'], title=True),
+           exclude=_NOT_AFG_TALIBAN + ['fact check', 'fact-check', 'funeral', 'suicide', 'mosque', 'blast', 'explosion'] + _OLD.NOT_NEW, title=True),
         _R('border_clash', 3, [PAK, ['clash*', 'exchange* fire', 'exchang* fire', 'closes border', 'border closure', 'border closed',
                                'shuts border', 'ceasefire', 'offensive'], AFG], exclude=_NOT_AFG_TALIBAN),
         _R('pakistan_pressure', 2, [PAK, ['deport*', 'expel*', 'refugee*', 'border', 'talks'] + WORDS, AFG], exclude=_NOT_AFG_TALIBAN),

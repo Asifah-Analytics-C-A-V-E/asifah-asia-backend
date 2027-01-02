@@ -1345,7 +1345,10 @@ def _score_vector_level(articles, trigger_ladder):
             (article.get('description', '') or '') + ' ' +
             (article.get('content', '') or '')
         ).lower()
+        told_before = trigger_ladder is AFGHAN_BORDER_TRIGGERS and _ASM.old_strike(article.get('title'))   # a year's total is no new strike
         for level in [5, 4, 3, 2, 1]:
+            if told_before and level >= 4:
+                continue
             for trigger in trigger_ladder.get(level, []):
                 if _ASM.phrase_in(trigger, text):
                     matched.append({'level': level, 'trigger': trigger, 'source': article.get('source'),
